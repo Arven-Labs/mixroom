@@ -13,7 +13,7 @@ def memberships_of(account: Account) -> QuerySet[Membership]:
     return (
         Membership.objects.filter(account=account)
         .select_related("community")
-        .order_by("joined_at", "pk")
+        .order_by("-joined_at", "pk")
     )
 
 
