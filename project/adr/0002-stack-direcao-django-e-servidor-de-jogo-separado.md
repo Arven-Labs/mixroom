@@ -8,7 +8,7 @@ O planejamento (`project/PLANEJAMENTO.md`, §5.2) propõe Next.js, NestJS, Prism
 ## Direção
 1. **Núcleo (comunidades, convites, lobby, partidas, histórico): Python, Django, DRF e PostgreSQL**, em monólito modular (núcleo pequeno que funciona sozinho e módulo CS2 opcional). É a stack do arven (backend direção) e do bahazar, e `rooms` (dono, admin, membro, convite com hash) do bahazar serve de referência de desenho.
 2. **Tempo real do lobby: SSE** sobre ASGI (ADR 0005 do bahazar já escolheu polling primeiro e SSE depois). Socket.IO só se a medição mostrar necessidade de canal bidirecional.
-3. **Gerenciador do servidor de jogo (RCON, MatchZy, provedores) em processo separado**, O motivo principal é **isolamento de privilégio e ciclo de vida** (senha RCON, credenciais do provedor, acesso a Docker ficam fora do processo web), não a linguagem. Com um só `LocalProvider`, a "interface" é o contrato do processo, não uma hierarquia de classes no núcleo, até existir o 2º provedor. **É também o candidato natural a Rust ou Go**, se vier gargalo, sem mexer no núcleo.
+3. **Gerenciador do servidor de jogo (RCON, MatchZy, provedores) em processo separado**. O motivo principal é **isolamento de privilégio e ciclo de vida** (senha RCON, credenciais do provedor, acesso a Docker ficam fora do processo web), não a linguagem. Com um só `LocalProvider`, a "interface" é o contrato do processo, não uma hierarquia de classes no núcleo, até existir o 2º provedor. **É também o candidato natural a Rust ou Go**, se vier gargalo, sem mexer no núcleo.
 4. **Frontend:** React; Next.js só se houver motivo (o planejamento o cita; o bahazar usa Vite). Aberto.
 
 ## Por que não Rust ou Go agora

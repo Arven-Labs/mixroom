@@ -10,4 +10,4 @@
 | P-05 | Hardware do Proxmox e uso real de CPU, RAM e disco | Fase 0; o modelo exato da CPU está por confirmar. |
 | P-06 | Nome definitivo, identidade visual | Decisão do dono; não trava o desenvolvimento. |
 | P-07 | Frontend: Next.js ou Vite | ADR 0002 deixa aberto. |
-| P-08 | Comunidades só privadas ou também públicas desde o início; login por e-mail, Steam ou ambos | `PLANEJAMENTO.md` §12. O login em si é do arven (ADR 0001). Um SteamID ligado ao perfil é dado do produto, não login (ADR 0012 do arven, item 2); se for usado para algo de confiança (estatística, vaga em partida) exige prova de posse (Steam OpenID, não lido). |
+| P-08 | Comunidades só privadas ou também públicas desde o início; SteamID como dado do perfil (sim ou não) | `PLANEJAMENTO.md` §12. O login em si é do arven (ADR 0001). Um SteamID ligado ao perfil é dado do produto, não login (ADR 0012 do arven, item 2); se for usado para algo de confiança (estatística, vaga em partida) exige prova de posse (Steam OpenID, não lido). |

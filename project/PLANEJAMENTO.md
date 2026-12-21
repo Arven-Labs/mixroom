@@ -3,7 +3,7 @@
 Documento de planejamento do dono, de 21/12/2026, mantido como foi escrito. **Status:** conceito definido; implementação ainda não iniciada.
 
 > **Atualizações posteriores (2026-12-21), que prevalecem sobre este texto:**
-> - **Cadastro e autenticação (§3.1, §12):** não são construídos aqui. O login vive no arven; este projeto guarda só o `account_id` ([ADR 0001](adr/0001-login-so-pelo-arven.md)). "Login por e-mail, Steam ou ambos" vira escolha de identidades de login do arven (ADR 0003 do arven); um SteamID ligado ao perfil é dado do produto, não login.
+> - **Cadastro e autenticação (§3.1, §12):** não são construídos aqui. O login vive no arven; este projeto guarda só o `account_id` ([ADR 0001](adr/0001-login-so-pelo-arven.md)). As identidades de login são as do arven (ADR 0003 do arven; a Steam não está na lista); um SteamID ligado ao perfil é dado do produto, não login.
 > - **Tecnologias candidatas (§5.2):** a direção é Django no núcleo e gerenciador do servidor de jogo separado, condicionada a uma medição ([ADR 0002](adr/0002-stack-direcao-django-e-servidor-de-jogo-separado.md)).
 
 ## 1. Visão do projeto
@@ -254,7 +254,7 @@ A plataforma completa é um projeto contínuo e não está incluída nessa estim
 Não travar o desenvolvimento por causa de decisões cosméticas. Definir conforme o MVP evoluir:
 - Nome definitivo e identidade visual.
 - Comunidades privadas apenas ou opção pública desde o começo.
-- Login por e-mail, Steam ou ambos (identidades do arven).
+- Login por e-mail ou outro provedor: identidades de login do arven (ADR 0003 do arven). Steam, se entrar, é dado do perfil e não login.
 - Fonte de estatísticas: servidor, Steam ou combinação.
 - Servidor único inicialmente; pool de servidores apenas no futuro.
 - Política de retenção de demos e logs.
