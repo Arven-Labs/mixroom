@@ -1,0 +1,85 @@
+name: CI
+
+# Baseado em padrao/workflows/ci-python.yml do workspace. Sem filtro de caminho, de propósito:
+# o check pode ser obrigatório na main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    # O nome é o contexto do check no ruleset da main: não renomear sem atualizar o ruleset.
+    name: Python (lint, types and tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Postgres real: testes de concorrência (SELECT ... FOR UPDATE) não valem em SQLite.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # Credencial descartável do contêiner deste job.
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DB_NAME: app_test
+      DB_USER: app
+      DB_PASSWORD: app
+      DB_HOST: localhost
+      DB_PORT: "5432"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install --require-hashes -r requirements-dev.txt
+
+      - name: Ruff (lint)
+        run: ruff check .
+
+      - name: Ruff (format)
+        run: ruff format --check .
+
+      - name: Types
+        run: mypy .
+
+      - name: Migrations are up to date
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Django system checks
+        run: python manage.py check --fail-level WARNING
+
+      - name: Audit (dependencies)
+        run: |
+          pip-audit --require-hashes -r requirements.txt
+          pip-audit --require-hashes -r requirements-dev.txt
+
+      - name: Tests
+        run: pytest

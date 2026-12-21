@@ -1,0 +1,5 @@
+# Dependências de runtime. Avaliação em project/DEPENDENCIAS.md.
+# Depois de mudar: pip-compile --generate-hashes (Python 3.13).
+Django==5.2.20
+djangorestframework==3.18.3
+psycopg[binary]==3.3.10
