@@ -7,10 +7,11 @@ O MixRoom nasce para organizar partidas entre amigos. Autenticação é a área 
 
 ## Decisão
 1. **Nenhuma tabela de senha, reset de senha, verificação de e-mail ou tela de cadastro neste repo.** O "entrar" é um redirecionamento ao arven.
-2. **A chave do usuário é o `account_id`** (UUID v7 minúsculo com hífens, ADR 0009 do arven). Nome de usuário, avatar e e-mail não são chave. O perfil de jogador (apelido na comunidade, cartão) é dado do MixRoom.
-3. **Cada comunidade, partida e resultado é dado do MixRoom**; o arven não os guarda.
-4. **Em desenvolvimento** vale um provedor de identidade falso, só em dev e em teste, nunca em produção. Ele não vira o login do produto.
-5. **Convites por código** (entrar numa comunidade) são autorização do MixRoom, não identidade: quem usa o convite já está autenticado pelo arven.
+2. **O produto é cliente OIDC com emissor configurável** (ADR 0012 do arven, itens 3 e 4): na implantação da Arven Labs o emissor é o arven; quem hospeda por conta própria aponta para o próprio IdP. O produto recusa subir em produção com emissor `http`, `localhost` ou `127.0.0.1`.
+3. **A chave do usuário entre projetos é o `account_id`** (UUID v7 minúsculo com hífens, ADR 0009 do arven); em self-host é o `sub` do emissor. Dentro do MixRoom, uma linha local por conta com `account_id` único e imutável; o `account_id` só entra por `id_token` validado e não aparece em URL nem API pública. Nome de usuário, avatar e e-mail não são chave. O perfil de jogador (apelido na comunidade, cartão) é dado do MixRoom. **Um SteamID ligado ao perfil é dado do produto, não login.**
+4. **Cada comunidade, partida e resultado é dado do MixRoom**; o arven não os guarda. Se a conta é excluída no arven, o MixRoom apaga os dados ligados a ela (mecanismo no P-10 do arven).
+5. **Em desenvolvimento** o provedor de identidade falso é **outro processo** (servidor OIDC de teste), nunca um ramo de código do produto, e nunca em produção (ADR 0012 do arven, item 9).
+6. **Convites por código** (entrar numa comunidade) são autorização do MixRoom, não identidade: quem usa o convite já está autenticado pelo arven.
 
 ## O que isto permite afirmar e o que NÃO permite
 - **Permite:** o MixRoom não precisa de senha, e-mail transacional nem proteção de força bruta de login.
