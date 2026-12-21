@@ -31,7 +31,6 @@ class Account(AbstractBaseUser):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["iss", "sub"], name="account_iss_sub_unique"),
             models.CheckConstraint(
                 condition=~models.Q(iss="") & ~models.Q(sub=""), name="account_iss_sub_not_empty"
             ),
