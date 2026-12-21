@@ -22,9 +22,6 @@ class Migration(migrations.Migration):
                 ('name', models.CharField(max_length=60)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
             ],
-            options={
-                'constraints': [models.CheckConstraint(condition=models.Q(('name', ''), _negated=True), name='community_name_not_empty')],
-            },
         ),
         migrations.CreateModel(
             name='Membership',

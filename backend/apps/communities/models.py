@@ -18,11 +18,6 @@ class Community(models.Model):
     name = models.CharField(max_length=MAX_NAME_LENGTH)
     created_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
-        constraints = [
-            models.CheckConstraint(condition=~models.Q(name=""), name="community_name_not_empty"),
-        ]
-
     def __str__(self) -> str:
         return str(self.pk)
 
