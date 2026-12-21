@@ -2,7 +2,7 @@ name: CI Private Files
 
 # Barra arquivos que não devem ser rastreados (segredos, chaves, credenciais).
 # Roda em todo push na main e em todo PR, sem filtro de caminho, para o check
-# `guard` sempre reportar (a main exige esse check). Padrões extras do projeto
+# `guard` sempre reportar (a main vai exigir esse check depois do ruleset). Padrões extras do projeto
 # ficam em .github/guard-patterns.txt (uma regex ERE por linha; # comenta).
 on:
   push:
@@ -28,7 +28,17 @@ jobs:
             extra=$(grep -vE '^[[:space:]]*(#|$)' .github/guard-patterns.txt | paste -sd'|' - || true)
           fi
           pattern="$defaults${extra:+|$extra}"
-          bad=$(git ls-files | grep -iE "$pattern" | grep -viE '\.env\.(example|sample|template)$' || true)
+          # Falha fechada: uma ERE inválida em guard-patterns.txt faz o grep sair com 2
+          # e, sem esta checagem, o `|| true` abaixo deixaria o guard passar em silêncio.
+          rc=0
+          printf '' | grep -E "$pattern" > /dev/null || rc=$?
+          if [ "$rc" -gt 1 ]; then
+            echo "::error::Padrão inválido (regex ERE) em .github/guard-patterns.txt ou nos padrões do guard"
+            exit 1
+          fi
+          # -z: sem aspas nem escapes octais para caminho com acento, aspas ou tab
+          # (git ls-files sem -z escreve "configura\303\247\303\243o/.env" e nenhum `$` casa).
+          bad=$(git ls-files -z | grep -zaiE "$pattern" | grep -zaviE '\.env\.(example|sample|template)$' | tr '\0' '\n' || true)
           if [ -n "$bad" ]; then
             echo "::error::Arquivos que parecem segredo, chave ou dado privado estão rastreados:"
             echo "$bad"

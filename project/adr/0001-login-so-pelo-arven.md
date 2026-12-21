@@ -14,7 +14,7 @@ O MixRoom nasce para organizar partidas entre amigos. Autenticação é a área 
 6. **Convites por código** (entrar numa comunidade) são autorização do MixRoom, não identidade: quem usa o convite já está autenticado pelo arven.
 
 ## O que isto permite afirmar e o que NÃO permite
-- **Permite:** o MixRoom não precisa de senha, e-mail transacional nem proteção de força bruta de **login**. **O código de convite continua sendo um segredo que se pode adivinhar:** precisa de entropia, prazo e limite de taxa (item 6 abaixo e `PLANEJAMENTO.md` §4, "abuso de convites").
+- **Permite:** o MixRoom não precisa de senha, e-mail transacional nem proteção de força bruta de **login**. **O código de convite continua sendo um segredo que se pode adivinhar:** precisa de entropia, prazo e limite de taxa (item 6 da Decisão, acima, e `PLANEJAMENTO.md` §4, "abuso de convites"; o ADR ainda não define entropia, prazo nem limite: fica para o módulo de comunidades).
 - **Não permite:** dizer que o login existe. O arven não tem backend de conta (P-05 e P-09 abertos); o contrato para produtos de web é o **P-10 do arven**, aberto. **O MixRoom só recebe usuários reais depois dele.** O protocolo é OIDC padrão (ADR 0012 do arven, item 3); o que falta é o contrato, incluindo se o emissor da Arven Labs é o Keycloak ou o portal e quem gera o `account_id` (P-10).
 
 ## Alternativas descartadas
