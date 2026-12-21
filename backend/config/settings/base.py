@@ -14,10 +14,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "rest_framework",
     "apps.accounts",
+    "apps.communities",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.middleware.no_store_for_api",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -26,6 +28,17 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+
+# Fechado por padrão: uma view nova sem regras próprias já exige sessão e só fala JSON.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
+    # Contado no cache do processo (PENDING P-15).
+    "DEFAULT_THROTTLE_RATES": {"community_create": "5/min"},
+}
 
 DATABASES = {
     "default": {

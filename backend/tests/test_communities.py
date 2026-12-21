@@ -1,0 +1,364 @@
+import threading
+import uuid
+from collections.abc import Callable, Sequence
+
+import pytest
+from django.db import IntegrityError, connection, transaction
+from rest_framework.settings import api_settings
+from rest_framework.test import APIClient
+
+from apps.accounts.models import Account
+from apps.communities import services
+from apps.communities.models import Community, Membership, Role
+
+pytestmark = pytest.mark.django_db
+
+MakeAccount = Callable[[str], Account]
+ClientFor = Callable[[Account], APIClient]
+
+URL = "/api/communities/"
+
+
+def detail(community_id: object) -> str:
+    return f"{URL}{community_id}/"
+
+
+def create(client: APIClient, name: str) -> str:
+    response = client.post(URL, {"name": name}, format="json")
+    assert response.status_code == 201, response.content
+    return str(response.json()["id"])
+
+
+# --- criar, listar, ver ---
+
+
+def test_whoever_creates_a_community_is_its_owner(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+
+    response = client_for(ana).post(URL, {"name": "Mix de Quinta"}, format="json")
+
+    assert response.status_code == 201
+    community_id = response.json()["id"]
+    assert response.json() == {"id": community_id, "name": "Mix de Quinta", "role": "owner"}
+    membership = Membership.objects.get()
+    assert (str(membership.community_id), membership.account_id, membership.role) == (
+        community_id,
+        ana.pk,
+        Role.OWNER,
+    )
+
+
+def test_the_list_has_only_my_communities(make_account: MakeAccount, client_for: ClientFor) -> None:
+    ana, bia = client_for(make_account("ana")), client_for(make_account("bia"))
+    first = create(ana, "Mix de Quinta")
+    create(bia, "Só da Bia")
+    second = create(ana, "Aquecimento")
+
+    response = ana.get(URL)
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"id": first, "name": "Mix de Quinta", "role": "owner"},
+        {"id": second, "name": "Aquecimento", "role": "owner"},
+    ]
+
+
+def test_a_member_sees_the_community_and_its_members_without_external_identity(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana, bia = make_account("sub-externo-da-ana"), make_account("sub-externo-da-bia")
+    community_id = create(client_for(ana), "Mix de Quinta")
+    Membership.objects.create(community_id=community_id, account=bia, role=Role.MEMBER)
+    create(client_for(make_account("carla")), "De outra pessoa")
+
+    response = client_for(bia).get(detail(community_id))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert {k: body[k] for k in ("id", "name", "role")} == {
+        "id": community_id,
+        "name": "Mix de Quinta",
+        "role": "member",
+    }
+    assert set(body) == {"id", "name", "role", "members"}
+    assert [set(m) for m in body["members"]] == [{"account_id", "role", "joined_at"}] * 2
+    assert [(m["account_id"], m["role"]) for m in body["members"]] == [
+        (str(ana.pk), "owner"),
+        (str(bia.pk), "member"),
+    ]
+    assert "sub-externo" not in response.content.decode()
+
+
+def test_who_is_not_a_member_gets_the_same_answer_as_for_a_community_that_does_not_exist(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = client_for(make_account("ana"))
+    community_id = create(ana, "Mix de Quinta")
+    assert ana.get(detail(community_id)).status_code == 200
+    estranho = client_for(make_account("estranho"))
+    # Ser membro de alguma comunidade não abre as outras.
+    create(estranho, "Do estranho")
+
+    real = estranho.get(detail(community_id))
+    inexistente = estranho.get(detail(uuid.uuid4()))
+
+    assert real.status_code == 404
+    assert real.json() == {"code": "not_found"}
+    assert (inexistente.status_code, inexistente.content) == (real.status_code, real.content)
+
+
+def test_role_and_id_sent_by_the_client_are_ignored(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    chosen = str(uuid.uuid4())
+
+    response = client_for(make_account("ana")).post(
+        URL, {"name": "Mix", "role": "member", "id": chosen}, format="json"
+    )
+
+    assert response.status_code == 201
+    assert response.json()["role"] == "owner"
+    assert response.json()["id"] != chosen
+
+
+# --- nome ---
+
+
+def test_the_name_is_trimmed_and_may_have_accents(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    response = client_for(make_account("ana")).post(
+        URL, {"name": "  Várzea São João  "}, format="json"
+    )
+
+    assert response.status_code == 201
+    assert response.json()["name"] == "Várzea São João"
+
+
+def test_a_name_of_exactly_60_characters_is_accepted(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    create(client_for(make_account("ana")), "a" * 60)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"name": ""}, {"name": "   "}, {"name": "a" * 61}, {"name": "a\x00b"}, {"name": None}],
+    ids=["ausente", "vazio", "só espaços", "61 caracteres", "com NUL", "nulo"],
+)
+def test_an_invalid_name_creates_nothing(
+    make_account: MakeAccount, client_for: ClientFor, body: dict[str, object]
+) -> None:
+    response = client_for(make_account("ana")).post(URL, body, format="json")
+
+    assert response.status_code == 400
+    assert response.json() == {"code": "invalid_request"}
+    assert not Community.objects.exists()
+
+
+def test_a_name_with_a_lone_surrogate_creates_nothing(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    body = '{"name": "a\\ud800b"}'
+
+    response = client_for(make_account("ana")).post(URL, body, content_type="application/json")
+
+    assert response.status_code == 400
+    assert response.json() == {"code": "invalid_request"}
+    assert not Community.objects.exists()
+
+
+# --- limite de 5 comunidades por dono ---
+
+
+def test_the_sixth_community_of_an_owner_is_refused(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    for n in range(5):
+        services.create_community(ana, f"Comunidade {n}")
+    assert Membership.objects.filter(account=ana, role=Role.OWNER).count() == 5
+
+    response = client_for(ana).post(URL, {"name": "A sexta"}, format="json")
+
+    assert response.status_code == 409
+    assert response.json() == {"code": "community_limit_reached"}
+    assert Community.objects.count() == 5
+
+
+def test_being_a_member_elsewhere_does_not_count_towards_the_limit(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    for n in range(5):
+        theirs = services.create_community(bia, f"Da Bia {n}").community
+        Membership.objects.create(community=theirs, account=ana, role=Role.MEMBER)
+
+    create(client_for(ana), "Minha primeira")
+
+
+def attempt_creation(account: Account, barrier: threading.Barrier, outcomes: list[str]) -> None:
+    try:
+        # Conecta antes da barreira: senão a abertura da conexão pode pôr as threads em fila.
+        connection.ensure_connection()
+        barrier.wait(timeout=10)
+        services.create_community(account, "Disputada")
+        outcomes.append("criada")
+    except services.CommunityLimitReached:
+        outcomes.append("recusada")
+    finally:
+        connection.close()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_simultaneous_creations_never_pass_the_limit(make_account: MakeAccount) -> None:
+    for round_number in range(20):
+        ana = make_account(f"ana-{round_number}")
+        for n in range(4):
+            services.create_community(ana, f"Comunidade {n}")
+        barrier = threading.Barrier(4)
+        outcomes: list[str] = []
+
+        threads = [
+            threading.Thread(target=attempt_creation, args=(ana, barrier, outcomes))
+            for _ in range(4)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=30)
+
+        assert sorted(outcomes) == ["criada", "recusada", "recusada", "recusada"]
+        assert Membership.objects.filter(account=ana, role=Role.OWNER).count() == 5
+
+
+# --- quem pode chamar ---
+
+
+def test_anonymous_is_refused_on_every_route(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    community_id = create(client_for(make_account("ana")), "Mix")
+    anonymous = APIClient()
+
+    answers = {
+        "listar": anonymous.get(URL),
+        "criar": anonymous.post(URL, {"name": "x"}, format="json"),
+        "ver": anonymous.get(detail(community_id)),
+    }
+
+    assert {k: (r.status_code, r.json()) for k, r in answers.items()} == {
+        k: (403, {"code": "not_authenticated"}) for k in answers
+    }
+    assert Community.objects.count() == 1
+
+
+def test_a_session_without_the_csrf_token_cannot_create(make_account: MakeAccount) -> None:
+    client = APIClient(enforce_csrf_checks=True)
+    client.force_login(make_account("ana"))
+    assert client.get(URL).status_code == 200
+
+    response = client.post(URL, {"name": "Mix"}, format="json")
+
+    assert response.status_code == 403
+    assert response.json() == {"code": "permission_denied"}
+    assert not Community.objects.exists()
+
+
+def test_the_sixth_creation_request_in_a_minute_is_throttled(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = client_for(make_account("ana"))
+    for _ in range(5):
+        assert ana.post(URL, {"name": ""}, format="json").status_code == 400
+
+    response = ana.post(URL, {"name": "Mix"}, format="json")
+
+    assert response.status_code == 429
+    assert response.json() == {"code": "throttled"}
+    assert not Community.objects.exists()
+
+
+def test_reading_is_not_throttled_by_the_creation_limit(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = client_for(make_account("ana"))
+
+    assert [ana.get(URL).status_code for _ in range(8)] == [200] * 8
+
+
+# --- forma das respostas ---
+
+
+def test_only_json_goes_in_and_out_and_errors_carry_only_a_code(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = client_for(make_account("ana"))
+
+    answers = {
+        "formulário": ana.post(URL, {"name": "Mix"}, format="multipart"),
+        "json quebrado": ana.post(URL, "{", content_type="application/json"),
+        "pede html": ana.get(URL, HTTP_ACCEPT="text/html"),
+        "método": ana.delete(URL),
+    }
+
+    assert {k: (r.status_code, r.json()) for k, r in answers.items()} == {
+        "formulário": (415, {"code": "unsupported_media_type"}),
+        "json quebrado": (400, {"code": "parse_error"}),
+        "pede html": (406, {"code": "not_acceptable"}),
+        "método": (405, {"code": "method_not_allowed"}),
+    }
+    assert not Community.objects.exists()
+
+
+def test_no_api_answer_may_be_cached(make_account: MakeAccount, client_for: ClientFor) -> None:
+    ana = client_for(make_account("ana"))
+    community_id = create(ana, "Mix")
+
+    answers = {
+        "listar": ana.get(URL),
+        "criar": ana.post(URL, {"name": "Outra"}, format="json"),
+        "ver": ana.get(detail(community_id)),
+        "anônimo": APIClient().get(URL),
+    }
+
+    assert {k: r.headers.get("Cache-Control") for k, r in answers.items()} == {
+        k: "no-store" for k in answers
+    }
+
+
+def test_a_view_without_its_own_rules_is_already_closed() -> None:
+    def names(classes: Sequence[object]) -> list[str]:
+        return [getattr(c, "__name__", repr(c)) for c in classes]
+
+    assert names(api_settings.DEFAULT_PERMISSION_CLASSES) == ["IsAuthenticated"]
+    assert names(api_settings.DEFAULT_AUTHENTICATION_CLASSES) == ["SessionAuthentication"]
+    assert names(api_settings.DEFAULT_PARSER_CLASSES) == ["JSONParser"]
+    assert names(api_settings.DEFAULT_RENDERER_CLASSES) == ["JSONRenderer"]
+
+
+# --- o que o banco garante, mesmo sem passar pela API ---
+
+
+@pytest.mark.parametrize(
+    ("same_account", "role"),
+    [(True, Role.MEMBER), (False, Role.OWNER), (False, "admin")],
+    ids=["mesma conta duas vezes", "segundo dono", "papel desconhecido"],
+)
+def test_the_database_refuses_an_impossible_membership(
+    make_account: MakeAccount, same_account: bool, role: str
+) -> None:
+    ana = make_account("ana")
+    community = Community.objects.create(name="Mix")
+    Membership.objects.create(community=community, account=ana, role=Role.OWNER)
+    account = ana if same_account else make_account("bia")
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Membership.objects.create(community=community, account=account, role=role)
+
+
+def test_the_database_refuses_an_empty_name() -> None:
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Community.objects.create(name="")

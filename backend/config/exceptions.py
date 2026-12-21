@@ -1,0 +1,31 @@
+"""O erro tratado por uma view sai como `{"code": ...}`: sem texto e sem dizer o campo.
+
+Ficam no formato do Django: rota inexistente (id malformado inclusive), corpo acima do teto do
+Django e erro 500.
+"""
+
+from typing import Any
+
+from django.core.exceptions import PermissionDenied
+from django.http import Http404
+from rest_framework import exceptions
+from rest_framework.response import Response
+from rest_framework.views import exception_handler
+
+
+def _code(error: Exception) -> str:
+    if isinstance(error, exceptions.ValidationError):
+        return "invalid_request"
+    if isinstance(error, Http404):
+        return "not_found"
+    if isinstance(error, PermissionDenied):
+        return "permission_denied"
+    return getattr(error, "default_code", "error")
+
+
+def api_exception_handler(error: Exception, context: dict[str, Any]) -> Response | None:
+    """Troca só o corpo: status e cabeçalhos são os do DRF. `None` segue como erro 500."""
+    response = exception_handler(error, context)
+    if response is not None:
+        response.data = {"code": _code(error)}
+    return response

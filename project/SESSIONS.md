@@ -2,6 +2,17 @@
 
 Mais recente no topo.
 
+### 2026-12-21 — Sessão 4 (1ª fatia, PR 2: comunidades)
+
+- **Antes:** o #5 foi mesclado (`e7f0435`) e o check `Python (lint, types and tests)` passou a ser obrigatório no ruleset `protect-main`, junto com o `guard` (a Sessão 3 dizia que ainda não era).
+- **Decisões do dono:** tabela de testes aprovada; nome de comunidade até 60 caracteres.
+- **Feito:** `apps/communities` (criar, listar, ver; 5 por dono), erros como `{"code"}`, `Cache-Control: no-store`, DRF fechado por padrão, 5 tentativas de criação por minuto (nome inválido também conta; corpo malformado, não).
+- **Revisão:** o revisor mostrou que os testes não provavam o isolamento entre comunidades nem a trava do limite; os testes foram reforçados depois da aprovação do dono. O teste de concorrência da rodada vermelha caiu porque não havia limite nenhum, o que não prova a corrida.
+- **CI:** rodada vermelha `32365ef` (run 50921617434): os 27 testes novos falharam, a maioria só porque as rotas não existiam. Com a implementação (`812a78f`, run 50922528994) passou. Depois da revisão (`cc7e477`, run 50923441149), 37 passaram; a versão final dos testes novos (28) não teve rodada vermelha.
+- **Mutações** (PRs #17 a #35, fechados; base `cc7e477`): 19 de 19 derrubaram o teste previsto, inclusive a que tira a trava do limite (#17, só o teste de concorrência) e as duas de isolamento (#20 e #21). Em #23 e #29 a previsão errou um nome: caiu um teste a menos e um a mais.
+- **Não verificado:** nenhum cliente real; a API não tem como abrir sessão fora dos testes, porque não há login.
+- **Próximo:** PR 3, convites (plano aprovado).
+
 ### 2026-12-21 — Sessão 3 (1ª fatia, PR 1: esqueleto, conta local e CI)
 
 - **Pedido:** planejar e implementar a primeira fatia. Produto da vez (anchor): nada.
