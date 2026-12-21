@@ -1,0 +1,15 @@
+# Dependências
+
+Versões e licenças lidas no PyPI em 2026-12-21, sem vulnerabilidade listada no registro nessa data. O lock com hashes (`backend/requirements*.txt`) sai dos arquivos `.in` com `pip-compile --generate-hashes` em Python 3.13.
+
+| Pacote | Versão | Uso | Licença | Por quê | Alternativa descartada |
+|---|---|---|---|---|---|
+| Django | 5.2.20 | runtime | BSD-3-Clause | ADR 0002; linha LTS, a mesma do bahazar | 6.1; NestJS |
+| djangorestframework | 3.18.3 | runtime | BSD-3-Clause | API JSON | views à mão |
+| psycopg[binary] | 3.3.10 | runtime | LGPL-3.0 (compatível com AGPL-3.0) | driver do PostgreSQL | psycopg2 |
+| pytest, pytest-django | 9.2.0, 4.14.0 | dev | MIT, BSD | testes | `unittest` |
+| ruff | 0.17.8 | dev | MIT | lint e formatação | flake8 e black |
+| mypy, django-stubs, djangorestframework-stubs | 2.5.0, 6.1.3, 3.18.2 | dev | MIT | tipos | sem checagem |
+| pip-audit | 2.10.1 | dev | Apache-2.0 | auditoria no CI | só o Dependabot |
+
+`pip-tools` 7.7.0 (BSD-3-Clause) é usado só para gerar o lock e não é dependência do projeto.

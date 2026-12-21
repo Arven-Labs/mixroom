@@ -2,6 +2,15 @@
 
 Mais recente no topo.
 
+### 2026-12-21 — Sessão 3 (1ª fatia, PR 1: esqueleto, conta local e CI)
+
+- **Pedido:** planejar e implementar a primeira fatia. Produto da vez (anchor): nada.
+- **Decisões do dono:** só comunidades e convites, sem login; Django 5.2 LTS; 50 membros e 5 comunidades por dono; testes deste PR aprovados antes da implementação.
+- **Feito:** `backend/` com `Account` e o backend sem senha, `ci.yml`, ADR 0004, `DEPENDENCIAS.md`. O plano foi lido por `arquiteto` e `security-auditor` antes da aprovação.
+- **CI:** a rodada vermelha (`c2e2779`, run 50915864572) falhou em 6 testes e passou em 1 (`sub` igual de outro emissor). O resultado depois da implementação está no PR.
+- **Não verificado:** nada rodou contra um login, porque não há; o check novo ainda não é obrigatório no ruleset.
+- **Próximo:** tornar o check `Python (lint, types and tests)` obrigatório (dono) e o PR 2, comunidades (plano aprovado).
+
 ### 2026-12-21 — Sessão 2 (P-03: o que já existe; só docs)
 
 - **Pedido:** fazer o P-03. Produto da vez (anchor): nada.

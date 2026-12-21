@@ -9,11 +9,17 @@ from django.db import models
 class AccountManager(BaseUserManager["Account"]):
     def create_account(self, iss: str, sub: str) -> "Account":
         account = self.model(iss=iss, sub=sub)
+        account.set_unusable_password()
         account.save(using=self._db)
         return account
 
 
 class Account(AbstractBaseUser):
+    """`id` é a chave local; (`iss`, `sub`) é a chave externa e não aparece em texto, log nem API.
+
+    Quem procura uma conta pela identidade externa usa sempre o par, nunca só o `sub`.
+    """
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     iss = models.CharField(max_length=255)
     sub = models.CharField(max_length=255)
@@ -21,3 +27,14 @@ class Account(AbstractBaseUser):
     objects = AccountManager()
 
     USERNAME_FIELD = "id"
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["iss", "sub"], name="account_iss_sub_unique"),
+            models.CheckConstraint(
+                condition=~models.Q(iss="") & ~models.Q(sub=""), name="account_iss_sub_not_empty"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return str(self.pk)

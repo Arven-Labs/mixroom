@@ -11,12 +11,14 @@ Simplicidade; comunidades independentes (membros, convites, regras e histórico 
 |---|---|---|
 | [0001](adr/0001-login-so-pelo-arven.md) | Login só pelo arven; este repo não guarda senha | proposto |
 | [0002](adr/0002-stack-direcao-django-e-servidor-de-jogo-separado.md) | Stack: núcleo em Django, gerenciador do servidor de jogo separado | direção, condicionada à medição |
+| [0003](adr/0003-nome-provisorio-repo-publico-e-agpl.md) | Nome provisório, repo público, AGPL-3.0 | decidido |
+| [0004](adr/0004-layout-do-backend-e-conta-local.md) | Layout do backend e conta local sem senha | decidido |
 
 ## Escopo do MVP
 Ver "Definição de pronto para o primeiro teste" em `PLANEJAMENTO.md` §10: criar comunidade, entrar por convite, 10 pessoas no lobby, formar times, iniciar partida de CS2, conectar de redes diferentes, concluir e registrar o resultado. Não entram ELO, cosméticos, torneios, vários jogos nem cloud sob demanda.
 
 ## Status
-Só planejamento. Sem código. **Bloqueio para usuários reais:** o login do arven (P-10 do arven) não existe ainda; até lá, só desenvolvimento com identidade falsa.
+Esqueleto Django com a conta local (`backend/`), sem API e sem login. Faltam comunidades e convites (próximos PRs). **Bloqueio para usuários reais:** o login do arven (P-10 do arven) não existe ainda; até lá, só desenvolvimento com identidade falsa.
 
 ## Licença
 AGPL-3.0.
