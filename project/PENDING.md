@@ -22,6 +22,6 @@
 | P-17 | Alertas do Dependabot desligados (a API respondeu "Vulnerability alerts are disabled", 2026-12-21) | Ligar é decisão do dono. |
 | P-18 | ~~**No PR 2, antes da primeira rota:** padrões do DRF fechados~~ Feito no PR 2 (mixroom#16). | `REST_FRAMEWORK` com `IsAuthenticated`, `SessionAuthentication` e só JSON. |
 | P-19 | Imagem `postgres:17` do CI por tag móvel | As actions são por SHA. O job não tem segredo e o token só lê: fixar por digest ou aceitar. |
-| P-20 | Nome só com caracteres invisíveis (U+200B, U+3164) é aceito; U+202E, quebra de linha e ESC também | Recusar é decisão do dono; antes de usuário real. |
-| P-21 | Sem teto de comunidades em que uma conta é membro, e a lista não tem paginação | Passa a importar com os convites. |
+| P-20 | Nome só com caracteres invisíveis (U+200B, U+3164) é aceito; U+202E, quebra de linha e ESC também | Recusar é decisão do dono; antes de usuário real. Recusar as categorias `Cc` e `Cf` não pega U+3164 (categoria `Lo`). |
+| P-21 | Sem teto de comunidades em que uma conta é membro, e a lista não tem paginação | Passa a importar com os convites. Também: o `account_id` é o mesmo em todas as comunidades, então quem está em duas reconhece a mesma pessoa. |
 | P-22 | Erros fora do formato `{code}`: rota inexistente, id malformado, 500; JSON muito aninhado dá 500, **sem passar pelo limite de taxa** (medido pelo auditor do PR 16 em Python 3.14; a correção é um parser que transforme `RecursionError` em 400); `POST` sem a barra final vira redirecionamento | Acertar quando houver cliente. |

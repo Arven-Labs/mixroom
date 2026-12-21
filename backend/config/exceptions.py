@@ -1,6 +1,7 @@
 """O erro tratado por uma view sai como `{"code": ...}`: sem texto e sem dizer o campo.
 
-Ficam no formato do Django: rota inexistente (id malformado inclusive) e erro 500.
+Ficam no formato do Django: rota inexistente (id malformado inclusive), corpo acima do teto do
+Django e erro 500.
 """
 
 from typing import Any

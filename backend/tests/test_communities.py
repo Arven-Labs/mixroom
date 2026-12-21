@@ -201,7 +201,7 @@ def test_being_a_member_elsewhere_does_not_count_towards_the_limit(
 
 def attempt_creation(account: Account, barrier: threading.Barrier, outcomes: list[str]) -> None:
     try:
-        # Conecta antes da barreira: senão a abertura da conexão põe as threads em fila.
+        # Conecta antes da barreira: senão a abertura da conexão pode pôr as threads em fila.
         connection.ensure_connection()
         barrier.wait(timeout=10)
         services.create_community(account, "Disputada")
