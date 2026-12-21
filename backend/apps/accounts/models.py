@@ -38,4 +38,4 @@ class Account(AbstractBaseUser):
         ]
 
     def __str__(self) -> str:
-        return str(self.pk)
+        return str(self.sub)
