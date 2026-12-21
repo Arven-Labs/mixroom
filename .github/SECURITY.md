@@ -12,4 +12,4 @@ Este é um projeto mantido por uma pessoa, sem prazo garantido de resposta. A in
 
 ## Escopo
 
-Hoje o repositório contém só documentação e o workflow de CI; não há código em execução. Quando houver (comunidades, lobby, gerenciador do servidor de jogo), esta política passa a cobrir esse código. O login não será feito aqui: a decisão é que ele viva no arven (ver `project/adr/0001-login-so-pelo-arven.md`, proposto; nada implementado). Segredos não devem entrar no repositório; o CI barra, pelo nome, arquivos que parecem segredo (não olha o conteúdo).
+Esta política cobre o código do repositório (hoje, o esqueleto do backend em `backend/`; nada está implantado). O login não será feito aqui: a decisão é que ele viva no arven (ver `project/adr/0001-login-so-pelo-arven.md`, proposto; nada implementado). Segredos não devem entrar no repositório; o CI barra, pelo nome, arquivos que parecem segredo (não olha o conteúdo).

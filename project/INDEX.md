@@ -9,6 +9,7 @@
 | Decisões em aberto | `PENDING.md` |
 | Decisões tomadas e seus motivos | `adr/` |
 | Log de sessões de trabalho (mais recente no topo) | `SESSIONS.md` |
+| Dependências, licenças e como gerar o lock | `DEPENDENCIAS.md` |
 
 **Ao começar uma sessão:** use `/projeto mixroom` na raiz do workspace.
 **Ao terminar uma sessão:** adicione a entrada no topo de `SESSIONS.md` e atualize `PENDING.md`.
@@ -19,3 +20,4 @@
 - ADR 0001: login só pelo arven (proposto).
 - ADR 0002: stack, direção Django e gerenciador do servidor de jogo separado (direção, condicionada à medição).
 - ADR 0003: nome provisório, repo público e AGPL-3.0.
+- ADR 0004: layout do backend (`backend/`) e conta local sem senha.
