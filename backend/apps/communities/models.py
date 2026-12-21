@@ -38,9 +38,6 @@ class Membership(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["community", "account"], name="membership_community_account_unique"
-            ),
-            models.UniqueConstraint(
                 fields=["community"],
                 condition=models.Q(role=Role.OWNER),
                 name="membership_one_owner_per_community",

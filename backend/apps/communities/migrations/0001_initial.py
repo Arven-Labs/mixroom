@@ -36,7 +36,7 @@ class Migration(migrations.Migration):
                 ('community', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='memberships', to='communities.community')),
             ],
             options={
-                'constraints': [models.UniqueConstraint(fields=('community', 'account'), name='membership_community_account_unique'), models.UniqueConstraint(condition=models.Q(('role', 'owner')), fields=('community',), name='membership_one_owner_per_community'), models.CheckConstraint(condition=models.Q(('role__in', ['owner', 'member'])), name='membership_role_known')],
+                'constraints': [models.UniqueConstraint(condition=models.Q(('role', 'owner')), fields=('community',), name='membership_one_owner_per_community'), models.CheckConstraint(condition=models.Q(('role__in', ['owner', 'member'])), name='membership_role_known')],
             },
         ),
     ]
