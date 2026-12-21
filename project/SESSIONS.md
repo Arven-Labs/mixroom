@@ -8,7 +8,8 @@ Mais recente no topo.
 - **Feito:** estudo por leitura de docs, licenças e repositórios, sem instalar nada. Relatório no workspace privado (`docs/pesquisa/reuso/mixroom.md`, workspace#595). P-03 fechado; a decisão do caminho virou o P-12.
 - **Governança, correção da Sessão 1:** lida pela API nesta data, a `main` tem o ruleset `protect-main` ativo com o check `guard`, `sha_pinning_required` é `true`, o secret scanning e o push protection estão ligados, e o `guard` passou em `1166da4`. Os alertas do Dependabot seguem desligados ou não verificáveis (404).
 - **Não verificado:** requisitos e recursos do 5Stack são o que os docs dizem; FACEIT (403) e PRACC não lidos.
-- **Próximo:** o dono decide o P-12; P-04 e P-05 (`PENDING.md`) dependem de medição dele.
+- **Depois do estudo:** o dono decidiu o P-12: **B** (construir o núcleo e usar o MatchZy). O P-05 ficou parcial (ver `PENDING.md`).
+- **Próximo:** planejar a primeira fatia do núcleo (ADR 0002: Django; ADR 0001: identidade falsa em dev), antes de escrever código. P-04 e o resto do P-05 dependem de medição do dono.
 
 ### 2026-12-21 — Sessão 1 (criação do repo, docs iniciais e governança; só docs)
 
