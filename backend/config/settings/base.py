@@ -35,7 +35,6 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
     # Contado no cache do processo (PENDING P-15).
     "DEFAULT_THROTTLE_RATES": {"community_create": "5/min"},
 }
