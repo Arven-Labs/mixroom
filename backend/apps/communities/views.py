@@ -25,7 +25,7 @@ class CommunityListView(APIView):
     throttle_scope = "community_create"
 
     def get_throttles(self) -> list[BaseThrottle]:
-        return [ScopedRateThrottle()] if self.request.method == "POST" else []
+        return [ScopedRateThrottle()] if self.request.method == "PUT" else []
 
     def get(self, request: Request) -> Response:
         memberships = selectors.memberships_of(cast(Account, request.user))
