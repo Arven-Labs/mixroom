@@ -5,6 +5,8 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from .rules import MAX_NAME_LENGTH
+
 
 class Role(models.TextChoices):
     OWNER = "owner"
@@ -13,8 +15,13 @@ class Role(models.TextChoices):
 
 class Community(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=60)
+    name = models.CharField(max_length=MAX_NAME_LENGTH)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(name=""), name="community_name_not_empty"),
+        ]
 
     def __str__(self) -> str:
         return str(self.pk)
@@ -27,6 +34,21 @@ class Membership(models.Model):
     )
     role = models.CharField(max_length=16, choices=Role.choices)
     joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["community", "account"], name="membership_community_account_unique"
+            ),
+            models.UniqueConstraint(
+                fields=["community"],
+                condition=models.Q(role=Role.OWNER),
+                name="membership_one_owner_per_community",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(role__in=Role.values), name="membership_role_known"
+            ),
+        ]
 
     def __str__(self) -> str:
         return str(self.pk)
