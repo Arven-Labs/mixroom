@@ -21,5 +21,8 @@ def membership_in(account: Account, community_id: uuid.UUID) -> Membership | Non
     return memberships_of(account).filter(community_id=community_id).first()
 
 
-def members_of(community_id: uuid.UUID) -> QuerySet[Membership]:
-    return Membership.objects.filter(community_id=community_id).order_by("joined_at", "pk")
+def members_of(membership: Membership) -> QuerySet[Membership]:
+    """Os membros da comunidade de um pertencimento: só quem tem um chega aqui."""
+    return Membership.objects.filter(community_id=membership.community_id).order_by(
+        "joined_at", "pk"
+    )

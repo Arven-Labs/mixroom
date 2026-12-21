@@ -12,8 +12,8 @@ class CommunityLimitReached(Exception):
     pass
 
 
-def create_community(account: Account, name: str) -> Community:
-    """Cria a comunidade com `account` de dona.
+def create_community(account: Account, name: str) -> Membership:
+    """Cria a comunidade com `account` de dona e devolve esse pertencimento.
 
     O limite é conferido com a linha da conta travada: duas criações simultâneas não o furam.
     """
@@ -23,5 +23,7 @@ def create_community(account: Account, name: str) -> Community:
         if not rules.can_create_community(owned):
             raise CommunityLimitReached
         community = Community.objects.create(name=name)
-        Membership.objects.create(community=community, account=account, role=Role.OWNER)
-    return community
+        membership = Membership.objects.create(
+            community=community, account=account, role=Role.OWNER
+        )
+    return membership

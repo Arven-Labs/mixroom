@@ -52,13 +52,17 @@ def test_whoever_creates_a_community_is_its_owner(
 
 def test_the_list_has_only_my_communities(make_account: MakeAccount, client_for: ClientFor) -> None:
     ana, bia = client_for(make_account("ana")), client_for(make_account("bia"))
-    mine = create(ana, "Mix de Quinta")
+    first = create(ana, "Mix de Quinta")
     create(bia, "Só da Bia")
+    second = create(ana, "Aquecimento")
 
     response = ana.get(URL)
 
     assert response.status_code == 200
-    assert response.json() == [{"id": mine, "name": "Mix de Quinta", "role": "owner"}]
+    assert response.json() == [
+        {"id": first, "name": "Mix de Quinta", "role": "owner"},
+        {"id": second, "name": "Aquecimento", "role": "owner"},
+    ]
 
 
 def test_a_member_sees_the_community_and_its_members_without_external_identity(
@@ -67,6 +71,7 @@ def test_a_member_sees_the_community_and_its_members_without_external_identity(
     ana, bia = make_account("sub-externo-da-ana"), make_account("sub-externo-da-bia")
     community_id = create(client_for(ana), "Mix de Quinta")
     Membership.objects.create(community_id=community_id, account=bia, role=Role.MEMBER)
+    create(client_for(make_account("carla")), "De outra pessoa")
 
     response = client_for(bia).get(detail(community_id))
 
@@ -93,6 +98,8 @@ def test_who_is_not_a_member_gets_the_same_answer_as_for_a_community_that_does_n
     community_id = create(ana, "Mix de Quinta")
     assert ana.get(detail(community_id)).status_code == 200
     estranho = client_for(make_account("estranho"))
+    # Ser membro de alguma comunidade não abre as outras.
+    create(estranho, "Do estranho")
 
     real = estranho.get(detail(community_id))
     inexistente = estranho.get(detail(uuid.uuid4()))
@@ -151,6 +158,18 @@ def test_an_invalid_name_creates_nothing(
     assert not Community.objects.exists()
 
 
+def test_a_name_with_a_lone_surrogate_creates_nothing(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    body = '{"name": "a\\ud800b"}'
+
+    response = client_for(make_account("ana")).post(URL, body, content_type="application/json")
+
+    assert response.status_code == 400
+    assert response.json() == {"code": "invalid_request"}
+    assert not Community.objects.exists()
+
+
 # --- limite de 5 comunidades por dono ---
 
 
@@ -174,7 +193,7 @@ def test_being_a_member_elsewhere_does_not_count_towards_the_limit(
 ) -> None:
     ana, bia = make_account("ana"), make_account("bia")
     for n in range(5):
-        theirs = services.create_community(bia, f"Da Bia {n}")
+        theirs = services.create_community(bia, f"Da Bia {n}").community
         Membership.objects.create(community=theirs, account=ana, role=Role.MEMBER)
 
     create(client_for(ana), "Minha primeira")
@@ -182,6 +201,8 @@ def test_being_a_member_elsewhere_does_not_count_towards_the_limit(
 
 def attempt_creation(account: Account, barrier: threading.Barrier, outcomes: list[str]) -> None:
     try:
+        # Conecta antes da barreira: senão a abertura da conexão põe as threads em fila.
+        connection.ensure_connection()
         barrier.wait(timeout=10)
         services.create_community(account, "Disputada")
         outcomes.append("criada")

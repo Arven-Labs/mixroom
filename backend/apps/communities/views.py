@@ -36,10 +36,9 @@ class CommunityListView(APIView):
         serializer = NewCommunitySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            community = services.create_community(account, serializer.validated_data["name"])
+            membership = services.create_community(account, serializer.validated_data["name"])
         except services.CommunityLimitReached as error:
             raise CommunityLimit from error
-        membership = selectors.membership_in(account, community.pk)
         return Response(CommunitySerializer(membership).data, status=status.HTTP_201_CREATED)
 
 
@@ -48,5 +47,5 @@ class CommunityDetailView(APIView):
         membership = selectors.membership_in(cast(Account, request.user), community_id)
         if membership is None:
             raise NotFound
-        members = MemberSerializer(selectors.members_of(community_id), many=True)
+        members = MemberSerializer(selectors.members_of(membership), many=True)
         return Response({**CommunitySerializer(membership).data, "members": members.data})

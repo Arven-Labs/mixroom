@@ -1,4 +1,7 @@
-"""Todo erro da API sai como `{"code": ...}`: sem texto para usuário e sem dizer o campo."""
+"""O erro tratado por uma view sai como `{"code": ...}`: sem texto e sem dizer o campo.
+
+Ficam no formato do Django: rota inexistente (id malformado inclusive) e erro 500.
+"""
 
 from typing import Any
 

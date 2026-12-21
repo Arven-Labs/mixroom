@@ -6,7 +6,8 @@ Mais recente no topo.
 
 - **Antes:** o #5 foi mesclado (`e7f0435`) e o check `Python (lint, types and tests)` passou a ser obrigatório no ruleset `protect-main`, junto com o `guard` (a Sessão 3 dizia que ainda não era).
 - **Decisões do dono:** tabela de testes aprovada; nome de comunidade até 60 caracteres.
-- **Feito:** `apps/communities` (criar, listar, ver; 5 por dono), erros como `{"code"}`, `Cache-Control: no-store`, DRF fechado por padrão, 5 criações por minuto.
+- **Feito:** `apps/communities` (criar, listar, ver; 5 por dono), erros como `{"code"}`, `Cache-Control: no-store`, DRF fechado por padrão, 5 tentativas de criação por minuto (a inválida também conta).
+- **Revisão:** o revisor mostrou que os testes não provavam o isolamento entre comunidades nem a trava do limite; os testes foram reforçados depois da aprovação do dono. O teste de concorrência da rodada vermelha caiu porque não havia limite nenhum, o que não prova a corrida.
 - **CI:** rodada vermelha `32365ef` (run 50921617434): os 27 testes novos falharam, a maioria só porque as rotas não existiam. Com a implementação (`812a78f`, run 50922528994) passou.
 - **Não verificado:** nenhum cliente real; a API não tem como abrir sessão fora dos testes, porque não há login.
 - **Próximo:** PR 3, convites (plano aprovado).
