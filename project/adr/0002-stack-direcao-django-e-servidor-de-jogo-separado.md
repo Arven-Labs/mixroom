@@ -8,16 +8,16 @@ O planejamento (`project/PLANEJAMENTO.md`, §5.2) propõe Next.js, NestJS, Prism
 ## Direção
 1. **Núcleo (comunidades, convites, lobby, partidas, histórico): Python, Django, DRF e PostgreSQL**, em monólito modular (núcleo pequeno que funciona sozinho e módulo CS2 opcional). É a stack do arven (backend direção) e do bahazar, e `rooms` (dono, admin, membro, convite com hash) do bahazar serve de referência de desenho.
 2. **Tempo real do lobby: SSE** sobre ASGI (ADR 0005 do bahazar já escolheu polling primeiro e SSE depois). Socket.IO só se a medição mostrar necessidade de canal bidirecional.
-3. **Gerenciador do servidor de jogo (RCON, MatchZy, provedores) em processo separado**, atrás de uma interface (`LocalProvider`, depois outros). **É o candidato natural a Rust ou Go**, se vier gargalo, sem mexer no núcleo.
+3. **Gerenciador do servidor de jogo (RCON, MatchZy, provedores) em processo separado**, O motivo principal é **isolamento de privilégio e ciclo de vida** (senha RCON, credenciais do provedor, acesso a Docker ficam fora do processo web), não a linguagem. Com um só `LocalProvider`, a "interface" é o contrato do processo, não uma hierarquia de classes no núcleo, até existir o 2º provedor. **É também o candidato natural a Rust ou Go**, se vier gargalo, sem mexer no núcleo.
 4. **Frontend:** React; Next.js só se houver motivo (o planejamento o cita; o bahazar usa Vite). Aberto.
 
 ## Por que não Rust ou Go agora
-- **Custo medido por leitura, não por medição:** o trabalho caro do produto é manter 10 jogadores num servidor CS2 (CPU e rede do servidor de jogo), a memória do IdP (Keycloak, ~2 GB segundo a doc) e o Postgres, nenhum deles é Python.
-- Django em ASGI atende muitas conexões ociosas por processo e escala por réplica (sem sessão no processo). **Isto é hipótese até a etapa 0.**
+- **Custo avaliado por leitura, não por medição:** o trabalho caro do produto é manter 10 jogadores num servidor CS2 (CPU e rede do servidor de jogo), o fan-out do lobby (entregar o mesmo evento a todos os conectados) e o Postgres; nenhum deles é a linguagem do núcleo.
+- Django em ASGI atende muitas conexões ociosas por processo. Com **mais de uma réplica** o evento do lobby precisa chegar à réplica que segura a conexão SSE: precisa de barramento (o ADR 0005 do bahazar nomeia `LISTEN/NOTIFY` do Postgres e diz que precisa de protótipo medido), e cada `LISTEN` segura uma conexão do Postgres. **Isto é hipótese até a etapa 0.**
 - Rust já existe no workspace (arca, kin, herald); Go seria um terceiro ecossistema novo para o dono. Trocar só o gerenciador mantém essa porta aberta.
 
 ## Etapa 0: medição antes de fixar
-Teste descartável (PR de medição "NÃO MESCLAR", ou VM com `timeout`): Django ASGI com N conexões SSE ociosas e lobbies de 10 jogadores, medindo RAM, CPU e latência de entrega por N, com workers, banco e `settings` impressos junto do resultado. Sem esse número, este ADR continua "direção" e a frase "Django aguenta" é hipótese.
+**Antes de medir, o dono escreve o alvo** (pico de lobbies abertos e de espectadores, e a latência de entrega aceitável); o veredito compara o medido com esse alvo, e sem alvo a medição não pode reprovar. Teste descartável (PR de medição "NÃO MESCLAR", ou VM com `timeout`): Django ASGI com **2 réplicas e o barramento escolhido**, N conexões SSE ociosas e lobbies de 10 jogadores, medindo RAM, CPU, latência de entrega **e número de conexões do Postgres** por N, com workers, banco e `settings` impressos junto do resultado. Sem esse número, este ADR continua "direção" e a frase "Django aguenta" é hipótese.
 
 ## O que isto permite afirmar e o que NÃO permite
 - **Permite:** o núcleo pode começar em Django sem custo de reverter alto (nada implementado), e o servidor de jogo fica fora dele.

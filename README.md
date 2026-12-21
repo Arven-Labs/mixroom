@@ -5,7 +5,7 @@ Plataforma simples para comunidades que querem organizar partidas, eventos e ati
 **Estado:** só planejamento. Nenhum código ainda. Ver [`project/OVERVIEW.md`](project/OVERVIEW.md) e [`project/PLANEJAMENTO.md`](project/PLANEJAMENTO.md).
 
 ## Login só pelo arven
-Este projeto **não guarda senha e não tem fluxo de login próprio**. Toda autenticação e conta vive no [arven](https://github.com/Arven-Labs/arven) ([ADR 0012 do arven](https://github.com/Arven-Labs/arven/blob/main/project/adr/0012-todo-login-do-ecossistema-vive-no-arven.md), proposto). O MixRoom guarda só o `account_id` do usuário e os dados que são dele (comunidades, partidas, perfil de jogador). Ver [ADR 0001](project/adr/0001-login-so-pelo-arven.md).
+Este projeto **não guarda senha de login e não tem fluxo de login próprio**: é cliente OIDC, e o login de pessoas vive no [arven](https://github.com/Arven-Labs/arven) ([ADR 0012 do arven](https://github.com/Arven-Labs/arven/blob/main/project/adr/0012-login-de-pessoas-nos-produtos-vive-no-arven.md), proposto). Quem hospeda por conta própria aponta o emissor para o próprio IdP. O MixRoom guarda só o `account_id` do usuário e os dados que são dele (comunidades, partidas, perfil de jogador). Ver [ADR 0001](project/adr/0001-login-so-pelo-arven.md).
 
 ## Licença
 AGPL-3.0 (ver `LICENSE`).
