@@ -1,0 +1,22 @@
+# MixRoom: visão geral
+
+## O que é
+Plataforma simples de comunidades que organizam partidas, eventos e atividades em grupo. Nasceu de uma necessidade concreta (partidas fechadas de CS2 entre amigos), mas o núcleo não é limitado a um jogo: o CS2 é o primeiro módulo. O documento do dono está em [`PLANEJAMENTO.md`](PLANEJAMENTO.md).
+
+## Princípios
+Simplicidade; comunidades independentes (membros, convites, regras e histórico próprios); family-friendly; flexibilidade (partidas casuais, amistosos, campeonatos, ranking opcional); expansível sem acoplar tudo ao CS2; infraestrutura econômica (uma VM no Proxmox no começo).
+
+## Decisões
+| ADR | Decisão | Estado |
+|---|---|---|
+| [0001](adr/0001-login-so-pelo-arven.md) | Login só pelo arven; este repo não guarda senha | proposto |
+| [0002](adr/0002-stack-direcao-django-e-servidor-de-jogo-separado.md) | Stack: núcleo em Django, gerenciador do servidor de jogo separado | direção, condicionada à medição |
+
+## Escopo do MVP
+Ver "Definição de pronto para o primeiro teste" em `PLANEJAMENTO.md` §10: criar comunidade, entrar por convite, 10 pessoas no lobby, formar times, iniciar partida de CS2, conectar de redes diferentes, concluir e registrar o resultado. Não entram ELO, cosméticos, torneios, vários jogos nem cloud sob demanda.
+
+## Status
+Só planejamento. Sem código. **Bloqueio para usuários reais:** o login do arven (P-10 do arven) não existe ainda; até lá, só desenvolvimento com identidade falsa.
+
+## Licença
+AGPL-3.0.
