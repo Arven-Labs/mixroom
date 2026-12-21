@@ -22,7 +22,7 @@ class Migration(migrations.Migration):
                 ('sub', models.CharField(max_length=255)),
             ],
             options={
-                'constraints': [models.UniqueConstraint(fields=('iss', 'sub'), name='account_iss_sub_unique'), models.CheckConstraint(condition=models.Q(models.Q(('iss', ''), _negated=True), models.Q(('sub', ''), _negated=True)), name='account_iss_sub_not_empty')],
+                'constraints': [models.UniqueConstraint(fields=('iss', 'sub'), name='account_iss_sub_unique'), models.CheckConstraint(condition=models.Q(('iss', ''), _negated=True), name='account_iss_sub_not_empty')],
             },
         ),
     ]
