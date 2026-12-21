@@ -20,12 +20,3 @@ class NoPasswordBackend(ModelBackend):
         **kwargs: Any,
     ) -> None:
         return None
-
-    async def aauthenticate(
-        self,
-        request: HttpRequest | None,
-        username: str | None = None,
-        password: str | None = None,
-        **kwargs: Any,
-    ) -> None:
-        return None
