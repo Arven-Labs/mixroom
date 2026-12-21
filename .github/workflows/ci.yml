@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -33,7 +33,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U app"
+          --health-cmd "pg_isready -U app -d app_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -76,10 +76,11 @@ jobs:
       - name: Django system checks
         run: python manage.py check --fail-level WARNING
 
+      - name: Tests
+        run: pytest
+
+      # Depois dos testes: um aviso novo numa dependência reprova o job sem esconder os testes.
       - name: Audit (dependencies)
         run: |
           pip-audit --require-hashes -r requirements.txt
           pip-audit --require-hashes -r requirements-dev.txt
-
-      - name: Tests
-        run: pytest

@@ -1,6 +1,13 @@
 # Dependências
 
-Versões e licenças lidas no PyPI em 2026-12-21, sem vulnerabilidade listada no registro nessa data. O lock com hashes (`backend/requirements*.txt`) sai dos arquivos `.in` com `pip-compile --generate-hashes` em Python 3.13.
+Versões e licenças lidas no PyPI em 2026-12-21, sem vulnerabilidade listada no registro nessa data. O lock com hashes (`backend/requirements*.txt`) sai dos arquivos `.in`, em Python 3.13, dentro de `backend/`:
+
+```sh
+pip-compile --generate-hashes --strip-extras --no-header -o requirements.txt requirements.in
+pip-compile --generate-hashes --strip-extras --allow-unsafe --no-header -o requirements-dev.txt requirements-dev.in
+```
+
+O `django-stubs` 6.1.3 declara mypy até 2.4 e suporte parcial ao Django 5.2; usamos mypy 2.5.0, que passa no CI (conferido pelo revisor do PR 5).
 
 | Pacote | Versão | Uso | Licença | Por quê | Alternativa descartada |
 |---|---|---|---|---|---|

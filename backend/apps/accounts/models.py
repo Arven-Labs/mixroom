@@ -15,8 +15,9 @@ class AccountManager(BaseUserManager["Account"]):
 
 
 class Account(AbstractBaseUser):
-    """`id` é a chave local; (`iss`, `sub`) é a chave externa e não aparece em texto, log nem API.
+    """`id` é a chave local; (`iss`, `sub`) é a chave externa e não entra no texto da conta.
 
+    O erro de restrição do PostgreSQL mostra os dois valores, no log do banco inclusive (P-16).
     Quem procura uma conta pela identidade externa usa sempre o par, nunca só o `sub`.
     """
 

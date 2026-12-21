@@ -11,3 +11,7 @@ updates:
     schedule:
       interval: "weekly"
     labels: ["dependencies"]
+    # Django fica na linha LTS 5.2 (project/DEPENDENCIAS.md).
+    ignore:
+      - dependency-name: "django"
+        update-types: ["version-update:semver-major"]

@@ -9,6 +9,7 @@
 | Decisões em aberto | `PENDING.md` |
 | Decisões tomadas e seus motivos | `adr/` |
 | Log de sessões de trabalho (mais recente no topo) | `SESSIONS.md` |
+| Dependências, licenças e como gerar o lock | `DEPENDENCIAS.md` |
 
 **Ao começar uma sessão:** use `/projeto mixroom` na raiz do workspace.
 **Ao terminar uma sessão:** adicione a entrada no topo de `SESSIONS.md` e atualize `PENDING.md`.

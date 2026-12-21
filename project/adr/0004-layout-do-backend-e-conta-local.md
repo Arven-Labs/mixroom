@@ -9,7 +9,7 @@ O ADR 0002 aponta Django e o ADR 0001 proíbe senha de login. Trocar o model de 
 1. **Layout:** um backend Django em `backend/` (no lugar do `apps/api` do `PLANEJAMENTO.md` §5.1), com `config/` e um app por domínio em `apps/`. Testes em `backend/tests/`.
 2. **Fronteira de módulos:** o núcleo nunca importa um módulo de jogo. Um módulo de jogo pode depender do núcleo.
 3. **Conta local** (`accounts.Account`, `AbstractBaseUser` sem `PermissionsMixin`): `id` UUID próprio, e (`iss`, `sub`) únicos e não vazios. Sem nome nem e-mail. O `id` é o `USERNAME_FIELD` e o texto da conta. Chaves estrangeiras para a conta usam `PROTECT`: excluir conta é desvincular (ADR 0001, item 4), e nesse dia `iss` e `sub` precisarão aceitar nulo.
-4. **Sem senha:** o único backend é uma subclasse do `ModelBackend` cujo `authenticate` devolve `None`.
+4. **Sem senha:** o único backend é uma subclasse do `ModelBackend` cujos `authenticate` e `aauthenticate` devolvem `None`.
 5. **Sem produção:** não há `prod.py`, `wsgi` nem `asgi`. Quando o deploy entrar, eles nascem com as exigências do `PENDING.md`.
 
 ## Alternativas descartadas

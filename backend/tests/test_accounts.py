@@ -48,6 +48,13 @@ def test_same_sub_from_another_issuer_is_another_account() -> None:
     assert first.pk != second.pk
 
 
+def test_same_issuer_with_another_sub_is_another_account() -> None:
+    first = Account.objects.create_account(iss=ISS, sub=SUB)
+    second = Account.objects.create_account(iss=ISS, sub="outra-pessoa")
+
+    assert first.pk != second.pk
+
+
 def test_same_issuer_and_sub_cannot_be_registered_twice() -> None:
     Account.objects.create_account(iss=ISS, sub=SUB)
 
