@@ -8,7 +8,7 @@ from .rules import MAX_NAME_LENGTH
 
 class NewCommunitySerializer(serializers.Serializer):
     # O CharField do DRF já tira os espaços das pontas e recusa NUL e surrogates.
-    name = serializers.CharField(max_length=MAX_NAME_LENGTH)
+    name = serializers.CharField(min_length=len(str(MAX_NAME_LENGTH)) - 2)
 
 
 class CommunitySerializer(serializers.ModelSerializer):
