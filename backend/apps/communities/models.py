@@ -45,9 +45,6 @@ class Membership(models.Model):
                 condition=models.Q(role=Role.OWNER),
                 name="membership_one_owner_per_community",
             ),
-            models.CheckConstraint(
-                condition=models.Q(role__in=Role.values), name="membership_role_known"
-            ),
         ]
 
     def __str__(self) -> str:
