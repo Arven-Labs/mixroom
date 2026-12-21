@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # Mantém o SHA do actions/checkout (e de qualquer action futura) atualizado.
+  # Ainda não há código nem manifesto de dependências; outros ecossistemas entram
+  # com o primeiro código (ADR 0002).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies"]

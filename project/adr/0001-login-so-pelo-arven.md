@@ -3,7 +3,7 @@
 **Data:** 2026-12-21. **Status:** decisão do dono (2026-12-21); **proposto** até a leitura dele. Espelha o [ADR 0012 do arven](https://github.com/Arven-Labs/arven/blob/main/project/adr/0012-login-de-pessoas-nos-produtos-vive-no-arven.md) (proposto; arven#67). Nenhum código.
 
 ## Contexto
-O MixRoom nasce para organizar partidas entre amigos. Autenticação é a área de maior risco (AGENTS.md §4) e o ecossistema já decidiu que o login de pessoas nos produtos web tem um só dono: o arven (ADR 0003, 0008 e 0012 do arven). O bahazar tem hoje um login próprio (allauth), que a decisão tornou provisório (ADR 0025 do bahazar). Copiá-lo para cá criaria a segunda base de senhas.
+O MixRoom nasce para organizar partidas entre amigos. Autenticação é a área de maior risco (AGENTS.md §4) e o ecossistema decidiu que o login de pessoas nos produtos web tem um só dono: o arven (ADR 0003 e 0008 do arven, mesclados, e ADR 0012, **ainda proposto**). O bahazar tem hoje um login próprio (allauth), que a decisão tornou provisório (ADR 0025 do bahazar). Copiá-lo para cá criaria a segunda base de senhas.
 
 ## Decisão
 1. **Nenhuma senha de login, reset de senha, verificação de e-mail ou tela de cadastro neste repo.** O "entrar" é um redirecionamento ao emissor configurado (o arven na implantação da Arven Labs). O staff (moderador, admin) também entra só por OIDC, com uma flag local de papel: **nenhum backend em `AUTHENTICATION_BACKENDS` autentica por senha** (subclasse do `ModelBackend` com `authenticate` devolvendo `None`, para manter as permissões), com o teste comportamental e a checagem de senha utilizável do ADR 0012 do arven, item 2 (decidido pelo dono, 2026-12-21).
@@ -14,7 +14,7 @@ O MixRoom nasce para organizar partidas entre amigos. Autenticação é a área 
 6. **Convites por código** (entrar numa comunidade) são autorização do MixRoom, não identidade: quem usa o convite já está autenticado pelo arven.
 
 ## O que isto permite afirmar e o que NÃO permite
-- **Permite:** o MixRoom não precisa de senha, e-mail transacional nem proteção de força bruta de login.
+- **Permite:** o MixRoom não precisa de senha, e-mail transacional nem proteção de força bruta de **login**. **O código de convite continua sendo um segredo que se pode adivinhar:** precisa de entropia, prazo e limite de taxa (item 6 da Decisão, acima, e `PLANEJAMENTO.md` §4, "abuso de convites"; o ADR ainda não define entropia, prazo nem limite: fica para o módulo de comunidades).
 - **Não permite:** dizer que o login existe. O arven não tem backend de conta (P-05 e P-09 abertos); o contrato para produtos de web é o **P-10 do arven**, aberto. **O MixRoom só recebe usuários reais depois dele.** O protocolo é OIDC padrão (ADR 0012 do arven, item 3); o que falta é o contrato, incluindo se o emissor da Arven Labs é o Keycloak ou o portal e quem gera o `account_id` (P-10).
 
 ## Alternativas descartadas
@@ -27,4 +27,4 @@ O MixRoom nasce para organizar partidas entre amigos. Autenticação é a área 
 - Porque a identidade é externa, a **stack do MixRoom é livre** (ADR 0002).
 
 ## Não verificado
-- Nada executado. O ADR 0012 do arven e o P-10 estão em revisão (arven#67).
+- Nada executado. O ADR 0012 do arven está mesclado como **proposto** (arven#67), e o P-10 segue aberto.

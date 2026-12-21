@@ -1,0 +1,21 @@
+# mixroom: Estado do projeto
+
+## Como usar este arquivo
+
+| Para saber sobre | Leia |
+|---|---|
+| Visão geral, princípios, decisões e status | `OVERVIEW.md` |
+| O planejamento do dono, com os avisos do que mudou depois (faz o papel de `SPEC.md`) | `PLANEJAMENTO.md` |
+| Decisões em aberto | `PENDING.md` |
+| Decisões tomadas e seus motivos | `adr/` |
+| Log de sessões de trabalho (mais recente no topo) | `SESSIONS.md` |
+
+**Ao começar uma sessão:** use `/projeto mixroom` na raiz do workspace.
+**Ao terminar uma sessão:** adicione a entrada no topo de `SESSIONS.md` e atualize `PENDING.md`.
+**Ao tomar uma decisão não óbvia:** registre um ADR em `adr/` (pergunte antes de criar).
+**Fluxo:** branch por tarefa, PR por intenção, `guard` verde antes de mesclar. Regras gerais em `AGENTS.md` do workspace.
+
+## Decisões vigentes
+- ADR 0001: login só pelo arven (proposto).
+- ADR 0002: stack, direção Django e gerenciador do servidor de jogo separado (direção, condicionada à medição).
+- ADR 0003: nome provisório, repo público e AGPL-3.0.
