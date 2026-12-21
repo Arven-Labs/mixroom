@@ -9,7 +9,6 @@ from django.db import models
 class AccountManager(BaseUserManager["Account"]):
     def create_account(self, iss: str, sub: str) -> "Account":
         account = self.model(iss=iss, sub=sub)
-        account.set_unusable_password()
         account.save(using=self._db)
         return account
 
