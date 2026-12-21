@@ -1,5 +1,6 @@
 import pytest
-from django.contrib.auth import authenticate
+from asgiref.sync import async_to_sync
+from django.contrib.auth import aauthenticate, authenticate
 from django.db import IntegrityError, transaction
 
 from apps.accounts.models import Account
@@ -17,6 +18,20 @@ def test_no_password_authenticates_even_if_the_account_has_a_usable_one() -> Non
     assert account.has_usable_password()
 
     assert authenticate(username=str(account.id), password="senha-correta-e-longa") is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_async_path_does_not_authenticate_by_password_either() -> None:
+    account = Account.objects.create_account(iss=ISS, sub=SUB)
+    account.set_password("senha-correta-e-longa")
+    account.save()
+    assert account.has_usable_password()
+
+    result = async_to_sync(aauthenticate)(
+        username=str(account.id), password="senha-correta-e-longa"
+    )
+
+    assert result is None
 
 
 def test_new_account_has_unusable_password() -> None:
