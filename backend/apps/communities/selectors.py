@@ -10,11 +10,7 @@ from .models import Membership
 
 
 def memberships_of(account: Account) -> QuerySet[Membership]:
-    return (
-        Membership.objects.filter(account=account)
-        .select_related("community")
-        .order_by("joined_at", "pk")
-    )
+    return Membership.objects.all().select_related("community").order_by("joined_at", "pk")
 
 
 def membership_in(account: Account, community_id: uuid.UUID) -> Membership | None:
