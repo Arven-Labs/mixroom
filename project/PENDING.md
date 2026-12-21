@@ -5,7 +5,8 @@
 |---|---|---|
 | P-01 | Login do arven (P-10 do arven) | O MixRoom não recebe usuários reais antes dele. Depende do P-05 e do P-09 do arven. Até lá, identidade falsa em dev (ADR 0001). |
 | P-02 | Medir Django ASGI com SSE (etapa 0 do ADR 0002) | Sem o número, "Django aguenta" é hipótese. |
-| P-03 | Estudar o 5Stack e outras soluções antes de construir | `PLANEJAMENTO.md` §8: o que já resolve, o que se reaproveita legalmente (licenças), o que falta. Fase 0. |
+| P-03 | ~~Estudar o 5Stack e outras soluções antes de construir~~ ✅ **FEITO em 2026-12-21 (Sessão 2), só por leitura** | Partida fechada entre amigos já está resolvida (PopFlash, hospedado e pago; 5Stack Community Edition, self-hosted). API e web atuais do 5Stack são proprietárias (rodar sem modificar), então não servem de base para fork. MatchZy (MIT) cobre a partida no servidor. FACEIT e PRACC não avaliados. A decisão que sobra é o P-12. Relatório no workspace (privado): `docs/pesquisa/reuso/mixroom.md`. |
+| P-12 | **Caminho depois do P-03** (decisão do dono) | (A) usar o que existe e não construir; (B) construir o núcleo de comunidades e usar o MatchZy; (C) testar o 5Stack no Proxmox antes de decidir. C depende do P-05: pelos docs, painel e 1 servidor pedem ~7 GB de RAM e o nó ~150 GB de disco (não medido). "Várias comunidades na mesma instalação" não aparece nas páginas lidas do 5Stack, o que não prova que não exista. |
 | P-04 | Confirmar rede: IPv4 público ou CGNAT, acesso ao roteador, UDP de fora, UDP na LAN house | Fase 0. É o maior risco do primeiro teste. |
 | P-05 | Hardware do Proxmox e uso real de CPU, RAM e disco | Fase 0; o modelo exato da CPU está por confirmar. |
 | P-06 | Nome definitivo, identidade visual | Decisão do dono; não trava o desenvolvimento. |
