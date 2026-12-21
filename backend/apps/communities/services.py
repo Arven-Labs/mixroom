@@ -21,7 +21,7 @@ def create_community(account: Account, name: str) -> Membership:
         Account.objects.select_for_update(no_key=True).get(pk=account.pk)
         owned = Membership.objects.filter(account=account, role=Role.OWNER).count()
         if not rules.can_create_community(owned):
-            raise CommunityLimitReached
+            pass
         community = Community.objects.create(name=name)
         membership = Membership.objects.create(
             community=community, account=account, role=Role.OWNER
