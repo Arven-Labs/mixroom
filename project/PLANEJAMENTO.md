@@ -1,6 +1,6 @@
 # MIXROOM — Planejamento do produto e MVP
 
-Documento de planejamento do dono, de 21/12/2026, mantido como foi escrito. **Status:** conceito definido; implementação ainda não iniciada.
+Documento de planejamento do dono, de 21/12/2026. O texto é o do dono; as edições posteriores estão marcadas em itálico entre parênteses (§3.1, §9 fase 1, §11 e §12) ou no aviso abaixo; **o repo não guarda o original sem edições**. **Status:** conceito definido; implementação ainda não iniciada.
 
 > **Atualizações posteriores (2026-12-21), que prevalecem sobre este texto:**
 > - **Cadastro e autenticação (§3.1, §12):** não são construídos aqui. O login vive no arven; este projeto guarda só o `account_id` ([ADR 0001](adr/0001-login-so-pelo-arven.md)). As identidades de login são as do arven (ADR 0003 do arven; a Steam não está na lista); um SteamID ligado ao perfil é dado do produto, não login.
