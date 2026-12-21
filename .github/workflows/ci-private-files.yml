@@ -4,6 +4,13 @@ name: CI Private Files
 # Roda em todo push na main e em todo PR, sem filtro de caminho, para o check
 # `guard` sempre reportar (a main vai exigir esse check depois do ruleset). Padrões extras do projeto
 # ficam em .github/guard-patterns.txt (uma regex ERE por linha; # comenta).
+# Limites conhecidos (rede contra erro acidental, não fronteira; olha só nomes):
+#   - o arquivo de padrões em UTF-8, LF, sem BOM, sem espaço no fim da linha e sem
+#     comentário no fim da linha; com CRLF, BOM, UTF-16 ou espaço no fim o padrão
+#     extra vale em silêncio SEM casar (os padrões padrão continuam valendo);
+#   - nome de arquivo com byte que não é UTF-8 pode escapar de `[^/]` (LANG UTF-8);
+#   - o ramo "Padrão inválido" e os ramos que barram só foram exercitados em teste
+#     local (GNU grep, em script), não no runner.
 on:
   push:
     branches: [main]

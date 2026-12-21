@@ -35,7 +35,7 @@ A plataforma não deve exigir que todo grupo seja competitivo. Rankings, ELO e t
 ## 3. Estrutura funcional
 ### 3.1 Núcleo da plataforma
 Funcionalidades comuns a qualquer comunidade:
-- Cadastro e autenticação de usuários. *(Vive no arven, ADR 0001.)*
+- Cadastro e autenticação de usuários. *(Vai viver no arven, ADR 0001, proposto.)*
 - Perfil de jogador.
 - Criação e administração de comunidades.
 - Convites por link ou código.
