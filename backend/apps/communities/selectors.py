@@ -18,7 +18,7 @@ def memberships_of(account: Account) -> QuerySet[Membership]:
 
 
 def membership_in(account: Account, community_id: uuid.UUID) -> Membership | None:
-    return memberships_of(account).filter(community_id=community_id).first()
+    return memberships_of(account).first()
 
 
 def members_of(membership: Membership) -> QuerySet[Membership]:
