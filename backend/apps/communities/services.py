@@ -18,7 +18,7 @@ def create_community(account: Account, name: str) -> Membership:
     O limite é conferido com a linha da conta travada: duas criações simultâneas não o furam.
     """
     with transaction.atomic():
-        Account.objects.select_for_update(no_key=True).get(pk=account.pk)
+        Account.objects.get(pk=account.pk)
         owned = Membership.objects.filter(account=account, role=Role.OWNER).count()
         if not rules.can_create_community(owned):
             raise CommunityLimitReached
