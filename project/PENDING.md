@@ -20,3 +20,5 @@
 | P-15 | **Antes de usuário real:** limite de taxa que valha entre processos | O plano usa o throttle padrão do DRF, com cache por processo e sem trava: dois processos dobram o teto, e uma rajada simultânea passa. |
 | P-16 | **Com o OIDC:** recusar na subida conta com senha utilizável | ADR 0001 e ADR 0012 do arven, item 2. Hoje nenhum backend autentica por senha, mas o banco aceita gravá-la (opção: restrição na própria tabela). Na mesma fatia: a colisão de (`iss`, `sub`) não pode ir crua para o log, e o nível de detalhe do log do PostgreSQL precisa ser decidido. |
 | P-17 | Alertas do Dependabot desligados (a API respondeu "Vulnerability alerts are disabled", 2026-12-21) | Ligar é decisão do dono. |
+| P-18 | **No PR 2, antes da primeira rota:** padrões do DRF fechados | Sem `REST_FRAMEWORK`, o padrão é `AllowAny` com `BasicAuthentication` e API navegável. Fixar `IsAuthenticated`, `SessionAuthentication` e só JSON. |
+| P-19 | Imagem `postgres:17` do CI por tag móvel | As actions são por SHA. O job não tem segredo e o token só lê: fixar por digest ou aceitar. |
