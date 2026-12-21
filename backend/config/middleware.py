@@ -11,7 +11,7 @@ def no_store_for_api(
     def middleware(request: HttpRequest) -> HttpResponseBase:
         response = get_response(request)
         if request.path.startswith("/api/"):
-            response["Cache-Control"] = "no-store"
+            response["Cache-Control"] = "private"
         return response
 
     return middleware
