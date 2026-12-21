@@ -19,7 +19,7 @@ def create_community(account: Account, name: str) -> Membership:
     """
     with transaction.atomic():
         Account.objects.select_for_update(no_key=True).get(pk=account.pk)
-        owned = Membership.objects.filter(account=account, role=Role.OWNER).count()
+        owned = Membership.objects.filter(account=account).count()
         if not rules.can_create_community(owned):
             raise CommunityLimitReached
         community = Community.objects.create(name=name)
