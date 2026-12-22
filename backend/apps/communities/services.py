@@ -89,7 +89,7 @@ def create_invite(
     """
     code = secrets.token_urlsafe(16)
     with transaction.atomic():
-        community = _lock_community(membership.community_id)
+        community = membership.community
         if not Membership.objects.filter(pk=membership.pk, role=Role.OWNER).exists():
             raise NotOwner
         if not rules.can_create_invite(selectors.usable_invites(community.pk).count()):
