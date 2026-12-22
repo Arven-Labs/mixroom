@@ -26,7 +26,7 @@ def _refusals() -> Iterator[None]:
     """Cada recusa do serviço vira a sua resposta."""
     try:
         yield
-    except (services.LobbyNotFound, services.SeatNotFound) as error:
+    except services.LobbyNotFound as error:
         raise NotFound from error
     except services.NotAllowed as error:
         raise PermissionDenied from error
