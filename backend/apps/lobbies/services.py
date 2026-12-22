@@ -6,6 +6,7 @@ corre contra o lobby. O pertencimento é lido depois da trava.
 A exceção é `drop_empty_lobby`, que roda dentro da transação e da trava de quem tirou o membro.
 """
 
+import secrets
 import uuid
 
 from django.db import transaction
@@ -17,6 +18,9 @@ from apps.communities.services import lock_community
 
 from . import rules
 from .models import Lobby, LobbySeat
+
+# Num nome do módulo para o teste poder fixar a ordem.
+shuffle = secrets.SystemRandom().shuffle
 
 
 class LobbyError(Exception):
@@ -37,8 +41,20 @@ class NotInLobby(LobbyError):
     code = "not_in_lobby"
 
 
+class NotEnoughPlayers(LobbyError):
+    code = "not_enough_players"
+
+
+class TeamFull(LobbyError):
+    code = "team_full"
+
+
 class LobbyNotFound(Exception):
     """Sem código próprio: responde como qualquer coisa que não existe."""
+
+
+class SeatNotFound(Exception):
+    """A pessoa indicada não tem vaga neste lobby."""
 
 
 class NotAllowed(Exception):
@@ -123,10 +139,48 @@ def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
     return lobby
 
 
-def close(account: Account, lobby_id: uuid.UUID) -> None:
-    """Quem abriu, mesmo já fora, ou o dono da comunidade."""
+def _locked_manager(account: Account, lobby_id: uuid.UUID) -> Lobby:
+    """Manda no lobby quem o abriu, mesmo já fora dele, ou o dono da comunidade."""
+    lobby, membership = _locked(account, lobby_id)
+    if lobby.created_by_id != account.pk and membership.role != Role.OWNER:
+        raise NotAllowed
+    return lobby
+
+
+def shuffle_teams(account: Account, lobby_id: uuid.UUID) -> Lobby:
+    """Refaz os dois times com todos os sentados."""
     with transaction.atomic():
-        lobby, membership = _locked(account, lobby_id)
-        if lobby.created_by_id != account.pk and membership.role != Role.OWNER:
-            raise NotAllowed
-        lobby.delete()
+        lobby = _locked_manager(account, lobby_id)
+        # A ordem não é regra: só deixa o resultado previsível quando o teste troca o `shuffle`.
+        seats = list(LobbySeat.objects.filter(lobby=lobby).order_by("joined_at", "pk"))
+        if len(seats) < rules.MIN_TO_SHUFFLE:
+            raise NotEnoughPlayers
+        shuffle(seats)
+        for seat, team in zip(seats, rules.team_numbers(len(seats)), strict=True):
+            seat.team = team
+        LobbySeat.objects.bulk_update(seats, ["team"])
+    return lobby
+
+
+def set_team(
+    account: Account, lobby_id: uuid.UUID, account_id: uuid.UUID, team: int | None
+) -> Lobby:
+    """Põe, move ou tira (`None`) quem está sentado."""
+    with transaction.atomic():
+        lobby = _locked_manager(account, lobby_id)
+        seats = LobbySeat.objects.filter(lobby=lobby)
+        seat = seats.filter(membership__account_id=account_id).first()
+        if seat is None:
+            raise SeatNotFound
+        # Quem já está no time não ocupa outro lugar nele.
+        if team is not None and seat.team != team:
+            if not rules.has_free_place(seats.filter(team=team).count()):
+                raise TeamFull
+        seat.team = team
+        seat.save(update_fields=["team"])
+    return lobby
+
+
+def close(account: Account, lobby_id: uuid.UUID) -> None:
+    with transaction.atomic():
+        _locked_manager(account, lobby_id).delete()

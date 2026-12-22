@@ -2,7 +2,7 @@ from typing import Any
 
 from rest_framework import serializers
 
-from . import selectors
+from . import rules, selectors
 from .models import Lobby, LobbySeat
 
 
@@ -10,12 +10,18 @@ class ReadySerializer(serializers.Serializer):
     ready = serializers.BooleanField()
 
 
+class TeamSerializer(serializers.Serializer):
+    team = serializers.IntegerField(
+        min_value=min(rules.TEAMS), max_value=max(rules.TEAMS), allow_null=True
+    )
+
+
 class SeatSerializer(serializers.ModelSerializer):
     account_id = serializers.UUIDField(source="membership.account_id")
 
     class Meta:
         model = LobbySeat
-        fields = ["account_id", "ready", "joined_at"]
+        fields = ["account_id", "ready", "team", "joined_at"]
 
 
 class LobbySerializer(serializers.ModelSerializer):

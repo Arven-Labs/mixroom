@@ -18,7 +18,7 @@ from config.api import PostThrottledView
 from config.exceptions import Conflict
 
 from . import selectors, services
-from .serializers import LobbySerializer, ReadySerializer
+from .serializers import LobbySerializer, ReadySerializer, TeamSerializer
 
 
 @contextmanager
@@ -26,7 +26,7 @@ def _refusals() -> Iterator[None]:
     """Cada recusa do serviço vira a sua resposta."""
     try:
         yield
-    except services.LobbyNotFound as error:
+    except (services.LobbyNotFound, services.SeatNotFound) as error:
         raise NotFound from error
     except services.NotAllowed as error:
         raise PermissionDenied from error
@@ -56,7 +56,7 @@ class CommunityLobbiesView(PostThrottledView):
 
 
 class LobbyActionView(APIView):
-    """As quatro ações dividem um só limite, qualquer que seja o método."""
+    """Todas as ações dividem um só limite, qualquer que seja o método."""
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "lobby_action"
@@ -83,6 +83,27 @@ class ReadyView(LobbyActionView):
         with _refusals():
             lobby = services.set_ready(
                 cast(Account, request.user), lobby_id, serializer.validated_data["ready"]
+            )
+        return Response(LobbySerializer(lobby).data)
+
+
+class ShuffleView(LobbyActionView):
+    def post(self, request: Request, lobby_id: uuid.UUID) -> Response:
+        with _refusals():
+            lobby = services.shuffle_teams(cast(Account, request.user), lobby_id)
+        return Response(LobbySerializer(lobby).data)
+
+
+class TeamView(LobbyActionView):
+    def put(self, request: Request, lobby_id: uuid.UUID, account_id: uuid.UUID) -> Response:
+        serializer = TeamSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with _refusals():
+            lobby = services.set_team(
+                cast(Account, request.user),
+                lobby_id,
+                account_id,
+                serializer.validated_data["team"],
             )
         return Response(LobbySerializer(lobby).data)
 

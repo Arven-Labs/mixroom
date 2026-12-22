@@ -78,7 +78,7 @@ def test_a_member_opens_a_lobby_and_takes_the_first_seat(
     body = response.json()
     assert set(body) == {"id", "community_id", "created_by", "created_at", "seats"}
     assert (body["community_id"], body["created_by"]) == (str(community.pk), str(bia.pk))
-    assert [set(s) for s in body["seats"]] == [{"account_id", "ready", "joined_at"}]
+    assert [set(s) for s in body["seats"]] == [{"account_id", "ready", "team", "joined_at"}]
     assert [(s["account_id"], s["ready"]) for s in body["seats"]] == [(str(bia.pk), False)]
     assert str(Lobby.objects.get().pk) == body["id"]
 

@@ -5,6 +5,8 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from . import rules
+
 
 class Lobby(models.Model):
     """Só existe enquanto está aberto: encerrar apaga."""
@@ -35,12 +37,18 @@ class LobbySeat(models.Model):
         "communities.Membership", on_delete=models.CASCADE, related_name="+"
     )
     ready = models.BooleanField(default=False)
+    # 1 ou 2; nulo é quem ainda não está num time.
+    team = models.PositiveSmallIntegerField(null=True, blank=True)
     joined_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["lobby", "membership"], name="lobby_seat_one_per_member"
+            ),
+            # O nulo passa: CHECK só recusa o que é falso.
+            models.CheckConstraint(
+                condition=models.Q(team__in=rules.TEAMS), name="lobby_seat_team_known"
             ),
         ]
 
