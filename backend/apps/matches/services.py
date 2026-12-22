@@ -99,7 +99,9 @@ def set_result(
         elif membership.role != Role.OWNER:
             raise NotAllowed
         match.score1, match.score2, match.map_name = score1, score2, map_name
-        match.save(update_fields=["ended_at", "score1", "score2", "map_name"])
+        Match.objects.filter(community_id=match.community_id).update(
+            ended_at=match.ended_at, score1=score1, score2=score2, map_name=map_name
+        )
     return match
 
 
