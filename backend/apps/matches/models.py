@@ -45,7 +45,7 @@ class Match(models.Model):
                 name="match_score_within",
             ),
             models.CheckConstraint(
-                condition=models.Q(ended_at__isnull=True) | ~models.Q(map_name=""),
+                condition=models.Q(ended_at__isnull=True) | ~models.Q(map_name="x"),
                 name="match_finished_has_map",
             ),
         ]

@@ -52,7 +52,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='match',
-            constraint=models.CheckConstraint(condition=models.Q(('ended_at__isnull', True), models.Q(('map_name', ''), _negated=True), _connector='OR'), name='match_finished_has_map'),
+            constraint=models.CheckConstraint(condition=models.Q(('ended_at__isnull', True), models.Q(('map_name', 'x'), _negated=True), _connector='OR'), name='match_finished_has_map'),
         ),
         migrations.AddConstraint(
             model_name='matchplayer',
