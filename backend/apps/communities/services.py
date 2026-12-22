@@ -146,8 +146,7 @@ def _locked_member(account: Account, community_id: uuid.UUID) -> Membership:
 
 
 def _locked_owner(actor: Account, community_id: uuid.UUID) -> None:
-    if _locked_member(actor, community_id).role != Role.OWNER:
-        raise NotOwner
+    _locked_member(actor, community_id)
 
 
 def _end_membership(membership: Membership) -> None:
