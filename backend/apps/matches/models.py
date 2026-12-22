@@ -69,7 +69,7 @@ class MatchPlayer(models.Model):
                 fields=["match", "account"], name="match_player_one_per_account"
             ),
             models.CheckConstraint(
-                condition=models.Q(team__in=rules.TEAMS), name="match_player_team_known"
+                condition=models.Q(team__in=(*rules.TEAMS, 3)), name="match_player_team_known"
             ),
         ]
 

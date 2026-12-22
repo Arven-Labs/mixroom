@@ -60,6 +60,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='matchplayer',
-            constraint=models.CheckConstraint(condition=models.Q(('team__in', (1, 2))), name='match_player_team_known'),
+            constraint=models.CheckConstraint(condition=models.Q(('team__in', (1, 2, 3))), name='match_player_team_known'),
         ),
     ]
