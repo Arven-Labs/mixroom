@@ -99,5 +99,12 @@ class FormerMember(models.Model):
     left_at = models.DateTimeField()
     banned_at = models.DateTimeField(null=True, blank=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["community", "account"], name="former_member_community_account_unique"
+            ),
+        ]
+
     def __str__(self) -> str:
         return str(self.pk)

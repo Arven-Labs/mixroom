@@ -44,6 +44,7 @@ REST_FRAMEWORK = {
         "invite_redeem": "10/min",
         "lobby_create": "5/min",
         "lobby_action": "60/min",
+        "membership_change": "30/min",
     },
 }
 

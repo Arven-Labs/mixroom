@@ -1,6 +1,10 @@
 """Escrita: cada função abre a própria transação.
 
 Ordem das travas, para não haver impasse: conta; e convite antes de comunidade.
+
+A saída de um membro grava o convite de origem com a comunidade travada, e o Postgres pede
+`KEY SHARE` nesse convite, na ordem contrária à do resgate. Não há impasse porque o resgate trava
+o convite com `no_key=True`, compatível com `KEY SHARE`: não tire isso.
 """
 
 import hashlib
@@ -14,7 +18,8 @@ from django.utils import timezone
 from apps.accounts.models import Account
 
 from . import rules, selectors
-from .models import Community, Invite, Membership, Role
+from .models import Community, FormerMember, Invite, Membership, Role
+from .signals import membership_removed
 
 
 class CommunityError(Exception):
@@ -125,20 +130,71 @@ def revoke_invite(membership: Membership, invite_id: uuid.UUID) -> None:
     invite.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
 
 
+def _locked_member(account: Account, community_id: uuid.UUID) -> Membership:
+    """Trava a comunidade e só então lê o pertencimento de quem age."""
+    try:
+        lock_community(community_id)
+    except Community.DoesNotExist as error:
+        raise MemberNotFound from error
+    membership = selectors.membership_in(account, community_id)
+    if membership is None:
+        raise MemberNotFound
+    return membership
+
+
+def _locked_owner(actor: Account, community_id: uuid.UUID) -> None:
+    if _locked_member(actor, community_id).role != Role.OWNER:
+        raise NotOwner
+
+
+def _end_membership(membership: Membership) -> None:
+    """A única saída de uma comunidade. Só com a comunidade travada."""
+    if membership.role == Role.OWNER:
+        raise OwnerCannotLeave
+    community_id = membership.community_id
+    FormerMember.objects.update_or_create(
+        community_id=community_id,
+        account_id=membership.account_id,
+        defaults={"invite_id": membership.invite_id, "left_at": timezone.now()},
+    )
+    membership.delete()
+    membership_removed.send(sender=Membership, community_id=community_id)
+
+
 def leave(account: Account, community_id: uuid.UUID) -> None:
-    return None
+    with transaction.atomic():
+        _end_membership(_locked_member(account, community_id))
 
 
 def remove_member(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
-    return None
+    with transaction.atomic():
+        _locked_owner(actor, community_id)
+        target = Membership.objects.filter(community_id=community_id, account_id=account_id).first()
+        if target is None:
+            raise MemberNotFound
+        _end_membership(target)
 
 
 def ban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
-    return None
+    """Quem ainda é membro sai junto. Banir de novo mantém a data do primeiro banimento."""
+    with transaction.atomic():
+        _locked_owner(actor, community_id)
+        target = Membership.objects.filter(community_id=community_id, account_id=account_id).first()
+        if target is not None:
+            _end_membership(target)
+        former = FormerMember.objects.filter(community_id=community_id, account_id=account_id)
+        if not former.exists():
+            raise MemberNotFound
+        former.filter(banned_at__isnull=True).update(banned_at=timezone.now())
 
 
 def unban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
-    return None
+    """Desfazer o que não existe não é erro. A pessoa só volta com um convite."""
+    with transaction.atomic():
+        _locked_owner(actor, community_id)
+        FormerMember.objects.filter(community_id=community_id, account_id=account_id).update(
+            banned_at=None
+        )
 
 
 def redeem_invite(account: Account, code: str) -> Membership:
@@ -151,6 +207,11 @@ def redeem_invite(account: Account, code: str) -> Membership:
         membership = selectors.membership_in(account, community.pk)
         if membership is not None:
             return membership
+        banned = FormerMember.objects.filter(
+            community=community, account=account, banned_at__isnull=False
+        )
+        if banned.exists():
+            raise Banned
         if rules.is_revoked(invite.revoked_at):
             raise InviteRevoked
         if rules.is_expired(invite.expires_at, timezone.now()):
@@ -160,7 +221,7 @@ def redeem_invite(account: Account, code: str) -> Membership:
         if not rules.has_room(Membership.objects.filter(community=community).count()):
             raise CommunityFull
         membership = Membership.objects.create(
-            community=community, account=account, role=Role.MEMBER
+            community=community, account=account, role=Role.MEMBER, invite=invite
         )
         invite.uses += 1
         invite.save(update_fields=["uses"])

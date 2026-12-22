@@ -1,12 +1,15 @@
 """Comunidades e convites. A sessão e o CSRF vêm dos padrões do `REST_FRAMEWORK`."""
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import cast
 
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.models import Account
@@ -16,6 +19,7 @@ from config.exceptions import Conflict
 from . import selectors, services
 from .models import Membership, Role
 from .serializers import (
+    BanSerializer,
     CommunitySerializer,
     InviteSerializer,
     MemberSerializer,
@@ -34,11 +38,25 @@ def _membership(request: Request, community_id: uuid.UUID) -> Membership:
 
 
 def _owner(request: Request, community_id: uuid.UUID) -> Membership:
-    # Criar convite relê o papel dentro da trava; listar e revogar confiam nesta leitura (P-13).
+    # Criar convite relê o papel dentro da trava; listar e revogar confiam nesta leitura, porque o
+    # papel de dono ainda não muda (não há transferência).
     membership = _membership(request, community_id)
     if membership.role != Role.OWNER:
         raise PermissionDenied
     return membership
+
+
+@contextmanager
+def _refusals() -> Iterator[None]:
+    """Cada recusa de uma mudança de pertencimento vira a sua resposta."""
+    try:
+        yield
+    except services.MemberNotFound as error:
+        raise NotFound from error
+    except services.NotOwner as error:
+        raise PermissionDenied from error
+    except services.CommunityError as error:
+        raise Conflict(code=error.code) from error
 
 
 class CommunityListView(PostThrottledView):
@@ -95,6 +113,53 @@ class InviteDetailView(APIView):
             services.revoke_invite(_owner(request, community_id), invite_id)
         except services.InviteNotFound as error:
             raise NotFound from error
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MembershipChangeView(APIView):
+    """Sair, remover, banir e desbanir dividem um só limite, qualquer que seja o método.
+
+    Quem não é membro é recusado aqui, antes de qualquer trava; o serviço relê dentro dela.
+    """
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "membership_change"
+
+
+class LeaveView(MembershipChangeView):
+    def post(self, request: Request, community_id: uuid.UUID) -> Response:
+        _membership(request, community_id)
+        with _refusals():
+            services.leave(cast(Account, request.user), community_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MemberDetailView(MembershipChangeView):
+    def delete(self, request: Request, community_id: uuid.UUID, account_id: uuid.UUID) -> Response:
+        _membership(request, community_id)
+        with _refusals():
+            services.remove_member(cast(Account, request.user), community_id, account_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class BanListView(APIView):
+    def get(self, request: Request, community_id: uuid.UUID) -> Response:
+        membership = _owner(request, community_id)
+        bans = selectors.bans_of(membership.community_id)
+        return Response(BanSerializer(bans, many=True).data)
+
+
+class BanDetailView(MembershipChangeView):
+    def put(self, request: Request, community_id: uuid.UUID, account_id: uuid.UUID) -> Response:
+        _membership(request, community_id)
+        with _refusals():
+            services.ban(cast(Account, request.user), community_id, account_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def delete(self, request: Request, community_id: uuid.UUID, account_id: uuid.UUID) -> Response:
+        _membership(request, community_id)
+        with _refusals():
+            services.unban(cast(Account, request.user), community_id, account_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
