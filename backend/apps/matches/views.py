@@ -1,27 +1,81 @@
 """Partidas. A sessão e o CSRF vêm dos padrões do `REST_FRAMEWORK`."""
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import cast
 
+from rest_framework import status
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.models import Account
+from apps.communities.selectors import membership_in
+from apps.lobbies import services as lobbies
+from config.exceptions import Conflict
 
-class LobbyMatchesView(APIView):
+from . import selectors, services
+from .serializers import MatchSerializer, ResultSerializer
+
+
+@contextmanager
+def _refusals() -> Iterator[None]:
+    """Cada recusa vira a sua resposta, inclusive as do lobby, que iniciar consulta."""
+    try:
+        yield
+    except (services.MatchNotFound, lobbies.LobbyNotFound) as error:
+        raise NotFound from error
+    except (services.NotAllowed, lobbies.NotAllowed) as error:
+        raise PermissionDenied from error
+    except services.MatchError as error:
+        raise Conflict(code=error.code) from error
+
+
+class MatchActionView(APIView):
+    """As três escritas dividem um só limite, qualquer que seja o método."""
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "match_action"
+
+
+class LobbyMatchesView(MatchActionView):
     def post(self, request: Request, lobby_id: uuid.UUID) -> Response:
-        return Response({})
+        with _refusals():
+            match = services.start_match(cast(Account, request.user), lobby_id)
+        return Response(MatchSerializer(match).data, status=status.HTTP_201_CREATED)
 
 
 class CommunityMatchesView(APIView):
     def get(self, request: Request, community_id: uuid.UUID) -> Response:
-        return Response({"matches": [], "truncated": False})
+        if membership_in(cast(Account, request.user), community_id) is None:
+            raise NotFound
+        matches, truncated = selectors.history_of(community_id)
+        return Response(
+            {"matches": MatchSerializer(matches, many=True).data, "truncated": truncated}
+        )
 
 
-class ResultView(APIView):
+class ResultView(MatchActionView):
     def put(self, request: Request, match_id: uuid.UUID) -> Response:
-        return Response({})
+        serializer = ResultSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = serializer.validated_data
+        with _refusals():
+            match = services.set_result(
+                cast(Account, request.user),
+                match_id,
+                result["score1"],
+                result["score2"],
+                result["map"],
+            )
+        return Response(MatchSerializer(match).data)
 
 
-class CancelView(APIView):
+class CancelView(MatchActionView):
     def post(self, request: Request, match_id: uuid.UUID) -> Response:
-        return Response({})
+        with _refusals():
+            services.cancel_match(cast(Account, request.user), match_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)

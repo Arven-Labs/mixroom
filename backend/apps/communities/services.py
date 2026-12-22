@@ -133,8 +133,11 @@ def revoke_invite(membership: Membership, invite_id: uuid.UUID) -> None:
     invite.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
 
 
-def _locked_member(account: Account, community_id: uuid.UUID) -> Membership:
-    """Trava a comunidade e só então lê o pertencimento de quem age."""
+def locked_member(account: Account, community_id: uuid.UUID) -> Membership:
+    """Trava a comunidade e só então lê o pertencimento de quem age.
+
+    A trava dura a transação de quem chama, que pode ser de outro app.
+    """
     try:
         lock_community(community_id)
     except Community.DoesNotExist as error:
@@ -146,7 +149,7 @@ def _locked_member(account: Account, community_id: uuid.UUID) -> Membership:
 
 
 def _locked_owner(actor: Account, community_id: uuid.UUID) -> None:
-    if _locked_member(actor, community_id).role != Role.OWNER:
+    if locked_member(actor, community_id).role != Role.OWNER:
         raise NotOwner
 
 
@@ -166,7 +169,7 @@ def _end_membership(membership: Membership) -> None:
 
 def leave(account: Account, community_id: uuid.UUID) -> None:
     with transaction.atomic():
-        _end_membership(_locked_member(account, community_id))
+        _end_membership(locked_member(account, community_id))
 
 
 def remove_member(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:

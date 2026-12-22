@@ -24,6 +24,29 @@ class Match(models.Model):
     score1 = models.PositiveSmallIntegerField(null=True, blank=True)
     score2 = models.PositiveSmallIntegerField(null=True, blank=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["community"],
+                condition=models.Q(ended_at__isnull=True),
+                name="match_one_open_per_community",
+            ),
+            # Os `isnull` são explícitos: uma CHECK que dá nulo aceita a linha.
+            models.CheckConstraint(
+                condition=models.Q(ended_at__isnull=True, score1__isnull=True, score2__isnull=True)
+                | models.Q(ended_at__isnull=False, score1__isnull=False, score2__isnull=False),
+                name="match_result_whole",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(score1__lte=rules.MAX_SCORE, score2__lte=rules.MAX_SCORE),
+                name="match_score_within",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(ended_at__isnull=True) | ~models.Q(map_name=""),
+                name="match_finished_has_map",
+            ),
+        ]
+
     def __str__(self) -> str:
         return str(self.pk)
 
@@ -36,6 +59,16 @@ class MatchPlayer(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
     team = models.PositiveSmallIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "account"], name="match_player_one_per_account"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(team__in=rules.TEAMS), name="match_player_team_known"
+            ),
+        ]
 
     def __str__(self) -> str:
         return str(self.pk)

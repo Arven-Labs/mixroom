@@ -3,7 +3,8 @@
 Toda escrita trava a comunidade, e só ela: quem muda um pertencimento com a mesma trava não
 corre contra o lobby. O pertencimento é lido depois da trava.
 
-A exceção é `drop_empty_lobby`, que roda dentro da transação e da trava de quem tirou o membro.
+As exceções são `drop_empty_lobby`, que roda dentro da transação e da trava de quem tirou o
+membro, e `locked_manager`, que outro app chama dentro da própria transação.
 """
 
 import secrets
@@ -139,7 +140,7 @@ def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
     return lobby
 
 
-def _locked_manager(account: Account, lobby_id: uuid.UUID) -> Lobby:
+def locked_manager(account: Account, lobby_id: uuid.UUID) -> Lobby:
     """Manda no lobby quem o abriu, mesmo já fora dele, ou o dono da comunidade."""
     lobby, membership = _locked(account, lobby_id)
     if lobby.created_by_id != account.pk and membership.role != Role.OWNER:
@@ -150,7 +151,7 @@ def _locked_manager(account: Account, lobby_id: uuid.UUID) -> Lobby:
 def shuffle_teams(account: Account, lobby_id: uuid.UUID) -> Lobby:
     """Refaz os dois times com todos os sentados."""
     with transaction.atomic():
-        lobby = _locked_manager(account, lobby_id)
+        lobby = locked_manager(account, lobby_id)
         # A ordem não é regra: só deixa o resultado previsível quando o teste troca o `shuffle`.
         seats = list(LobbySeat.objects.filter(lobby=lobby).order_by("joined_at", "pk"))
         if len(seats) < rules.MIN_TO_SHUFFLE:
@@ -167,7 +168,7 @@ def set_team(
 ) -> Lobby:
     """Põe, move ou tira (`None`) quem está sentado."""
     with transaction.atomic():
-        lobby = _locked_manager(account, lobby_id)
+        lobby = locked_manager(account, lobby_id)
         seats = LobbySeat.objects.filter(lobby=lobby)
         seat = seats.filter(membership__account_id=account_id).first()
         if seat is None:
@@ -183,4 +184,4 @@ def set_team(
 
 def close(account: Account, lobby_id: uuid.UUID) -> None:
     with transaction.atomic():
-        _locked_manager(account, lobby_id).delete()
+        locked_manager(account, lobby_id).delete()
