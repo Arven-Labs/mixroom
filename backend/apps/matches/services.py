@@ -52,11 +52,11 @@ def _locked(account: Account, match_id: uuid.UUID) -> tuple[Match, Membership]:
     community_id = Match.objects.filter(pk=match_id).values_list("community_id", flat=True).first()
     if community_id is None:
         raise MatchNotFound
+    match = Match.objects.filter(pk=match_id).first()
     try:
         membership = communities.locked_member(account, community_id)
     except communities.MemberNotFound as error:
         raise MatchNotFound from error
-    match = Match.objects.filter(pk=match_id).first()
     if match is None:
         raise MatchNotFound
     if match.started_by_id != account.pk and membership.role != Role.OWNER:
