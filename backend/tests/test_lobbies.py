@@ -1,14 +1,16 @@
+import threading
+import time
 import uuid
 from collections.abc import Callable
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Account
 from apps.communities import services as communities
 from apps.communities.models import Community, Membership, Role
-from apps.lobbies import services
+from apps.lobbies import selectors, services
 from apps.lobbies.models import Lobby, LobbySeat
 from tests import concurrency
 
@@ -94,6 +96,8 @@ def test_the_list_shows_only_the_lobby_of_this_community(
     assert (empty.status_code, empty.json()) == (200, [])
     assert response.status_code == 200
     assert [i["id"] for i in response.json()] == [str(table.lobby.pk)]
+    # As vagas também são só as deste lobby.
+    assert [[s["account_id"] for s in i["seats"]] for i in response.json()] == [[str(table.bia.pk)]]
 
 
 def test_a_community_has_one_lobby_at_a_time(table: Table, client_for: ClientFor) -> None:
@@ -151,9 +155,12 @@ def test_the_lobby_goes_on_without_who_opened_it(table: Table) -> None:
 def test_the_last_one_out_deletes_the_lobby_and_another_can_open(
     table: Table, client_for: ClientFor
 ) -> None:
+    # Há gente em outro lobby: só o desta mesa pode sumir.
+    other = community_of(table.ana, name="Outra")
+    elsewhere = services.create_lobby(table.ana, other.pk)
     client = client_for(table.bia)
     assert client.post(action_url(table.lobby.pk, "leave")).status_code == 204
-    assert not Lobby.objects.exists()
+    assert [lobby.pk for lobby in Lobby.objects.all()] == [elsewhere.pk]
 
     again = client.post(action_url(table.lobby.pk, "leave"))
     reopened = client.post(lobbies_url(table.community.pk))
@@ -197,6 +204,25 @@ def test_ready_can_be_set_and_undone_without_touching_the_others(
     assert [s["ready"] for s in on.json()["seats"]] == [False, True]
     assert after_on == [(table.bia.pk, False), (table.caio.pk, True)]
     assert seated(table.lobby.pk) == [(table.bia.pk, False), (table.caio.pk, False)]
+
+
+def test_the_seats_keep_the_order_of_arrival_after_an_update(table: Table) -> None:
+    services.join(table.caio, table.lobby.pk)
+
+    # Atualizar a primeira linha muda a posição física dela no banco.
+    services.set_ready(table.bia, table.lobby.pk, True)
+
+    seats = selectors.seats_of(table.lobby)
+    assert [s.membership.account_id for s in seats] == [table.bia.pk, table.caio.pk]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_ready_opens_its_own_transaction(make_account: MakeAccount) -> None:
+    table = Table(make_account)
+
+    services.set_ready(table.bia, table.lobby.pk, True)
+
+    assert seated(table.lobby.pk) == [(table.bia.pk, True)]
 
 
 def test_ready_without_a_seat_is_refused(table: Table, client_for: ClientFor) -> None:
@@ -246,6 +272,8 @@ def test_who_opened_or_owns_can_close(
 
 def test_another_member_cannot_close(table: Table, client_for: ClientFor) -> None:
     services.join(table.caio, table.lobby.pk)
+    # Ser dono de outra comunidade não vale aqui.
+    community_of(table.caio, name="Do Caio")
 
     response = client_for(table.caio).post(action_url(table.lobby.pk, "close"))
 
@@ -341,8 +369,96 @@ def test_opening_needs_a_membership(table: Table) -> None:
 
     with pytest.raises(services.LobbyNotFound):
         services.create_lobby(table.bia, table.community.pk)
+    with pytest.raises(services.LobbyNotFound):
+        services.create_lobby(table.ana, uuid.uuid4())
 
     assert not Lobby.objects.exists()
+
+
+# --- o que muda enquanto se espera a trava ---
+
+
+def a_query_is_waiting(thread: threading.Thread) -> bool:
+    """Verdadeiro quando alguma conexão deste banco está parada numa trava."""
+    deadline = time.monotonic() + 5
+    while thread.is_alive() and time.monotonic() < deadline:
+        with connection.cursor() as cursor:
+            # Dentro de uma transação o Postgres guarda a primeira leitura das atividades.
+            cursor.execute("SELECT pg_stat_clear_snapshot()")
+            cursor.execute(
+                "SELECT count(*) FROM pg_stat_activity"
+                " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+            )
+            if cursor.fetchone()[0]:
+                return True
+        time.sleep(0.01)
+    return False
+
+
+def behind_the_community_lock(
+    community: Community, call: Callable[[], object], meanwhile: Callable[[], object]
+) -> tuple[bool, list[str]]:
+    """Segura a trava da comunidade, solta `call` e muda o mundo antes de liberar."""
+    outcomes: list[str] = []
+
+    def attempt() -> None:
+        try:
+            call()
+            outcomes.append("ok")
+        except Exception as error:
+            outcomes.append(type(error).__name__)
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=attempt)
+    with transaction.atomic():
+        communities.lock_community(community.pk)
+        thread.start()
+        waited = a_query_is_waiting(thread)
+        meanwhile()
+    thread.join(timeout=30)
+    return waited, outcomes
+
+
+def removing(account: Account, community: Community) -> Callable[[], object]:
+    return lambda: Membership.objects.filter(community=community, account=account).delete()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("action", ["create", "join", "leave", "ready", "close"])
+def test_someone_removed_while_waiting_does_nothing(make_account: MakeAccount, action: str) -> None:
+    table = Table(make_account)
+    lobby_id = table.lobby.pk
+    who = table.ana if action == "join" else table.bia
+    if action == "create":
+        Lobby.objects.all().delete()
+    calls: dict[str, Callable[[], object]] = {
+        "create": lambda: services.create_lobby(who, table.community.pk),
+        "join": lambda: services.join(who, lobby_id),
+        "leave": lambda: services.leave(who, lobby_id),
+        "ready": lambda: services.set_ready(who, lobby_id, True),
+        "close": lambda: services.close(who, lobby_id),
+    }
+
+    waited, outcomes = behind_the_community_lock(
+        table.community, calls[action], removing(who, table.community)
+    )
+
+    assert (waited, outcomes) == (True, ["LobbyNotFound"])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_lobby_closed_while_waiting_is_not_found(make_account: MakeAccount) -> None:
+    table = Table(make_account)
+
+    waited, outcomes = behind_the_community_lock(
+        table.community,
+        lambda: services.join(table.caio, table.lobby.pk),
+        lambda: Lobby.objects.filter(pk=table.lobby.pk).delete(),
+    )
+
+    assert (waited, outcomes) == (True, ["LobbyNotFound"])
+    assert not LobbySeat.objects.exists()
 
 
 # --- limites de taxa ---
@@ -478,6 +594,19 @@ def test_joining_while_it_closes_never_breaks(make_account: MakeAccount) -> None
         assert outcomes in (["ok", "ok"], ["LobbyNotFound", "ok"])
         assert not Lobby.objects.filter(pk=lobby.pk).exists()
         assert not LobbySeat.objects.filter(lobby_id=lobby.pk).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_last_two_leaving_at_once_delete_the_lobby(make_account: MakeAccount) -> None:
+    for n in range(10):
+        dona, um, _, community = trio(make_account, n)
+        lobby = services.create_lobby(dona, community.pk)
+        services.join(um, lobby.pk)
+
+        outcomes = run_together(leaving(dona, lobby), leaving(um, lobby))
+
+        assert outcomes == ["ok", "ok"]
+        assert not Lobby.objects.filter(pk=lobby.pk).exists()
 
 
 # --- o que o banco garante ---
