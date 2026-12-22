@@ -54,8 +54,8 @@ def _locked_member(account: Account, community_id: uuid.UUID) -> Membership:
     """Trava a comunidade e só então lê o pertencimento, em consulta própria."""
     try:
         lock_community(community_id)
-    except Community.DoesNotExist as error:
-        raise LobbyNotFound from error
+    except Community.DoesNotExist:
+        raise
     return _member(account, community_id)
 
 
