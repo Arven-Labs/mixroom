@@ -41,7 +41,7 @@ class Match(models.Model):
                 name="match_result_whole",
             ),
             models.CheckConstraint(
-                condition=models.Q(score1__lte=rules.MAX_SCORE, score2__lte=rules.MAX_SCORE),
+                condition=models.Q(score1__lte=rules.MAX_SCORE, score2__lte=rules.MAX_SCORE + 1),
                 name="match_score_within",
             ),
             models.CheckConstraint(

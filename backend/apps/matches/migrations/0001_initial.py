@@ -48,7 +48,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='match',
-            constraint=models.CheckConstraint(condition=models.Q(('score1__lte', 99), ('score2__lte', 99)), name='match_score_within'),
+            constraint=models.CheckConstraint(condition=models.Q(('score1__lte', 99), ('score2__lte', 100)), name='match_score_within'),
         ),
         migrations.AddConstraint(
             model_name='match',
