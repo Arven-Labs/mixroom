@@ -59,7 +59,8 @@ def _hash(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 
 
-def _lock_community(community_id: uuid.UUID) -> Community:
+def lock_community(community_id: uuid.UUID) -> Community:
+    """Só dentro de uma transação. Quem muda um pertencimento pega esta trava antes."""
     return Community.objects.select_for_update(no_key=True).get(pk=community_id)
 
 
@@ -89,7 +90,7 @@ def create_invite(
     """
     code = secrets.token_urlsafe(16)
     with transaction.atomic():
-        community = _lock_community(membership.community_id)
+        community = lock_community(membership.community_id)
         if not Membership.objects.filter(pk=membership.pk, role=Role.OWNER).exists():
             raise NotOwner
         if not rules.can_create_invite(selectors.usable_invites(community.pk).count()):
@@ -118,7 +119,7 @@ def redeem_invite(account: Account, code: str) -> Membership:
         invite = Invite.objects.select_for_update(no_key=True).filter(code_hash=_hash(code)).first()
         if invite is None:
             raise InviteNotFound
-        community = _lock_community(invite.community_id)
+        community = lock_community(invite.community_id)
         membership = selectors.membership_in(account, community.pk)
         if membership is not None:
             return membership

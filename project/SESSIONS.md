@@ -2,6 +2,17 @@
 
 Mais recente no topo.
 
+### 2026-12-21 — Sessão 6 (lobby sem tempo real, mixroom#65)
+
+- **Pedido:** a fatia seguinte às comunidades e convites. Produto da vez (anchor): nada.
+- **Decisões do dono:** 10 vagas; qualquer membro abre; um lobby aberto por comunidade; se quem abriu sai, o lobby continua; fecha sozinho quando fica vazio; quem abriu ou o dono da comunidade encerra; encerrar apaga. Tabela de testes aprovada antes da implementação. **Mudança sobre o plano, depois da revisão:** as ações travam a comunidade, não o lobby, para a futura remoção de membro (P-13) não correr contra elas.
+- **Feito:** `apps/lobbies` (abrir, listar, entrar, sair, pronto, encerrar); 5 aberturas e 60 ações por minuto. `Conflict`, `PostThrottledView`, `lock_community` e `run_together` passaram a servir os dois apps.
+- **Revisão:** `security-auditor`, `adversarial-reviewer` e `arquiteto`; nada crítico. O arquiteto e os outros dois apontaram a trava; o revisor mostrou mudanças erradas que os testes deixariam passar, inclusive vagas de outra comunidade na resposta e "pronto" sem transação.
+- **CI:** rodada vermelha `37f5889` (run 50941599248): 38 falharam, 98 passaram; parte caiu só porque as rotas não existiam. Implementação `2f9c308` (run 50943622637) passou. Testes da trava e reforços `0426ec2` (run 50945478344): caíram os 5 de espera. Correção `2c69f86` (run 50945975771): 145 passaram. `48a12dd` (run 50946693729) passou; o teste da ordem de chegada foi reescrito aí e não teve rodada vermelha (a prova é a mutação `v5`).
+- **Mutações** (PRs #66 a #100, fechados; base `48a12dd`): 35 de 35 derrubaram os testes previstos, inclusive a trava em criar (#67), nas ações (#66) e a releitura do lobby (#93). Alguns derrubaram testes a mais (#75, #77, #100).
+- **Não verificado:** nenhum cliente real; impasse entre resgate de convite e lobby só por leitura; troca de dono durante a espera sem teste; tempo de espera na trava da comunidade não medido.
+- **Próximo:** P-01 (login pelo arven), P-02 (medir SSE) antes de atualização ao vivo, e o frontend.
+
 ### 2026-12-21 — Sessão 5 (1ª fatia, PR 3: convites)
 
 - **Antes:** o #16 foi mesclado (`4e7d021`) e o CI da `main` passou.

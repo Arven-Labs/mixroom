@@ -4,13 +4,14 @@ import uuid
 from typing import cast
 
 from rest_framework import status
-from rest_framework.exceptions import APIException, NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.throttling import BaseThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.models import Account
+from config.api import PostThrottledView
+from config.exceptions import Conflict
 
 from . import selectors, services
 from .models import Membership, Role
@@ -22,13 +23,6 @@ from .serializers import (
     NewInviteSerializer,
     RedeemSerializer,
 )
-
-
-class Conflict(APIException):
-    """Recusa de uma regra: 409 com o código que a regra deu."""
-
-    status_code = status.HTTP_409_CONFLICT
-    default_code = "conflict"
 
 
 def _membership(request: Request, community_id: uuid.UUID) -> Membership:
@@ -45,13 +39,6 @@ def _owner(request: Request, community_id: uuid.UUID) -> Membership:
     if membership.role != Role.OWNER:
         raise PermissionDenied
     return membership
-
-
-class PostThrottledView(APIView):
-    """Só o `POST` conta no limite do `throttle_scope`."""
-
-    def get_throttles(self) -> list[BaseThrottle]:
-        return [ScopedRateThrottle()] if self.request.method == "POST" else []
 
 
 class CommunityListView(PostThrottledView):

@@ -8,9 +8,16 @@ from typing import Any
 
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
-from rest_framework import exceptions
+from rest_framework import exceptions, status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
+
+
+class Conflict(exceptions.APIException):
+    """Recusa de uma regra: 409 com o código que a regra deu."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "conflict"
 
 
 def _code(error: Exception) -> str:
