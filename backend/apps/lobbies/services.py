@@ -177,7 +177,8 @@ def set_team(
             if not rules.has_free_place(seats.filter(team=team).count()):
                 raise TeamFull
         seat.team = team
-        seat.save(update_fields=["team"])
+        seat.ready = False
+        seat.save(update_fields=["team", "ready"])
     return lobby
 
 
