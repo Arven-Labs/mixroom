@@ -201,7 +201,10 @@ def unban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> Non
 
 
 def redeem_invite(account: Account, code: str) -> Membership:
-    """Entra na comunidade do convite. Quem já é membro não gasta uso, com o convite vivo ou não."""
+    """Entra na comunidade do convite. Quem já é membro não gasta uso, com o convite vivo ou não.
+
+    Quem já saiu e volta também não gasta, mas precisa de um convite vivo.
+    """
     with transaction.atomic():
         invite = Invite.objects.select_for_update(no_key=True).filter(code_hash=_hash(code)).first()
         if invite is None:
@@ -226,6 +229,8 @@ def redeem_invite(account: Account, code: str) -> Membership:
         membership = Membership.objects.create(
             community=community, account=account, role=Role.MEMBER, invite=invite
         )
-        invite.uses += 1
-        invite.save(update_fields=["uses"])
+        # O uso conta pessoas: quem já passou por aqui não gasta de novo.
+        if not FormerMember.objects.filter(community=community, account=account).exists():
+            invite.uses += 1
+            invite.save(update_fields=["uses"])
     return membership
