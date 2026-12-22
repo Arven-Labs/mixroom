@@ -158,7 +158,7 @@ def _end_membership(membership: Membership) -> None:
     FormerMember.objects.update_or_create(
         community_id=community_id,
         account_id=membership.account_id,
-        defaults={"invite_id": membership.invite_id, "left_at": timezone.now()},
+        defaults={"left_at": timezone.now()},
     )
     membership.delete()
     membership_removed.send(sender=Membership, community_id=community_id)
