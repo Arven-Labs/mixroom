@@ -4,6 +4,7 @@ import uuid
 from typing import cast
 
 from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -80,7 +81,13 @@ class CommunityDetailView(APIView):
         return Response({**CommunitySerializer(membership).data, "members": members.data})
 
 
+class _NoCsrf(SessionAuthentication):
+    def enforce_csrf(self, request: Request) -> None:
+        return None
+
+
 class InviteListView(PostThrottledView):
+    authentication_classes = [_NoCsrf]
     throttle_scope = "invite_create"
 
     def get(self, request: Request, community_id: uuid.UUID) -> Response:
@@ -103,6 +110,8 @@ class InviteListView(PostThrottledView):
 
 
 class InviteDetailView(APIView):
+    authentication_classes = [_NoCsrf]
+
     def delete(self, request: Request, community_id: uuid.UUID, invite_id: uuid.UUID) -> Response:
         try:
             services.revoke_invite(_owner(request, community_id), invite_id)
