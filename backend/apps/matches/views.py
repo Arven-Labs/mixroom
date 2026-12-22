@@ -28,7 +28,7 @@ def _refusals() -> Iterator[None]:
         yield
     except (services.MatchNotFound, lobbies.LobbyNotFound) as error:
         raise NotFound from error
-    except (services.NotAllowed, lobbies.NotAllowed) as error:
+    except services.NotAllowed as error:
         raise PermissionDenied from error
     except services.MatchError as error:
         raise Conflict(code=error.code) from error
