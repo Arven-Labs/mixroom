@@ -110,3 +110,7 @@ def cancel_match(account: Account, match_id: uuid.UUID) -> None:
         if match.ended_at is not None:
             raise MatchFinished
         match.delete()
+
+
+def delete_match(account: Account, match_id: uuid.UUID) -> None:
+    return None

@@ -74,6 +74,12 @@ class ResultView(MatchActionView):
         return Response(MatchSerializer(match).data)
 
 
+class MatchView(MatchActionView):
+    def delete(self, request: Request, match_id: uuid.UUID) -> Response:
+        services.delete_match(cast(Account, request.user), match_id)
+        return Response({})
+
+
 class CancelView(MatchActionView):
     def post(self, request: Request, match_id: uuid.UUID) -> Response:
         with _refusals():

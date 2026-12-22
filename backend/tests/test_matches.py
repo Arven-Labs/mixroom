@@ -60,6 +60,10 @@ def cancel_url(match_id: object) -> str:
     return f"/api/matches/{match_id}/cancel/"
 
 
+def match_url(match_id: object) -> str:
+    return f"/api/matches/{match_id}/"
+
+
 def answer(response: object) -> tuple[int, object]:
     status = response.status_code  # type: ignore[attr-defined]
     return status, response.json() if response.content else None  # type: ignore[attr-defined]
@@ -266,9 +270,10 @@ def test_anonymous_and_missing_csrf_change_nothing(table: Table) -> None:
             client.post(start_url(table.lobby.pk)),
             client.put(result_url(match.pk), SCORE, format="json"),
             client.post(cancel_url(match.pk)),
+            client.delete(match_url(match.pk)),
         ]
 
-        assert [answer(r) for r in responses] == [(403, {"code": code})] * 3
+        assert [answer(r) for r in responses] == [(403, {"code": code})] * 4
 
     assert answer(anonymous.get(history_url(table.community.pk))) == (
         403,
@@ -532,21 +537,120 @@ def test_a_finished_match_is_not_cancelled(table: Table, client_for: ClientFor, 
     assert Match.objects.filter(pk=match.pk).exists()
 
 
+# --- apagar ---
+
+
+def test_the_owner_deletes_a_finished_match(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    outro = make_account("outro")
+    far_community = communities.create_community(outro, "Do outro").community
+    far = Match.objects.create(
+        community=far_community,
+        started_by=outro,
+        ended_at=timezone.now(),
+        score1=1,
+        score2=0,
+        map_name="Nuke",
+    )
+    neighbor = finished_neighbor(table)
+    running = stored(table)
+    Match.objects.filter(pk=running.pk).update(
+        ended_at=timezone.now(), score1=13, score2=9, map_name="Mirage"
+    )
+
+    response = client_for(table.ana).delete(match_url(running.pk))
+
+    assert answer(response) == (204, None)
+    assert set(Match.objects.values_list("pk", flat=True)) == {neighbor.pk, far.pk}
+    assert not MatchPlayer.objects.filter(match_id=running.pk).exists()
+    assert MatchPlayer.objects.count() == 2
+
+
+@pytest.mark.parametrize("who", ["bia", "caio"], ids=["quem iniciou", "membro"])
+def test_only_the_owner_deletes(table: Table, client_for: ClientFor, who: str) -> None:
+    match = stored(table, finished=True)
+    account = getattr(table, who)
+    # Ser dono de outra comunidade não dá nada nesta.
+    communities.create_community(account, "Outra")
+
+    assert answer(client_for(account).delete(match_url(match.pk))) == FORBIDDEN
+    assert Match.objects.filter(pk=match.pk).exists()
+
+
+@pytest.mark.parametrize("who", ["stranger", "owner of another", "left"])
+def test_who_is_not_a_member_deletes_nothing(
+    table: Table, make_account: MakeAccount, client_for: ClientFor, who: str
+) -> None:
+    match = stored(table, finished=True)
+    if who == "left":
+        account = table.bia
+        communities.leave(account, table.community.pk)
+    else:
+        account = make_account("outro")
+    if who == "owner of another":
+        communities.create_community(account, "Do outro")
+    client = client_for(account)
+
+    assert answer(client.delete(match_url(match.pk))) == NOT_FOUND
+    assert answer(client.delete(match_url(uuid.uuid4()))) == NOT_FOUND
+    assert Match.objects.filter(pk=match.pk).exists()
+
+
+def test_an_open_match_is_not_deleted(table: Table, client_for: ClientFor) -> None:
+    match = stored(table)
+
+    response = client_for(table.ana).delete(match_url(match.pk))
+
+    assert answer(response) == (409, {"code": "match_not_finished"})
+    assert state(match) == OPEN
+
+
+def test_a_deleted_match_is_gone(table: Table, client_for: ClientFor) -> None:
+    match = stored(table, finished=True)
+    client = client_for(table.ana)
+
+    assert client.delete(match_url(match.pk)).status_code == 204
+    assert answer(client.delete(match_url(match.pk))) == NOT_FOUND
+
+
+def test_deleting_brings_back_what_had_left_the_history(
+    table: Table, client_for: ClientFor
+) -> None:
+    oldest = stored(table, finished=True, age=1000)
+    newer = [stored(table, finished=True, age=999 - n) for n in range(50)]
+    client = client_for(table.ana)
+    before = client.get(history_url(table.community.pk)).json()
+    assert before["truncated"] is True
+    assert str(oldest.pk) not in [m["id"] for m in before["matches"]]
+
+    assert client.delete(match_url(newer[-1].pk)).status_code == 204
+
+    after = client.get(history_url(table.community.pk)).json()
+    assert after["truncated"] is False
+    assert after["matches"][-1]["id"] == str(oldest.pk)
+
+
 def test_the_writes_share_thirty_a_minute(table: Table, client_for: ClientFor) -> None:
     client = client_for(table.bia)
     missing = uuid.uuid4()
-    for _ in range(10):
-        assert client.post(start_url(missing)).status_code == 404
-        assert client.put(result_url(missing), SCORE, format="json").status_code == 404
-        assert client.post(cancel_url(missing)).status_code == 404
+    for n in range(30):
+        calls = [
+            lambda: client.post(start_url(missing)),
+            lambda: client.put(result_url(missing), SCORE, format="json"),
+            lambda: client.post(cancel_url(missing)),
+            lambda: client.delete(match_url(missing)),
+        ]
+        assert calls[n % 4]().status_code == 404
 
     refused = [
         client.post(start_url(table.lobby.pk)),
         client.put(result_url(missing), SCORE, format="json"),
         client.post(cancel_url(missing)),
+        client.delete(match_url(missing)),
     ]
 
-    assert [answer(r) for r in refused] == [(429, {"code": "throttled"})] * 3
+    assert [answer(r) for r in refused] == [(429, {"code": "throttled"})] * 4
     assert client.get(history_url(table.community.pk)).status_code == 200
     assert not Match.objects.exists()
 
@@ -616,16 +720,20 @@ def test_what_changes_while_starting_waits_is_read_again(
         ("cancel", "demoted", "NotAllowed"),
         ("cancel", "removed", "MatchNotFound"),
         ("cancel", "recorded", "MatchFinished"),
+        ("delete", "demoted", "NotAllowed"),
+        ("delete", "removed", "MatchNotFound"),
+        ("delete", "cancelled", "MatchNotFound"),
     ],
 )
 def test_what_changes_while_closing_waits_is_read_again(
     make_account: MakeAccount, action: str, change: str, refusal: str
 ) -> None:
     table = Table(make_account)
-    match = stored(table)
+    match = stored(table, finished=action == "delete")
     calls: dict[str, Callable[[], object]] = {
         "record": lambda: services.set_result(table.ana, match.pk, 1, 0, "Nuke"),
         "cancel": lambda: services.cancel_match(table.ana, match.pk),
+        "delete": lambda: services.delete_match(table.ana, match.pk),
     }
     changes: dict[str, Callable[[], object]] = {
         "demoted": lambda: Membership.objects.filter(account=table.ana).update(role=Role.MEMBER),
