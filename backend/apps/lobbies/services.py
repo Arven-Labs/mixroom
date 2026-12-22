@@ -104,8 +104,6 @@ def leave(account: Account, lobby_id: uuid.UUID) -> None:
         lobby, membership = _locked(account, lobby_id)
         seats = LobbySeat.objects.filter(lobby=lobby)
         seats.filter(membership=membership).delete()
-        if not seats.exists():
-            lobby.delete()
 
 
 def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
