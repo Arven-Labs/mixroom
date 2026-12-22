@@ -94,8 +94,6 @@ class InviteListView(PostThrottledView):
         serializer.is_valid(raise_exception=True)
         try:
             invite, code = services.create_invite(membership, **serializer.validated_data)
-        except services.NotOwner as error:
-            raise PermissionDenied from error
         except services.CommunityError as error:
             raise Conflict(code=error.code) from error
         body = {**InviteSerializer(invite).data, "invite_code": code}
