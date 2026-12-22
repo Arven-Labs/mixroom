@@ -13,7 +13,6 @@ from .models import Invite, Membership
 def usable_invites(community_id: uuid.UUID) -> QuerySet[Invite]:
     """Os que ainda dão entrada: nem revogados, nem vencidos, nem esgotados."""
     return Invite.objects.filter(
-        community_id=community_id,
         revoked_at__isnull=True,
         expires_at__gt=timezone.now(),
         uses__lt=F("max_uses"),
