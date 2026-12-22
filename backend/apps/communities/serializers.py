@@ -25,7 +25,7 @@ class NewInviteSerializer(serializers.Serializer):
 
 
 class RedeemSerializer(serializers.Serializer):
-    invite_code = serializers.RegexField(INVITE_CODE_PATTERN)
+    invite_code = serializers.RegexField(INVITE_CODE_PATTERN, trim_whitespace=False)
 
 
 class InviteSerializer(serializers.ModelSerializer):
