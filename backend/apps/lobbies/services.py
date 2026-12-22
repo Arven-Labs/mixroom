@@ -103,7 +103,8 @@ def leave(account: Account, lobby_id: uuid.UUID) -> None:
     with transaction.atomic():
         lobby, membership = _locked(account, lobby_id)
         seats = LobbySeat.objects.filter(lobby=lobby)
-        seats.filter(membership=membership).delete()
+        if not seats.filter(membership=membership).delete()[0]:
+            raise NotInLobby
         if not seats.exists():
             lobby.delete()
 
