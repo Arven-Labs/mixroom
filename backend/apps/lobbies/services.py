@@ -110,7 +110,8 @@ def leave(account: Account, lobby_id: uuid.UUID) -> None:
 
 def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
     with transaction.atomic():
-        lobby, membership = _locked(account, lobby_id)
+        lobby = Lobby.objects.get(pk=lobby_id)
+        membership = _member(account, lobby.community_id)
         if not LobbySeat.objects.filter(lobby=lobby, membership=membership).update(ready=ready):
             raise NotInLobby
     return lobby
