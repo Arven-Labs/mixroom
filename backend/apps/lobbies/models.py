@@ -35,6 +35,8 @@ class LobbySeat(models.Model):
         "communities.Membership", on_delete=models.CASCADE, related_name="+"
     )
     ready = models.BooleanField(default=False)
+    # 1 ou 2; nulo é quem ainda não está num time.
+    team = models.PositiveSmallIntegerField(null=True, blank=True)
     joined_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

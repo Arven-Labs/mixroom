@@ -6,6 +6,7 @@ corre contra o lobby. O pertencimento é lido depois da trava.
 A exceção é `drop_empty_lobby`, que roda dentro da transação e da trava de quem tirou o membro.
 """
 
+import secrets
 import uuid
 
 from django.db import transaction
@@ -17,6 +18,9 @@ from apps.communities.services import lock_community
 
 from . import rules
 from .models import Lobby, LobbySeat
+
+# Num nome do módulo para o teste poder fixar a ordem.
+shuffle = secrets.SystemRandom().shuffle
 
 
 class LobbyError(Exception):
@@ -37,8 +41,20 @@ class NotInLobby(LobbyError):
     code = "not_in_lobby"
 
 
+class NotEnoughPlayers(LobbyError):
+    code = "not_enough_players"
+
+
+class TeamFull(LobbyError):
+    code = "team_full"
+
+
 class LobbyNotFound(Exception):
     """Sem código próprio: responde como qualquer coisa que não existe."""
+
+
+class SeatNotFound(Exception):
+    """A pessoa indicada não tem vaga neste lobby."""
 
 
 class NotAllowed(Exception):
@@ -121,6 +137,16 @@ def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
         if not LobbySeat.objects.filter(lobby=lobby, membership=membership).update(ready=ready):
             raise NotInLobby
     return lobby
+
+
+def shuffle_teams(account: Account, lobby_id: uuid.UUID) -> Lobby:
+    return Lobby.objects.get(pk=lobby_id)
+
+
+def set_team(
+    account: Account, lobby_id: uuid.UUID, account_id: uuid.UUID, team: int | None
+) -> Lobby:
+    return Lobby.objects.get(pk=lobby_id)
 
 
 def close(account: Account, lobby_id: uuid.UUID) -> None:
