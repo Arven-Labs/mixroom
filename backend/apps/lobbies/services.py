@@ -6,7 +6,7 @@ corre contra o lobby. O pertencimento é lido depois da trava.
 A exceção é `drop_empty_lobby`, que roda dentro da transação e da trava de quem tirou o membro.
 """
 
-import secrets
+import random
 import uuid
 
 from django.db import transaction
@@ -20,7 +20,7 @@ from . import rules
 from .models import Lobby, LobbySeat
 
 # Num nome do módulo para o teste poder fixar a ordem.
-shuffle = secrets.SystemRandom().shuffle
+shuffle = random.Random().shuffle  # noqa: S311
 
 
 class LobbyError(Exception):
