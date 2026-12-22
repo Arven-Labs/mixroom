@@ -42,6 +42,8 @@ REST_FRAMEWORK = {
         "community_create": "5/min",
         "invite_create": "10/min",
         "invite_redeem": "10/min",
+        "lobby_create": "5/min",
+        "lobby_action": "60/min",
     },
 }
 
