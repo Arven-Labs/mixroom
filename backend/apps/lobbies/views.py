@@ -55,7 +55,7 @@ class CommunityLobbiesView(PostThrottledView):
         return Response(LobbySerializer(lobby).data, status=status.HTTP_201_CREATED)
 
 
-class LobbyActionView(APIView):
+class LobbyActionView(PostThrottledView, APIView):
     """As quatro ações dividem um só limite, qualquer que seja o método."""
 
     throttle_classes = [ScopedRateThrottle]
