@@ -181,8 +181,8 @@ def remove_member(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID
 def ban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
     """Quem ainda é membro sai junto. Banir de novo mantém a data do primeiro banimento."""
     with transaction.atomic():
-        _locked_owner(actor, community_id)
         target = Membership.objects.filter(community_id=community_id, account_id=account_id).first()
+        _locked_owner(actor, community_id)
         if target is not None:
             _end_membership(target)
         former = FormerMember.objects.filter(community_id=community_id, account_id=account_id)
