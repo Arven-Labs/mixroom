@@ -7,7 +7,7 @@ from .models import Match, MatchPlayer
 
 
 class ResultSerializer(serializers.Serializer):
-    score1 = serializers.IntegerField(min_value=0, max_value=rules.MAX_SCORE)
+    score1 = serializers.IntegerField(min_value=0, max_value=rules.MAX_SCORE + 1)
     score2 = serializers.IntegerField(min_value=0, max_value=rules.MAX_SCORE)
     map = serializers.CharField(max_length=rules.MAX_MAP_LENGTH)
 
