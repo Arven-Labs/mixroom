@@ -1,0 +1,739 @@
+import uuid
+from collections.abc import Callable
+from datetime import timedelta
+from functools import partial
+
+import pytest
+from django.db import IntegrityError, connection, transaction
+from django.db.models import ProtectedError
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.accounts.models import Account
+from apps.communities import services as communities
+from apps.communities.models import Membership, Role
+from apps.lobbies import services as lobbies
+from apps.lobbies.models import Lobby, LobbySeat
+from apps.matches import services
+from apps.matches.models import Match, MatchPlayer
+from tests import concurrency
+from tests.concurrency import behind_the_community_lock
+from tests.test_lobbies import Table, community_of
+
+pytestmark = pytest.mark.django_db
+
+MakeAccount = Callable[[str], Account]
+ClientFor = Callable[[Account], APIClient]
+
+NOT_FOUND = (404, {"code": "not_found"})
+FORBIDDEN = (403, {"code": "permission_denied"})
+FINISHED = (409, {"code": "match_finished"})
+FIELDS = {
+    "id",
+    "community_id",
+    "started_by",
+    "started_at",
+    "ended_at",
+    "map",
+    "score1",
+    "score2",
+    "source",
+    "players",
+}
+SCORE = {"score1": 13, "score2": 9, "map": "Mirage"}
+
+
+def start_url(lobby_id: object) -> str:
+    return f"/api/lobbies/{lobby_id}/matches/"
+
+
+def history_url(community_id: object) -> str:
+    return f"/api/communities/{community_id}/matches/"
+
+
+def result_url(match_id: object) -> str:
+    return f"/api/matches/{match_id}/result/"
+
+
+def cancel_url(match_id: object) -> str:
+    return f"/api/matches/{match_id}/cancel/"
+
+
+def answer(response: object) -> tuple[int, object]:
+    status = response.status_code  # type: ignore[attr-defined]
+    return status, response.json() if response.content else None  # type: ignore[attr-defined]
+
+
+def put_in(lobby: Lobby, account: Account, team: int | None) -> None:
+    seat = LobbySeat.objects.filter(lobby=lobby, membership__account=account)
+    assert seat.update(team=team) == 1
+
+
+def teams_of(table: Table) -> None:
+    """A Bia (que abriu) no time 1, o Caio no 2 e a Ana (dona) sentada sem time."""
+    lobbies.join(table.ana, table.lobby.pk)
+    lobbies.join(table.caio, table.lobby.pk)
+    put_in(table.lobby, table.bia, 1)
+    put_in(table.lobby, table.caio, 2)
+
+
+@pytest.fixture
+def table(make_account: MakeAccount) -> Table:
+    table = Table(make_account)
+    teams_of(table)
+    return table
+
+
+def stored(
+    table: Table,
+    *,
+    finished: bool = False,
+    starter: Account | None = None,
+    second: Account | None = None,
+    age: int = 0,
+) -> Match:
+    """Direto no banco: a Bia no time 1 e o Caio (ou `second`) no 2."""
+    now = timezone.now()
+    result = {"ended_at": now, "score1": 13, "score2": 9, "map_name": "Mirage"}
+    match = Match.objects.create(
+        community=table.community,
+        started_by=starter or table.bia,
+        **(result if finished else {}),
+    )
+    # O time 2 entra primeiro: a resposta tem de ordenar, e não repetir a ordem do banco.
+    MatchPlayer.objects.create(match=match, account=second or table.caio, team=2)
+    MatchPlayer.objects.create(match=match, account=table.bia, team=1)
+    if age:
+        Match.objects.filter(pk=match.pk).update(started_at=now - timedelta(minutes=age))
+    return match
+
+
+def state(match: Match) -> tuple[bool, str, int | None, int | None]:
+    match.refresh_from_db()
+    return match.ended_at is not None, match.map_name, match.score1, match.score2
+
+
+OPEN = (False, "", None, None)
+
+
+def row(match: Match) -> dict[str, object]:
+    return dict(Match.objects.filter(pk=match.pk).values().get())
+
+
+def finished_neighbor(table: Table) -> Match:
+    """Outra partida encerrada da mesma comunidade: nenhuma escrita pode alcançá-la."""
+    match = stored(table, finished=True, age=10)
+    day_ago = timezone.now() - timedelta(days=1)
+    Match.objects.filter(pk=match.pk).update(
+        ended_at=day_ago, score1=16, score2=14, map_name="Inferno"
+    )
+    return match
+
+
+def history(client: APIClient, table: Table) -> list[dict[str, object]]:
+    response = client.get(history_url(table.community.pk))
+    assert response.status_code == 200
+    matches: list[dict[str, object]] = response.json()["matches"]
+    return matches
+
+
+def lineup(match: dict[str, object]) -> set[tuple[str, int]]:
+    players: list[dict[str, object]] = match["players"]  # type: ignore[assignment]
+    return {(str(p["account_id"]), int(str(p["team"]))) for p in players}
+
+
+def expected_lineup(table: Table) -> set[tuple[str, int]]:
+    return {(str(table.bia.pk), 1), (str(table.caio.pk), 2)}
+
+
+# --- iniciar ---
+
+
+@pytest.mark.parametrize("who", ["bia", "ana"], ids=["quem abriu", "dona sem time"])
+def test_starting_copies_the_two_teams(table: Table, client_for: ClientFor, who: str) -> None:
+    starter = getattr(table, who)
+
+    response = client_for(starter).post(start_url(table.lobby.pk))
+
+    assert response.status_code == 201
+    body = response.json()
+    assert set(body) == FIELDS
+    assert (body["community_id"], body["started_by"]) == (str(table.community.pk), str(starter.pk))
+    assert (body["ended_at"], body["map"], body["score1"], body["score2"]) == (None, "", None, None)
+    assert body["source"] == "manual"
+    assert [set(p) for p in body["players"]] == [{"account_id", "team"}] * 2
+    assert lineup(body) == expected_lineup(table)
+    assert str(Match.objects.get().pk) == body["id"]
+    # O lobby continua como estava.
+    assert LobbySeat.objects.filter(lobby=table.lobby).count() == 3
+
+
+@pytest.mark.parametrize(
+    ("bia", "caio"),
+    [(None, None), (1, None), (None, 2), (1, 1), (2, 2)],
+    ids=["ninguém", "só o 1", "só o 2", "todos no 1", "todos no 2"],
+)
+def test_both_teams_need_someone(
+    table: Table, client_for: ClientFor, bia: int | None, caio: int | None
+) -> None:
+    put_in(table.lobby, table.bia, bia)
+    put_in(table.lobby, table.caio, caio)
+
+    response = client_for(table.bia).post(start_url(table.lobby.pk))
+
+    assert answer(response) == (409, {"code": "teams_not_ready"})
+    assert not Match.objects.exists()
+
+
+@pytest.mark.parametrize("closing", ["result", "cancel"])
+def test_only_one_match_is_open_at_a_time(
+    table: Table, client_for: ClientFor, closing: str
+) -> None:
+    client = client_for(table.bia)
+    first = client.post(start_url(table.lobby.pk))
+    assert first.status_code == 201
+
+    again = client.post(start_url(table.lobby.pk))
+
+    assert answer(again) == (409, {"code": "match_in_progress"})
+    assert Match.objects.count() == 1
+    match_id = first.json()["id"]
+    if closing == "result":
+        assert client.put(result_url(match_id), SCORE, format="json").status_code == 200
+    else:
+        assert client.post(cancel_url(match_id)).status_code == 204
+    assert client.post(start_url(table.lobby.pk)).status_code == 201
+
+
+def test_an_open_match_does_not_hold_another_community(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    stored(table)
+    dani, eva = make_account("dani"), make_account("eva")
+    community = community_of(dani, eva, name="Do Dani")
+    lobby = lobbies.create_lobby(dani, community.pk)
+    lobbies.join(eva, lobby.pk)
+    put_in(lobby, dani, 1)
+    put_in(lobby, eva, 2)
+
+    response = client_for(dani).post(start_url(lobby.pk))
+
+    assert response.status_code == 201
+    assert lineup(response.json()) == {(str(dani.pk), 1), (str(eva.pk), 2)}
+
+
+def test_another_member_cannot_start(table: Table, client_for: ClientFor) -> None:
+    response = client_for(table.caio).post(start_url(table.lobby.pk))
+
+    assert answer(response) == FORBIDDEN
+    assert not Match.objects.exists()
+
+
+@pytest.mark.parametrize("who", ["stranger", "owner of another"])
+def test_who_is_not_a_member_finds_nothing(
+    table: Table, make_account: MakeAccount, client_for: ClientFor, who: str
+) -> None:
+    match = stored(table)
+    outro = make_account("outro")
+    matches = [match]
+    if who == "owner of another":
+        own = communities.create_community(outro, "Do outro").community
+        # A menor chave possível: é a que uma busca sem o filtro da partida acharia.
+        matches.append(Match.objects.create(pk=uuid.UUID(int=1), community=own, started_by=outro))
+    client = client_for(outro)
+
+    for community_id, lobby_id, match_id in (
+        (table.community.pk, table.lobby.pk, match.pk),
+        (uuid.uuid4(), uuid.uuid4(), uuid.uuid4()),
+    ):
+        assert answer(client.get(history_url(community_id))) == NOT_FOUND
+        assert answer(client.post(start_url(lobby_id))) == NOT_FOUND
+        assert answer(client.put(result_url(match_id), SCORE, format="json")) == NOT_FOUND
+        assert answer(client.post(cancel_url(match_id))) == NOT_FOUND
+
+    assert [state(m) for m in matches] == [OPEN] * len(matches)
+
+
+def test_anonymous_and_missing_csrf_change_nothing(table: Table) -> None:
+    match = stored(table)
+    anonymous = APIClient()
+    no_token = APIClient(enforce_csrf_checks=True)
+    no_token.force_login(table.bia)
+
+    for client, code in ((anonymous, "not_authenticated"), (no_token, "permission_denied")):
+        responses = [
+            client.post(start_url(table.lobby.pk)),
+            client.put(result_url(match.pk), SCORE, format="json"),
+            client.post(cancel_url(match.pk)),
+        ]
+
+        assert [answer(r) for r in responses] == [(403, {"code": code})] * 3
+
+    assert answer(anonymous.get(history_url(table.community.pk))) == (
+        403,
+        {"code": "not_authenticated"},
+    )
+    assert state(match) == OPEN
+    assert Match.objects.count() == 1
+
+
+# --- o histórico ---
+
+
+def test_every_member_sees_the_history_newest_first(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    old = stored(table, finished=True, second=table.ana, age=10)
+    new = stored(table)
+    late = make_account("tarde")
+    Membership.objects.create(community=table.community, account=late, role=Role.MEMBER)
+
+    matches = history(client_for(late), table)
+
+    assert [m["id"] for m in matches] == [str(new.pk), str(old.pk)]
+    assert [set(m) for m in matches] == [FIELDS] * 2
+    assert [(m["map"], m["score1"], m["score2"]) for m in matches] == [
+        ("", None, None),
+        ("Mirage", 13, 9),
+    ]
+    assert matches[1]["ended_at"] is not None
+    # Cada partida com os seus jogadores, o time 1 primeiro.
+    assert [[(p["account_id"], p["team"]) for p in m["players"]] for m in matches] == [  # type: ignore[attr-defined]
+        [(str(table.bia.pk), 1), (str(table.caio.pk), 2)],
+        [(str(table.bia.pk), 1), (str(table.ana.pk), 2)],
+    ]
+
+
+def test_the_history_is_only_of_this_community(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    mine = stored(table)
+    dani = make_account("dani")
+    community = community_of(dani, name="Do Dani")
+    Match.objects.create(community=community, started_by=dani)
+
+    assert [m["id"] for m in history(client_for(table.bia), table)] == [str(mine.pk)]
+
+
+@pytest.mark.parametrize(("finished", "truncated"), [(48, False), (49, False), (50, True)])
+def test_the_history_keeps_the_fifty_newest_with_the_open_one(
+    table: Table, client_for: ClientFor, finished: int, truncated: bool
+) -> None:
+    oldest = stored(table, finished=True, age=1000)
+    for n in range(finished - 1):
+        stored(table, finished=True, age=999 - n)
+    open_match = stored(table)
+
+    response = client_for(table.bia).get(history_url(table.community.pk))
+
+    body = response.json()
+    ids = [m["id"] for m in body["matches"]]
+    assert len(ids) == min(finished + 1, 50)
+    assert ids[0] == str(open_match.pk)
+    assert (str(oldest.pk) in ids) is not truncated
+    assert body["truncated"] is truncated
+
+
+def test_the_history_asks_the_same_number_of_queries_for_any_size(
+    table: Table, client_for: ClientFor
+) -> None:
+    client = client_for(table.bia)
+    stored(table)
+    with CaptureQueriesContext(connection) as one:
+        assert len(history(client, table)) == 1
+    for n in range(4):
+        stored(table, finished=True, age=n + 1)
+
+    with CaptureQueriesContext(connection) as five:
+        assert len(history(client, table)) == 5
+
+    assert len(five) == len(one)
+
+
+@pytest.mark.parametrize("change", ["moved", "left the lobby", "closed", "removed", "banned"])
+def test_the_history_does_not_change_with_what_happens_later(
+    table: Table, client_for: ClientFor, change: str
+) -> None:
+    assert client_for(table.bia).post(start_url(table.lobby.pk)).status_code == 201
+
+    if change == "moved":
+        put_in(table.lobby, table.caio, 1)
+    elif change == "left the lobby":
+        lobbies.leave(table.caio, table.lobby.pk)
+    elif change == "closed":
+        lobbies.close(table.bia, table.lobby.pk)
+    elif change == "removed":
+        communities.remove_member(table.ana, table.community.pk, table.caio.pk)
+    else:
+        communities.ban(table.ana, table.community.pk, table.caio.pk)
+
+    [match] = history(client_for(table.bia), table)
+    assert lineup(match) == expected_lineup(table)
+
+
+# --- resultado ---
+
+
+@pytest.mark.parametrize("who", ["bia", "ana"], ids=["quem iniciou", "dona"])
+def test_who_started_or_owns_records_the_result(
+    table: Table, client_for: ClientFor, who: str
+) -> None:
+    neighbor = finished_neighbor(table)
+    before = row(neighbor)
+    match = stored(table)
+
+    response = client_for(getattr(table, who)).put(result_url(match.pk), SCORE, format="json")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == FIELDS
+    assert (body["map"], body["score1"], body["score2"]) == ("Mirage", 13, 9)
+    assert body["ended_at"] is not None
+    assert lineup(body) == expected_lineup(table)
+    assert state(match) == (True, "Mirage", 13, 9)
+    assert row(neighbor) == before
+
+
+@pytest.mark.parametrize(
+    ("score1", "score2", "name"), [(0, 99, "a"), (99, 0, "x" * 32), (12, 12, "de_nuke")]
+)
+def test_the_limits_of_a_result_are_accepted(
+    table: Table, client_for: ClientFor, score1: int, score2: int, name: str
+) -> None:
+    match = stored(table)
+    body = {"score1": score1, "score2": score2, "map": name}
+
+    response = client_for(table.bia).put(result_url(match.pk), body, format="json")
+
+    assert response.status_code == 200
+    assert state(match) == (True, name, score1, score2)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"score1": -1},
+        {"score1": 100},
+        {"score2": -1},
+        {"score2": 100},
+        {"score1": "a"},
+        {"score1": True},
+        {"score1": None},
+        {"map": ""},
+        {"map": "   "},
+        {"map": "x" * 33},
+        {"map": None},
+    ],
+)
+def test_a_wrong_result_is_refused(
+    table: Table, client_for: ClientFor, change: dict[str, object]
+) -> None:
+    match = stored(table)
+
+    response = client_for(table.bia).put(result_url(match.pk), SCORE | change, format="json")
+
+    assert answer(response) == (400, {"code": "invalid_request"})
+    assert state(match) == OPEN
+
+
+@pytest.mark.parametrize("missing", ["score1", "score2", "map"])
+def test_a_result_needs_the_three_fields(table: Table, client_for: ClientFor, missing: str) -> None:
+    match = stored(table)
+    body = {key: value for key, value in SCORE.items() if key != missing}
+
+    response = client_for(table.bia).put(result_url(match.pk), body, format="json")
+
+    assert answer(response) == (400, {"code": "invalid_request"})
+    assert state(match) == OPEN
+
+
+def test_another_member_cannot_record_or_cancel(table: Table, client_for: ClientFor) -> None:
+    match = stored(table)
+    # Ser dono de outra comunidade não dá nada nesta.
+    communities.create_community(table.caio, "Do Caio")
+    client = client_for(table.caio)
+
+    assert answer(client.put(result_url(match.pk), SCORE, format="json")) == FORBIDDEN
+    assert answer(client.post(cancel_url(match.pk))) == FORBIDDEN
+    assert state(match) == OPEN
+
+
+def test_opening_the_lobby_is_not_starting_the_match(table: Table, client_for: ClientFor) -> None:
+    match = stored(table, starter=table.ana)
+    client = client_for(table.bia)
+
+    assert answer(client.put(result_url(match.pk), SCORE, format="json")) == FORBIDDEN
+    assert answer(client.post(cancel_url(match.pk))) == FORBIDDEN
+    assert state(match) == OPEN
+
+
+def test_only_the_owner_corrects_a_recorded_result(table: Table, client_for: ClientFor) -> None:
+    neighbor = finished_neighbor(table)
+    before = row(neighbor)
+    match = stored(table)
+    communities.create_community(table.bia, "Da Bia")
+    starter, owner = client_for(table.bia), client_for(table.ana)
+    assert starter.put(result_url(match.pk), SCORE, format="json").status_code == 200
+    ended = Match.objects.get(pk=match.pk).ended_at
+    other = {"score1": 9, "score2": 13, "map": "Nuke"}
+
+    assert answer(starter.put(result_url(match.pk), other, format="json")) == FORBIDDEN
+    assert state(match) == (True, "Mirage", 13, 9)
+    assert owner.put(result_url(match.pk), other, format="json").status_code == 200
+
+    assert state(match) == (True, "Nuke", 9, 13)
+    # A hora é a do primeiro registro.
+    assert match.ended_at == ended
+    assert row(neighbor) == before
+
+
+def test_who_started_and_left_the_community_loses_the_match(
+    table: Table, client_for: ClientFor
+) -> None:
+    match = stored(table)
+    communities.leave(table.bia, table.community.pk)
+
+    response = client_for(table.bia).put(result_url(match.pk), SCORE, format="json")
+
+    assert answer(response) == NOT_FOUND
+    assert client_for(table.ana).post(cancel_url(match.pk)).status_code == 204
+
+
+# --- cancelar ---
+
+
+@pytest.mark.parametrize("who", ["bia", "ana"], ids=["quem iniciou", "dona"])
+def test_who_started_or_owns_cancels_an_open_match(
+    table: Table, make_account: MakeAccount, client_for: ClientFor, who: str
+) -> None:
+    outro = make_account("outro")
+    far_community = communities.create_community(outro, "Do outro").community
+    far = Match.objects.create(community=far_community, started_by=outro)
+    other = stored(table, finished=True, age=5)
+    match = stored(table)
+    client = client_for(getattr(table, who))
+
+    response = client.post(cancel_url(match.pk))
+
+    assert response.status_code == 204
+    assert set(Match.objects.values_list("pk", flat=True)) == {other.pk, far.pk}
+    assert MatchPlayer.objects.count() == 2
+    assert client.post(cancel_url(match.pk)).status_code == 404
+
+
+@pytest.mark.parametrize("who", ["bia", "ana"], ids=["quem iniciou", "dona"])
+def test_a_finished_match_is_not_cancelled(table: Table, client_for: ClientFor, who: str) -> None:
+    match = stored(table, finished=True)
+
+    response = client_for(getattr(table, who)).post(cancel_url(match.pk))
+
+    assert answer(response) == FINISHED
+    assert Match.objects.filter(pk=match.pk).exists()
+
+
+def test_the_writes_share_thirty_a_minute(table: Table, client_for: ClientFor) -> None:
+    client = client_for(table.bia)
+    missing = uuid.uuid4()
+    for _ in range(10):
+        assert client.post(start_url(missing)).status_code == 404
+        assert client.put(result_url(missing), SCORE, format="json").status_code == 404
+        assert client.post(cancel_url(missing)).status_code == 404
+
+    refused = [
+        client.post(start_url(table.lobby.pk)),
+        client.put(result_url(missing), SCORE, format="json"),
+        client.post(cancel_url(missing)),
+    ]
+
+    assert [answer(r) for r in refused] == [(429, {"code": "throttled"})] * 3
+    assert client.get(history_url(table.community.pk)).status_code == 200
+    assert not Match.objects.exists()
+
+
+# --- disputas ---
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_starts_at_once_make_one_match(make_account: MakeAccount) -> None:
+    table = Table(make_account)
+    teams_of(table)
+
+    def starting(account: Account) -> Callable[[], object]:
+        return lambda: services.start_match(account, table.lobby.pk)
+
+    for _ in range(20):
+        Match.objects.all().delete()
+
+        outcomes = concurrency.run_together(
+            starting(table.bia), starting(table.ana), refusals=(services.MatchInProgress,)
+        )
+
+        assert outcomes == ["MatchInProgress", "ok"]
+        assert Match.objects.count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("change", "refusal"),
+    [
+        ("demoted", "NotAllowed"),
+        ("removed", "LobbyNotFound"),
+        ("closed", "LobbyNotFound"),
+        ("team emptied", "TeamsNotReady"),
+    ],
+)
+def test_what_changes_while_starting_waits_is_read_again(
+    make_account: MakeAccount, change: str, refusal: str
+) -> None:
+    table = Table(make_account)
+    teams_of(table)
+    changes: dict[str, Callable[[], object]] = {
+        "demoted": lambda: Membership.objects.filter(account=table.ana).update(role=Role.MEMBER),
+        "removed": lambda: Membership.objects.filter(account=table.ana).delete(),
+        "closed": lambda: Lobby.objects.all().delete(),
+        "team emptied": lambda: LobbySeat.objects.filter(membership__account=table.caio).update(
+            team=None
+        ),
+    }
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.start_match(table.ana, table.lobby.pk),
+        changes[change],
+    )
+
+    assert (waited, outcomes) == (True, [refusal])
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("action", "change", "refusal"),
+    [
+        ("record", "demoted", "NotAllowed"),
+        ("record", "removed", "MatchNotFound"),
+        ("record", "cancelled", "MatchNotFound"),
+        ("cancel", "demoted", "NotAllowed"),
+        ("cancel", "removed", "MatchNotFound"),
+        ("cancel", "recorded", "MatchFinished"),
+    ],
+)
+def test_what_changes_while_closing_waits_is_read_again(
+    make_account: MakeAccount, action: str, change: str, refusal: str
+) -> None:
+    table = Table(make_account)
+    match = stored(table)
+    calls: dict[str, Callable[[], object]] = {
+        "record": lambda: services.set_result(table.ana, match.pk, 1, 0, "Nuke"),
+        "cancel": lambda: services.cancel_match(table.ana, match.pk),
+    }
+    changes: dict[str, Callable[[], object]] = {
+        "demoted": lambda: Membership.objects.filter(account=table.ana).update(role=Role.MEMBER),
+        "removed": lambda: Membership.objects.filter(account=table.ana).delete(),
+        "cancelled": lambda: Match.objects.all().delete(),
+        "recorded": lambda: Match.objects.update(
+            ended_at=timezone.now(), score1=13, score2=9, map_name="Mirage"
+        ),
+    }
+
+    waited, outcomes = behind_the_community_lock(table.community.pk, calls[action], changes[change])
+
+    assert (waited, outcomes) == (True, [refusal])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_who_started_does_not_overwrite_a_result_recorded_while_waiting(
+    make_account: MakeAccount,
+) -> None:
+    table = Table(make_account)
+    match = stored(table)
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.set_result(table.bia, match.pk, 0, 1, "Nuke"),
+        lambda: Match.objects.update(
+            ended_at=timezone.now(), score1=13, score2=9, map_name="Mirage"
+        ),
+    )
+
+    assert (waited, outcomes) == (True, ["NotAllowed"])
+    assert state(match) == (True, "Mirage", 13, 9)
+
+
+# --- o que o banco garante ---
+
+
+def refused_by_the_database(write: Callable[[], object]) -> bool:
+    try:
+        with transaction.atomic():
+            write()
+    except IntegrityError:
+        return True
+    return False
+
+
+def test_the_database_keeps_one_open_match_per_community(table: Table) -> None:
+    stored(table, finished=True, age=5)
+    stored(table, finished=True, age=4)
+    stored(table)
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Match.objects.create(community=table.community, started_by=table.bia)
+
+
+def test_the_database_keeps_a_result_whole(table: Table) -> None:
+    match = stored(table)
+    one = Match.objects.filter(pk=match.pk)
+    now = timezone.now()
+    whole = {"ended_at": now, "score1": 13, "score2": 9, "map_name": "Mirage"}
+    wrong: dict[str, dict[str, object]] = {
+        "sem hora": whole | {"ended_at": None},
+        "sem placar 1": whole | {"score1": None},
+        "sem placar 2": whole | {"score2": None},
+        "sem mapa": whole | {"map_name": ""},
+        "placar 1 alto": whole | {"score1": 100},
+        "placar 2 alto": whole | {"score2": 100},
+        "placar 1 negativo": whole | {"score1": -1},
+        "placar 2 negativo": whole | {"score2": -1},
+    }
+
+    accepted = [
+        name
+        for name, values in wrong.items()
+        if not refused_by_the_database(partial(one.update, **values))
+    ]
+
+    assert accepted == []
+    # O mapa pode vir antes do resultado.
+    assert one.update(map_name="Mirage") == 1
+    assert one.update(**(whole | {"score1": 99, "score2": 0})) == 1
+
+
+@pytest.mark.parametrize("held_by", ["started", "played"])
+def test_an_account_in_the_history_is_not_deleted(
+    table: Table, make_account: MakeAccount, held_by: str
+) -> None:
+    """Apagar a conta não pode levar partidas do histórico dos outros."""
+    loose = make_account("solta")
+    if held_by == "started":
+        stored(table, starter=loose)
+    else:
+        stored(table, second=loose)
+
+    with pytest.raises(ProtectedError):
+        loose.delete()
+
+
+def test_the_database_keeps_one_place_and_two_teams(table: Table) -> None:
+    match = stored(table)
+    player = MatchPlayer.objects.filter(match=match, account=table.bia)
+
+    wrong = {
+        "a mesma conta duas vezes": lambda: MatchPlayer.objects.create(
+            match=match, account=table.bia, team=2
+        ),
+        "time 0": lambda: player.update(team=0),
+        "time 3": lambda: player.update(team=3),
+    }
+
+    assert [name for name, write in wrong.items() if not refused_by_the_database(write)] == []

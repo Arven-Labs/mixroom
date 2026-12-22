@@ -1,0 +1,112 @@
+"""Escrita: cada função abre a própria transação.
+
+Como no lobby, toda escrita trava a comunidade, e só ela, antes de ler papel, lobby e partida.
+"""
+
+import uuid
+
+from django.db import transaction
+from django.utils import timezone
+
+from apps.accounts.models import Account
+from apps.communities import services as communities
+from apps.communities.models import Membership, Role
+from apps.lobbies import selectors as lobby_selectors
+from apps.lobbies import services as lobbies
+
+from . import rules
+from .models import Match, MatchPlayer
+
+
+class MatchError(Exception):
+    """Recusa de uma regra. `code` é estável e vai na resposta."""
+
+    code = "match_error"
+
+
+class TeamsNotReady(MatchError):
+    code = "teams_not_ready"
+
+
+class MatchInProgress(MatchError):
+    code = "match_in_progress"
+
+
+class MatchFinished(MatchError):
+    code = "match_finished"
+
+
+class MatchNotFound(Exception):
+    """Sem código próprio: responde como qualquer coisa que não existe."""
+
+
+class NotAllowed(Exception):
+    pass
+
+
+def _locked(account: Account, match_id: uuid.UUID) -> tuple[Match, Membership]:
+    """A partida e o papel de agora, para quem a iniciou ou é dono da comunidade.
+
+    A primeira leitura só descobre a comunidade, que uma partida nunca muda.
+    """
+    community_id = Match.objects.filter(pk=match_id).values_list("community_id", flat=True).first()
+    if community_id is None:
+        raise MatchNotFound
+    try:
+        membership = communities.locked_member(account, community_id)
+    except communities.MemberNotFound as error:
+        raise MatchNotFound from error
+    match = Match.objects.filter(pk=match_id).first()
+    if match is None:
+        raise MatchNotFound
+    if match.started_by_id != account.pk and membership.role != Role.OWNER:
+        raise NotAllowed
+    return match, membership
+
+
+def start_match(account: Account, lobby_id: uuid.UUID) -> Match:
+    """Copia quem está nos times. O lobby continua como está.
+
+    As recusas de quem não manda no lobby saem como as do lobby.
+    """
+    with transaction.atomic():
+        lobby = lobbies.locked_manager(account, lobby_id)
+        if Match.objects.filter(community_id=lobby.community_id, ended_at__isnull=True).exists():
+            raise MatchInProgress
+        lineup = [
+            (seat.membership.account_id, seat.team)
+            for seat in lobby_selectors.seats_of(lobby)
+            if seat.team is not None
+        ]
+        if {team for _, team in lineup} != set(rules.TEAMS):
+            raise TeamsNotReady
+        match = Match.objects.create(community_id=lobby.community_id, started_by=account)
+        MatchPlayer.objects.bulk_create(
+            MatchPlayer(match=match, account_id=account_id, team=team)
+            for account_id, team in lineup
+        )
+    return match
+
+
+def set_result(
+    account: Account, match_id: uuid.UUID, score1: int, score2: int, map_name: str
+) -> Match:
+    """O primeiro registro encerra a partida; depois dele, só o dono corrige."""
+    with transaction.atomic():
+        match, membership = _locked(account, match_id)
+        if match.ended_at is None:
+            match.ended_at = timezone.now()
+        elif membership.role != Role.OWNER:
+            raise NotAllowed
+        match.score1, match.score2, match.map_name = score1, score2, map_name
+        match.save(update_fields=["ended_at", "score1", "score2", "map_name"])
+    return match
+
+
+def cancel_match(account: Account, match_id: uuid.UUID) -> None:
+    """Apaga a partida em andamento. Com resultado, ela fica."""
+    with transaction.atomic():
+        match, _ = _locked(account, match_id)
+        if match.ended_at is not None:
+            raise MatchFinished
+        match.delete()

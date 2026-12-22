@@ -2,6 +2,17 @@
 
 Mais recente no topo.
 
+### 2026-12-22 — Sessão 9 (partida e histórico, mixroom#157)
+
+- **Pedido:** a fatia seguinte, escolhida pelo dono. Produto da vez (anchor): nada.
+- **Decisões do dono:** o lobby continua aberto depois de iniciar; uma partida sem resultado por comunidade; iniciar exige 1 ou mais em cada time; resultado é placar e nome do mapa, digitado; quem iniciou ou a dona registra ou cancela; depois de registrado, só a dona corrige. Tabela de testes aprovada antes da implementação.
+- **Feito:** app `apps/matches` (iniciar, histórico das 50 mais novas, registrar e corrigir resultado, cancelar), migração `0001`, 30 escritas por minuto; ADR 0006.
+- **Revisão:** `security-auditor`, `adversarial-reviewer` e `arquiteto`: nenhum bug no código de produção. O revisor achou filtros que podiam sair sem teste cair (entre eles, o dono de outra comunidade mexendo numa partida); os testes entraram em `ab24703`, que no código de produção só muda docstring, sem nova releitura. Auditor e revisor apontaram que o histórico pode ser enchido de partidas falsas: virou o P-33.
+- **CI:** rodada vermelha `506296a` (run 51085347340): 66 falharam, 226 passaram. Implementação `88be80f` (run 51089067001): verde. Reforços `ab24703` (run 51090518714): verde de primeira (caracterização, sem rodada vermelha; mudaram os testes de não membro, histórico, registrar, corrigir, cancelar e restrições, e entraram os de "abrir o lobby não é iniciar" e conta protegida). São provados pelas mutações, menos um: "cada partida com os seus jogadores" não tem mutação própria (a #178 só prova a ordem).
+- **Mutações** (PRs #158 a #199, fechados; base `ab24703`): 42 de 42 derrubaram os testes previstos. A #158 derrubou também um caso de cancelar que depende da ordem das linhas; a #180, o teste do limite de taxa.
+- **Não verificado:** nenhum cliente real; a migração não foi aplicada sobre banco com dados nem revertida (reverter apaga o histórico).
+- **Próximo:** P-33 (decisão do dono, antes de usuário real), P-01 (login pelo arven), P-02 (medir SSE) e o frontend.
+
 ### 2026-12-22 — Sessão 8 (times no lobby, mixroom#133)
 
 - **Pedido:** a fatia seguinte, escolhida pelo dono: times no lobby. Produto da vez (anchor): nada.

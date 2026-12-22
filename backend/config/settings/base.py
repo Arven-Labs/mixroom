@@ -16,6 +16,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.communities",
     "apps.lobbies",
+    "apps.matches",
 ]
 
 MIDDLEWARE = [
@@ -45,6 +46,7 @@ REST_FRAMEWORK = {
         "lobby_create": "5/min",
         "lobby_action": "60/min",
         "membership_change": "30/min",
+        "match_action": "30/min",
     },
 }
 
