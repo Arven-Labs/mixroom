@@ -155,7 +155,7 @@ def shuffle_teams(account: Account, lobby_id: uuid.UUID) -> Lobby:
         seats = list(LobbySeat.objects.filter(lobby=lobby).order_by("joined_at", "pk"))
         if len(seats) < rules.MIN_TO_SHUFFLE:
             raise NotEnoughPlayers
-        shuffle(seats)
+        seats.reverse()
         for seat, team in zip(seats, rules.team_numbers(len(seats)), strict=True):
             seat.team = team
         LobbySeat.objects.bulk_update(seats, ["team"])
