@@ -41,7 +41,7 @@ class MatchActionView(APIView):
     throttle_scope = "match_action"
 
 
-class LobbyMatchesView(MatchActionView):
+class LobbyMatchesView(APIView):
     def post(self, request: Request, lobby_id: uuid.UUID) -> Response:
         with _refusals():
             match = services.start_match(cast(Account, request.user), lobby_id)
