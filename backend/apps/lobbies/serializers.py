@@ -2,7 +2,7 @@ from typing import Any
 
 from rest_framework import serializers
 
-from . import selectors
+from . import rules, selectors
 from .models import Lobby, LobbySeat
 
 
@@ -11,7 +11,9 @@ class ReadySerializer(serializers.Serializer):
 
 
 class TeamSerializer(serializers.Serializer):
-    team = serializers.IntegerField(allow_null=True)
+    team = serializers.IntegerField(
+        min_value=min(rules.TEAMS), max_value=max(rules.TEAMS), allow_null=True
+    )
 
 
 class SeatSerializer(serializers.ModelSerializer):

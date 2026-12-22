@@ -5,6 +5,8 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from . import rules
+
 
 class Lobby(models.Model):
     """Só existe enquanto está aberto: encerrar apaga."""
@@ -43,6 +45,10 @@ class LobbySeat(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["lobby", "membership"], name="lobby_seat_one_per_member"
+            ),
+            # O nulo passa: CHECK só recusa o que é falso.
+            models.CheckConstraint(
+                condition=models.Q(team__in=rules.TEAMS), name="lobby_seat_team_known"
             ),
         ]
 

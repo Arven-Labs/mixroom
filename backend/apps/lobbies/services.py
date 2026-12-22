@@ -139,20 +139,47 @@ def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
     return lobby
 
 
+def _locked_manager(account: Account, lobby_id: uuid.UUID) -> Lobby:
+    """Manda no lobby quem o abriu, mesmo já fora dele, ou o dono da comunidade."""
+    lobby, membership = _locked(account, lobby_id)
+    if lobby.created_by_id != account.pk and membership.role != Role.OWNER:
+        raise NotAllowed
+    return lobby
+
+
 def shuffle_teams(account: Account, lobby_id: uuid.UUID) -> Lobby:
-    return Lobby.objects.get(pk=lobby_id)
+    """Refaz os dois times com todos os sentados."""
+    with transaction.atomic():
+        lobby = _locked_manager(account, lobby_id)
+        seats = list(LobbySeat.objects.filter(lobby=lobby).order_by("joined_at", "pk"))
+        if len(seats) < rules.MIN_TO_SHUFFLE:
+            raise NotEnoughPlayers
+        shuffle(seats)
+        for seat, team in zip(seats, rules.team_numbers(len(seats)), strict=True):
+            seat.team = team
+        LobbySeat.objects.bulk_update(seats, ["team"])
+    return lobby
 
 
 def set_team(
     account: Account, lobby_id: uuid.UUID, account_id: uuid.UUID, team: int | None
 ) -> Lobby:
-    return Lobby.objects.get(pk=lobby_id)
+    """Põe, move ou tira (`None`) quem está sentado."""
+    with transaction.atomic():
+        lobby = _locked_manager(account, lobby_id)
+        seats = LobbySeat.objects.filter(lobby=lobby)
+        seat = seats.filter(membership__account_id=account_id).first()
+        if seat is None:
+            raise SeatNotFound
+        # Quem já está no time não ocupa outro lugar nele.
+        if team is not None and seat.team != team:
+            if not rules.has_free_place(seats.filter(team=team).count()):
+                raise TeamFull
+        seat.team = team
+        seat.save(update_fields=["team"])
+    return lobby
 
 
 def close(account: Account, lobby_id: uuid.UUID) -> None:
-    """Quem abriu, mesmo já fora, ou o dono da comunidade."""
     with transaction.atomic():
-        lobby, membership = _locked(account, lobby_id)
-        if lobby.created_by_id != account.pk and membership.role != Role.OWNER:
-            raise NotAllowed
-        lobby.delete()
+        _locked_manager(account, lobby_id).delete()
