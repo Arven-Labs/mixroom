@@ -68,8 +68,8 @@ def _locked(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
     community_id = Lobby.objects.filter(pk=lobby_id).values_list("community_id", flat=True).first()
     if community_id is None:
         raise LobbyNotFound
-    membership = _locked_member(account, community_id)
     lobby = Lobby.objects.filter(pk=lobby_id).first()
+    membership = _locked_member(account, community_id)
     if lobby is None:
         raise LobbyNotFound
     return lobby, membership
