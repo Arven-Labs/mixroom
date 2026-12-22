@@ -22,7 +22,7 @@ def can_create_invite(active: int) -> bool:
 
 
 def has_room(members: int) -> bool:
-    return members < MAX_MEMBERS
+    return members <= MAX_MEMBERS
 
 
 def is_revoked(revoked_at: datetime | None) -> bool:
