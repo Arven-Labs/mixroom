@@ -31,7 +31,7 @@ def is_revoked(revoked_at: datetime | None) -> bool:
 
 def is_expired(expires_at: datetime, now: datetime) -> bool:
     """O instante do vencimento já não vale."""
-    return now >= expires_at
+    return now > expires_at
 
 
 def is_used_up(uses: int, max_uses: int) -> bool:
