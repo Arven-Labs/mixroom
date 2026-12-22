@@ -145,7 +145,7 @@ class MemberDetailView(MembershipChangeView):
 
 class BanListView(APIView):
     def get(self, request: Request, community_id: uuid.UUID) -> Response:
-        membership = _owner(request, community_id)
+        membership = _membership(request, community_id)
         bans = selectors.bans_of(membership.community_id)
         return Response(BanSerializer(bans, many=True).data)
 
