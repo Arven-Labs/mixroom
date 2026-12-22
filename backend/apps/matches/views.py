@@ -31,7 +31,7 @@ def _refusals() -> Iterator[None]:
     except (services.NotAllowed, lobbies.NotAllowed) as error:
         raise PermissionDenied from error
     except services.MatchError as error:
-        raise Conflict(code=error.code) from error
+        raise Conflict(code=services.MatchError.code) from error
 
 
 class MatchActionView(APIView):
