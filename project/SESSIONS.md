@@ -2,6 +2,17 @@
 
 Mais recente no topo.
 
+### 2026-12-22 — Sessão 8 (times no lobby, mixroom#133)
+
+- **Pedido:** a fatia seguinte, escolhida pelo dono: times no lobby. Produto da vez (anchor): nada.
+- **Decisões do dono:** sorteia e ajusta quem abriu o lobby ou o dono da comunidade; sortear os sentados e depois mover ou tirar uma pessoa; entrar ou sair não desfaz os times; sorteio com 2 ou mais, no máximo 5 por time, ímpar com um a mais. Tabela de testes aprovada antes da implementação.
+- **Feito:** sortear e pôr, mover ou tirar do time; `LobbySeat.team` (nulo, 1 ou 2) e migração `0002`; `close`, sortear e mover passam pela mesma conferência de quem manda.
+- **Revisão:** `security-auditor` (nenhum crítico ou importante) e `adversarial-reviewer` (nenhum bug; três filtros que podiam sair sem teste cair, dois deles entre comunidades). Os testes que faltavam entraram em `315f5aa`, que no código de produção só muda comentário e docstring, sem nova releitura.
+- **CI:** rodada vermelha `84e1236` (run 51073867670): 32 falharam, 189 passaram; **29 valem como prova**: três casos de entrada inválida (`"a"`, `true`, corpo vazio) caíram só porque o teste esperava o código errado. Implementação `0717fee` (run 51074734521): 5 falharam por esse código, 216 passaram. `199fb28` (run 51075064672): 221. Reforços `315f5aa` (run 51076195710): passou, verdes de primeira; a versão final do teste de recusa não teve rodada vermelha.
+- **Mutações** (PRs #134 a #156, fechados; base `315f5aa`): 23 de 23 derrubaram os testes previstos, inclusive as duas de leitura antes da trava (#148 e #149) e os filtros entre comunidades (#138, #142, #143).
+- **Não verificado:** nenhum cliente real; a migração não foi aplicada sobre banco com dados nem revertida (reverter apaga os times).
+- **Próximo:** P-01 (login pelo arven), P-02 (medir SSE) e o frontend.
+
 ### 2026-12-21 — Sessão 7 (sair, remover e banir membro, mixroom#101)
 
 - **Pedido:** a fatia do P-13. Produto da vez (anchor): nada.
