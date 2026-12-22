@@ -32,7 +32,7 @@ class LobbySeat(models.Model):
 
     lobby = models.ForeignKey(Lobby, on_delete=models.CASCADE, related_name="seats")
     membership = models.ForeignKey(
-        "communities.Membership", on_delete=models.CASCADE, related_name="+"
+        "communities.Membership", on_delete=models.PROTECT, related_name="+"
     )
     ready = models.BooleanField(default=False)
     joined_at = models.DateTimeField(auto_now_add=True)

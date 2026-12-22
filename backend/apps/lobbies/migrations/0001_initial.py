@@ -32,7 +32,7 @@ class Migration(migrations.Migration):
                 ('ready', models.BooleanField(default=False)),
                 ('joined_at', models.DateTimeField(auto_now_add=True)),
                 ('lobby', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='seats', to='lobbies.lobby')),
-                ('membership', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='communities.membership')),
+                ('membership', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='+', to='communities.membership')),
             ],
         ),
         migrations.AddConstraint(
