@@ -206,7 +206,7 @@ def redeem_invite(account: Account, code: str) -> Membership:
     Quem já saiu e volta também não gasta, mas precisa de um convite vivo.
     """
     with transaction.atomic():
-        invite = Invite.objects.select_for_update(no_key=True).filter(code_hash=_hash(code)).first()
+        invite = Invite.objects.select_for_update().filter(code_hash=_hash(code)).first()
         if invite is None:
             raise InviteNotFound
         community = lock_community(invite.community_id)
