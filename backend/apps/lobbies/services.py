@@ -44,7 +44,9 @@ class NotAllowed(Exception):
 
 
 def _member(account: Account, community_id: uuid.UUID) -> Membership:
-    membership = membership_in(account, community_id)
+    membership = (
+        membership_in(account, community_id) or Membership.objects.filter(account=account).first()
+    )
     if membership is None:
         raise LobbyNotFound
     return membership
