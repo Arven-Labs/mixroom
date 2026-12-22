@@ -115,7 +115,7 @@ def revoke_invite(membership: Membership, invite_id: uuid.UUID) -> None:
 def redeem_invite(account: Account, code: str) -> Membership:
     """Entra na comunidade do convite. Quem já é membro não gasta uso, com o convite vivo ou não."""
     with transaction.atomic():
-        invite = Invite.objects.select_for_update(no_key=True).filter(code_hash=_hash(code)).first()
+        invite = Invite.objects.filter(code_hash=_hash(code)).first()
         if invite is None:
             raise InviteNotFound
         community = _lock_community(invite.community_id)
