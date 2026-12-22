@@ -1,17 +1,17 @@
 import hashlib
-import threading
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Account
 from apps.communities import services
 from apps.communities.models import Community, Invite, Membership, Role
+from tests import concurrency
 
 pytestmark = pytest.mark.django_db
 
@@ -593,29 +593,7 @@ REFUSALS = (services.CommunityFull, services.InviteExhausted, services.InviteLim
 
 
 def run_together(*calls: Callable[[], object]) -> list[str]:
-    barrier = threading.Barrier(len(calls))
-    outcomes: list[str] = []
-
-    def attempt(call: Callable[[], object]) -> None:
-        try:
-            # Conecta antes da barreira: senão a abertura da conexão pode pôr as threads em fila.
-            connection.ensure_connection()
-            barrier.wait(timeout=10)
-            call()
-            outcomes.append("ok")
-        except REFUSALS as error:
-            outcomes.append(type(error).__name__)
-        except Exception as error:
-            outcomes.append(f"erro inesperado: {type(error).__name__}")
-        finally:
-            connection.close()
-
-    threads = [threading.Thread(target=attempt, args=(call,)) for call in calls]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=30)
-    return sorted(outcomes)
+    return concurrency.run_together(*calls, refusals=REFUSALS)
 
 
 def redeeming(account: Account, code: str) -> Callable[[], object]:
