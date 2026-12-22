@@ -18,11 +18,6 @@ class Lobby(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["community"], name="lobby_one_per_community"),
-        ]
-
     def __str__(self) -> str:
         return str(self.pk)
 
