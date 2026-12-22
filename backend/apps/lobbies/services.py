@@ -173,7 +173,7 @@ def set_team(
         if seat is None:
             raise SeatNotFound
         # Quem já está no time não ocupa outro lugar nele.
-        if team is not None and seat.team != team:
+        if team is not None:
             if not rules.has_free_place(seats.filter(team=team).count()):
                 raise TeamFull
         seat.team = team
