@@ -112,7 +112,7 @@ class InviteDetailView(APIView):
 
 
 class RedeemView(PostThrottledView):
-    throttle_scope = "invite_redeem"
+    throttle_scope = "invite_create"
 
     def post(self, request: Request) -> Response:
         serializer = RedeemSerializer(data=request.data)
