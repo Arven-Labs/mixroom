@@ -109,4 +109,4 @@ def cancel_match(account: Account, match_id: uuid.UUID) -> None:
         match, _ = _locked(account, match_id)
         if match.ended_at is not None:
             raise MatchFinished
-        match.delete()
+        Match.objects.filter(ended_at__isnull=True).delete()
