@@ -37,7 +37,7 @@ class Match(models.Model):
             # Os `isnull` são explícitos: uma CHECK que dá nulo aceita a linha.
             models.CheckConstraint(
                 condition=models.Q(ended_at__isnull=True, score1__isnull=True, score2__isnull=True)
-                | models.Q(ended_at__isnull=False, score1__isnull=False, score2__isnull=False),
+                | models.Q(ended_at__isnull=False, score2__isnull=False),
                 name="match_result_whole",
             ),
             models.CheckConstraint(

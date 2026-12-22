@@ -44,7 +44,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='match',
-            constraint=models.CheckConstraint(condition=models.Q(models.Q(('ended_at__isnull', True), ('score1__isnull', True), ('score2__isnull', True)), models.Q(('ended_at__isnull', False), ('score1__isnull', False), ('score2__isnull', False)), _connector='OR'), name='match_result_whole'),
+            constraint=models.CheckConstraint(condition=models.Q(models.Q(('ended_at__isnull', True), ('score1__isnull', True), ('score2__isnull', True)), models.Q(('ended_at__isnull', False), ('score2__isnull', False)), _connector='OR'), name='match_result_whole'),
         ),
         migrations.AddConstraint(
             model_name='match',
