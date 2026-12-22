@@ -18,6 +18,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='lobbyseat',
-            constraint=models.CheckConstraint(condition=models.Q(('team__in', (1, 2))), name='lobby_seat_team_known'),
+            constraint=models.CheckConstraint(condition=models.Q(('team__in', (1, 2, 3))), name='lobby_seat_team_known'),
         ),
     ]

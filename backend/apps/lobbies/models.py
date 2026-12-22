@@ -48,7 +48,7 @@ class LobbySeat(models.Model):
             ),
             # O nulo passa: CHECK só recusa o que é falso.
             models.CheckConstraint(
-                condition=models.Q(team__in=rules.TEAMS), name="lobby_seat_team_known"
+                condition=models.Q(team__in=(*rules.TEAMS, 3)), name="lobby_seat_team_known"
             ),
         ]
 
