@@ -176,13 +176,15 @@ def test_the_list_shows_only_usable_invites_and_never_the_code(
     Invite.objects.filter(pk=used_up.pk).update(uses=5)
     other = owned(ana, "Outra")
     services.create_invite(other, 5, 7)
-    newer = services.create_invite(membership, 5, 7)[0]
+    # Gravado depois, mas com data anterior: só a ordenação o põe na frente.
+    older = services.create_invite(membership, 5, 7)[0]
+    Invite.objects.filter(pk=older.pk).update(created_at=usable.created_at - timedelta(hours=1))
 
     response = client_for(ana).get(invites_url(membership.community_id))
 
     assert response.status_code == 200
     body = response.json()
-    assert [i["id"] for i in body] == [str(usable.pk), str(newer.pk)]
+    assert [i["id"] for i in body] == [str(older.pk), str(usable.pk)]
     assert set(body[0]) == {"id", "expires_at", "max_uses", "uses"}
     assert code not in response.content.decode()
     assert usable.code_hash not in response.content.decode()
@@ -296,11 +298,31 @@ def test_a_membership_that_stopped_being_the_owner_cannot_create(
     """O papel é relido dentro da trava: o objeto de quem chama pode estar velho."""
     membership = owned(make_account("ana"))
     Membership.objects.filter(pk=membership.pk).update(role=Role.MEMBER)
+    # Há outro dono: o que vale é o papel de quem pede, não existir dono.
+    Membership.objects.create(
+        community=membership.community, account=make_account("bia"), role=Role.OWNER
+    )
 
     with pytest.raises(services.NotOwner):
         services.create_invite(membership, 10, 7)
 
     assert not Invite.objects.exists()
+
+
+def test_losing_the_role_midway_answers_forbidden(
+    make_account: MakeAccount, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ana = make_account("ana")
+    community = owned(ana).community
+
+    def lost(*args: object, **kwargs: object) -> None:
+        raise services.NotOwner
+
+    monkeypatch.setattr(services, "create_invite", lost)
+
+    response = client_for(ana).post(invites_url(community.pk), {}, format="json")
+
+    assert (response.status_code, response.json()) == (403, {"code": "permission_denied"})
 
 
 def test_creating_and_redeeming_are_counted_apart(
@@ -522,6 +544,17 @@ def test_a_code_out_of_shape_is_not_even_looked_up(
     response = client_for(make_account("bia")).post(REDEEM, {"invite_code": code}, format="json")
 
     assert (response.status_code, response.json()) == (404, {"code": "not_found"})
+
+
+def test_a_planted_code_in_shape_is_found(make_account: MakeAccount, client_for: ClientFor) -> None:
+    """Controle do teste de cima: o convite plantado funciona."""
+    plant(owned(make_account("ana")), "A" * 22)
+
+    response = client_for(make_account("bia")).post(
+        REDEEM, {"invite_code": "A" * 22}, format="json"
+    )
+
+    assert response.status_code == 200
 
 
 def test_spaces_around_a_pasted_code_are_ignored(
