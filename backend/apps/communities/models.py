@@ -87,7 +87,10 @@ class Membership(models.Model):
 
 
 class FormerMember(models.Model):
-    """Quem já saiu da comunidade alguma vez (pode ter voltado). O banimento é um estado dela."""
+    """Quem já saiu da comunidade alguma vez (pode ter voltado). O banimento é um estado dela.
+
+    Quem tem linha aqui volta sem gastar uso do convite.
+    """
 
     community = models.ForeignKey(Community, on_delete=models.CASCADE, related_name="+")
     account = models.ForeignKey(

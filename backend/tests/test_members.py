@@ -1,6 +1,6 @@
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from django.db import IntegrityError, transaction
@@ -284,15 +284,15 @@ def test_the_list_of_bans_comes_in_the_order_they_happened(
 ) -> None:
     services.ban(house.ana, house.community.pk, house.caio.pk)
     services.ban(house.ana, house.community.pk, house.bia.pk)
+    # A data contraria a ordem de gravação: só ordenar por ela dá esta lista.
+    earlier = timezone.now() - timedelta(days=1)
+    FormerMember.objects.filter(account=house.bia).update(banned_at=earlier)
 
     listed = client_for(house.ana).get(bans_url(house.community.pk)).json()
 
-    assert [item["account_id"] for item in listed] == [str(house.caio.pk), str(house.bia.pk)]
+    assert [item["account_id"] for item in listed] == [str(house.bia.pk), str(house.caio.pk)]
     dates = [datetime.fromisoformat(item["banned_at"]) for item in listed]
-    assert dates == [
-        banned_at(house.community, house.caio),
-        banned_at(house.community, house.bia),
-    ]
+    assert dates == [earlier, banned_at(house.community, house.caio)]
 
 
 def test_banning_again_keeps_the_first_date(house: House, client_for: ClientFor) -> None:
@@ -384,6 +384,27 @@ def test_coming_back_does_not_spend_a_use(
     assert redeem(client_for(make_account("eva")), first_code)[0] == 200
     services.leave(dani, house.community.pk)
     assert redeem(client, first_code) == (409, {"code": "invite_exhausted"})
+
+
+@pytest.mark.parametrize("how", ["removed", "unbanned"])
+def test_who_was_put_out_comes_back_without_spending_but_not_by_a_dead_invite(
+    house: House, client_for: ClientFor, how: str
+) -> None:
+    alive, code = invite_to(house.community)
+    dead, dead_code = invite_to(house.community)
+    owner = Membership.objects.get(community=house.community, role=Role.OWNER)
+    services.revoke_invite(owner, dead.pk)
+    if how == "removed":
+        services.remove_member(house.ana, house.community.pk, house.bia.pk)
+    else:
+        services.ban(house.ana, house.community.pk, house.bia.pk)
+        services.unban(house.ana, house.community.pk, house.bia.pk)
+    client = client_for(house.bia)
+
+    assert redeem(client, dead_code) == (409, {"code": "invite_revoked"})
+    assert redeem(client, code)[0] == 200
+
+    assert uses(alive) == 0
 
 
 def test_having_passed_through_another_community_still_spends_a_use(
