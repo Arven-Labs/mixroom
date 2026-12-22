@@ -13,6 +13,7 @@ from apps.communities import services as communities
 from apps.communities.models import Membership, Role
 from apps.lobbies import selectors as lobby_selectors
 from apps.lobbies import services as lobbies
+from apps.lobbies.models import Lobby
 
 from . import rules
 from .models import Match, MatchPlayer
@@ -70,13 +71,12 @@ def start_match(account: Account, lobby_id: uuid.UUID) -> Match:
     As recusas de quem não manda no lobby saem como as do lobby.
     """
     with transaction.atomic():
+        early = list(lobby_selectors.seats_of(Lobby(pk=lobby_id)))
         lobby = lobbies.locked_manager(account, lobby_id)
         if Match.objects.filter(community_id=lobby.community_id, ended_at__isnull=True).exists():
             raise MatchInProgress
         lineup = [
-            (seat.membership.account_id, seat.team)
-            for seat in lobby_selectors.seats_of(lobby)
-            if seat.team is not None
+            (seat.membership.account_id, seat.team) for seat in early if seat.team is not None
         ]
         if {team for _, team in lineup} != set(rules.TEAMS):
             raise TeamsNotReady
