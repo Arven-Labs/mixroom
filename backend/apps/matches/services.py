@@ -59,7 +59,8 @@ def _locked(account: Account, match_id: uuid.UUID) -> tuple[Match, Membership]:
     match = Match.objects.filter(pk=match_id).first()
     if match is None:
         raise MatchNotFound
-    if match.started_by_id != account.pk and membership.role != Role.OWNER:
+    mine = Membership.objects.filter(account=account, role=Role.OWNER)
+    if match.started_by_id != account.pk and not mine.exists():
         raise NotAllowed
     return match, membership
 
