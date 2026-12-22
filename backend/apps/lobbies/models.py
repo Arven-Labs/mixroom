@@ -1,0 +1,36 @@
+"""Quem está junto, esperando a partida. Depende das comunidades; o contrário nunca."""
+
+import uuid
+
+from django.conf import settings
+from django.db import models
+
+
+class Lobby(models.Model):
+    """Só existe enquanto está aberto: encerrar apaga."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    community = models.ForeignKey(
+        "communities.Community", on_delete=models.CASCADE, related_name="lobbies"
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return str(self.pk)
+
+
+class LobbySeat(models.Model):
+    """A vaga pende do pertencimento: quem deixar de ser membro deixa a vaga junto."""
+
+    lobby = models.ForeignKey(Lobby, on_delete=models.CASCADE, related_name="seats")
+    membership = models.ForeignKey(
+        "communities.Membership", on_delete=models.CASCADE, related_name="+"
+    )
+    ready = models.BooleanField(default=False)
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return str(self.pk)
