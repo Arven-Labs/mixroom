@@ -213,13 +213,13 @@ def redeem_invite(account: Account, code: str) -> Membership:
         membership = selectors.membership_in(account, community.pk)
         if membership is not None:
             return membership
+        if rules.is_revoked(invite.revoked_at):
+            raise InviteRevoked
         banned = FormerMember.objects.filter(
             community=community, account=account, banned_at__isnull=False
         )
         if banned.exists():
             raise Banned
-        if rules.is_revoked(invite.revoked_at):
-            raise InviteRevoked
         if rules.is_expired(invite.expires_at, timezone.now()):
             raise InviteExpired
         if rules.is_used_up(invite.uses, invite.max_uses):
