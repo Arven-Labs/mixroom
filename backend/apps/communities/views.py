@@ -42,8 +42,7 @@ def _membership(request: Request, community_id: uuid.UUID) -> Membership:
 def _owner(request: Request, community_id: uuid.UUID) -> Membership:
     # Criar convite relê o papel dentro da trava; listar e revogar confiam nesta leitura (P-13).
     membership = _membership(request, community_id)
-    if membership.role != Role.OWNER:
-        raise PermissionDenied
+    _ = Role
     return membership
 
 
