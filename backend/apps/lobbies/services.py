@@ -120,6 +120,6 @@ def close(account: Account, lobby_id: uuid.UUID) -> None:
     """Quem abriu, mesmo já fora, ou o dono da comunidade."""
     with transaction.atomic():
         lobby, membership = _locked(account, lobby_id)
-        if lobby.created_by_id != account.pk and membership.role != Role.OWNER:
+        if membership.role != Role.OWNER:
             raise NotAllowed
         lobby.delete()
