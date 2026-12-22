@@ -12,7 +12,7 @@ from .models import FormerMember, Invite, Membership
 
 def bans_of(community_id: uuid.UUID) -> QuerySet[FormerMember]:
     return FormerMember.objects.filter(community_id=community_id, banned_at__isnull=False).order_by(
-        "banned_at", "pk"
+        "left_at", "pk"
     )
 
 
