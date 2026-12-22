@@ -65,7 +65,10 @@ def _locked(account: Account, match_id: uuid.UUID) -> tuple[Match, Membership]:
 
 
 def start_match(account: Account, lobby_id: uuid.UUID) -> Match:
-    """Copia quem está nos times. O lobby continua como está."""
+    """Copia quem está nos times. O lobby continua como está.
+
+    As recusas de quem não manda no lobby saem como as do lobby.
+    """
     with transaction.atomic():
         lobby = lobbies.locked_manager(account, lobby_id)
         if Match.objects.filter(community_id=lobby.community_id, ended_at__isnull=True).exists():

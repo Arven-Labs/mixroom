@@ -1,4 +1,4 @@
-"""Escrita: cada função abre a própria transação.
+"""Escrita: cada função abre a própria transação, menos `locked_member`, que usa a de quem chama.
 
 Ordem das travas, para não haver impasse: conta; e convite antes de comunidade.
 

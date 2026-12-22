@@ -5,6 +5,7 @@ from functools import partial
 
 import pytest
 from django.db import IntegrityError, connection, transaction
+from django.db.models import ProtectedError
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -89,9 +90,10 @@ def stored(
     *,
     finished: bool = False,
     starter: Account | None = None,
+    second: Account | None = None,
     age: int = 0,
 ) -> Match:
-    """Direto no banco: a Bia e o Caio jogando."""
+    """Direto no banco: a Bia no time 1 e o Caio (ou `second`) no 2."""
     now = timezone.now()
     result = {"ended_at": now, "score1": 13, "score2": 9, "map_name": "Mirage"}
     match = Match.objects.create(
@@ -99,8 +101,9 @@ def stored(
         started_by=starter or table.bia,
         **(result if finished else {}),
     )
+    # O time 2 entra primeiro: a resposta tem de ordenar, e não repetir a ordem do banco.
+    MatchPlayer.objects.create(match=match, account=second or table.caio, team=2)
     MatchPlayer.objects.create(match=match, account=table.bia, team=1)
-    MatchPlayer.objects.create(match=match, account=table.caio, team=2)
     if age:
         Match.objects.filter(pk=match.pk).update(started_at=now - timedelta(minutes=age))
     return match
@@ -112,6 +115,20 @@ def state(match: Match) -> tuple[bool, str, int | None, int | None]:
 
 
 OPEN = (False, "", None, None)
+
+
+def row(match: Match) -> dict[str, object]:
+    return dict(Match.objects.filter(pk=match.pk).values().get())
+
+
+def finished_neighbor(table: Table) -> Match:
+    """Outra partida encerrada da mesma comunidade: nenhuma escrita pode alcançá-la."""
+    match = stored(table, finished=True, age=10)
+    day_ago = timezone.now() - timedelta(days=1)
+    Match.objects.filter(pk=match.pk).update(
+        ended_at=day_ago, score1=16, score2=14, map_name="Inferno"
+    )
+    return match
 
 
 def history(client: APIClient, table: Table) -> list[dict[str, object]]:
@@ -219,8 +236,11 @@ def test_who_is_not_a_member_finds_nothing(
 ) -> None:
     match = stored(table)
     outro = make_account("outro")
+    matches = [match]
     if who == "owner of another":
-        communities.create_community(outro, "Do outro")
+        own = communities.create_community(outro, "Do outro").community
+        # A menor chave possível: é a que uma busca sem o filtro da partida acharia.
+        matches.append(Match.objects.create(pk=uuid.UUID(int=1), community=own, started_by=outro))
     client = client_for(outro)
 
     for community_id, lobby_id, match_id in (
@@ -232,7 +252,7 @@ def test_who_is_not_a_member_finds_nothing(
         assert answer(client.put(result_url(match_id), SCORE, format="json")) == NOT_FOUND
         assert answer(client.post(cancel_url(match_id))) == NOT_FOUND
 
-    assert state(match) == OPEN
+    assert [state(m) for m in matches] == [OPEN] * len(matches)
 
 
 def test_anonymous_and_missing_csrf_change_nothing(table: Table) -> None:
@@ -264,7 +284,7 @@ def test_anonymous_and_missing_csrf_change_nothing(table: Table) -> None:
 def test_every_member_sees_the_history_newest_first(
     table: Table, make_account: MakeAccount, client_for: ClientFor
 ) -> None:
-    old = stored(table, finished=True, age=10)
+    old = stored(table, finished=True, second=table.ana, age=10)
     new = stored(table)
     late = make_account("tarde")
     Membership.objects.create(community=table.community, account=late, role=Role.MEMBER)
@@ -278,7 +298,11 @@ def test_every_member_sees_the_history_newest_first(
         ("Mirage", 13, 9),
     ]
     assert matches[1]["ended_at"] is not None
-    assert [lineup(m) for m in matches] == [expected_lineup(table)] * 2
+    # Cada partida com os seus jogadores, o time 1 primeiro.
+    assert [[(p["account_id"], p["team"]) for p in m["players"]] for m in matches] == [  # type: ignore[attr-defined]
+        [(str(table.bia.pk), 1), (str(table.caio.pk), 2)],
+        [(str(table.bia.pk), 1), (str(table.ana.pk), 2)],
+    ]
 
 
 def test_the_history_is_only_of_this_community(
@@ -355,6 +379,8 @@ def test_the_history_does_not_change_with_what_happens_later(
 def test_who_started_or_owns_records_the_result(
     table: Table, client_for: ClientFor, who: str
 ) -> None:
+    neighbor = finished_neighbor(table)
+    before = row(neighbor)
     match = stored(table)
 
     response = client_for(getattr(table, who)).put(result_url(match.pk), SCORE, format="json")
@@ -366,6 +392,7 @@ def test_who_started_or_owns_records_the_result(
     assert body["ended_at"] is not None
     assert lineup(body) == expected_lineup(table)
     assert state(match) == (True, "Mirage", 13, 9)
+    assert row(neighbor) == before
 
 
 @pytest.mark.parametrize(
@@ -423,6 +450,8 @@ def test_a_result_needs_the_three_fields(table: Table, client_for: ClientFor, mi
 
 def test_another_member_cannot_record_or_cancel(table: Table, client_for: ClientFor) -> None:
     match = stored(table)
+    # Ser dono de outra comunidade não dá nada nesta.
+    communities.create_community(table.caio, "Do Caio")
     client = client_for(table.caio)
 
     assert answer(client.put(result_url(match.pk), SCORE, format="json")) == FORBIDDEN
@@ -430,8 +459,20 @@ def test_another_member_cannot_record_or_cancel(table: Table, client_for: Client
     assert state(match) == OPEN
 
 
+def test_opening_the_lobby_is_not_starting_the_match(table: Table, client_for: ClientFor) -> None:
+    match = stored(table, starter=table.ana)
+    client = client_for(table.bia)
+
+    assert answer(client.put(result_url(match.pk), SCORE, format="json")) == FORBIDDEN
+    assert answer(client.post(cancel_url(match.pk))) == FORBIDDEN
+    assert state(match) == OPEN
+
+
 def test_only_the_owner_corrects_a_recorded_result(table: Table, client_for: ClientFor) -> None:
+    neighbor = finished_neighbor(table)
+    before = row(neighbor)
     match = stored(table)
+    communities.create_community(table.bia, "Da Bia")
     starter, owner = client_for(table.bia), client_for(table.ana)
     assert starter.put(result_url(match.pk), SCORE, format="json").status_code == 200
     ended = Match.objects.get(pk=match.pk).ended_at
@@ -444,6 +485,7 @@ def test_only_the_owner_corrects_a_recorded_result(table: Table, client_for: Cli
     assert state(match) == (True, "Nuke", 9, 13)
     # A hora é a do primeiro registro.
     assert match.ended_at == ended
+    assert row(neighbor) == before
 
 
 def test_who_started_and_left_the_community_loses_the_match(
@@ -463,8 +505,11 @@ def test_who_started_and_left_the_community_loses_the_match(
 
 @pytest.mark.parametrize("who", ["bia", "ana"], ids=["quem iniciou", "dona"])
 def test_who_started_or_owns_cancels_an_open_match(
-    table: Table, client_for: ClientFor, who: str
+    table: Table, make_account: MakeAccount, client_for: ClientFor, who: str
 ) -> None:
+    outro = make_account("outro")
+    far_community = communities.create_community(outro, "Do outro").community
+    far = Match.objects.create(community=far_community, started_by=outro)
     other = stored(table, finished=True, age=5)
     match = stored(table)
     client = client_for(getattr(table, who))
@@ -472,7 +517,7 @@ def test_who_started_or_owns_cancels_an_open_match(
     response = client.post(cancel_url(match.pk))
 
     assert response.status_code == 204
-    assert list(Match.objects.values_list("pk", flat=True)) == [other.pk]
+    assert set(Match.objects.values_list("pk", flat=True)) == {other.pk, far.pk}
     assert MatchPlayer.objects.count() == 2
     assert client.post(cancel_url(match.pk)).status_code == 404
 
@@ -648,6 +693,8 @@ def test_the_database_keeps_a_result_whole(table: Table) -> None:
         "sem mapa": whole | {"map_name": ""},
         "placar 1 alto": whole | {"score1": 100},
         "placar 2 alto": whole | {"score2": 100},
+        "placar 1 negativo": whole | {"score1": -1},
+        "placar 2 negativo": whole | {"score2": -1},
     }
 
     accepted = [
@@ -660,6 +707,21 @@ def test_the_database_keeps_a_result_whole(table: Table) -> None:
     # O mapa pode vir antes do resultado.
     assert one.update(map_name="Mirage") == 1
     assert one.update(**(whole | {"score1": 99, "score2": 0})) == 1
+
+
+@pytest.mark.parametrize("held_by", ["started", "played"])
+def test_an_account_in_the_history_is_not_deleted(
+    table: Table, make_account: MakeAccount, held_by: str
+) -> None:
+    """Apagar a conta não pode levar partidas do histórico dos outros."""
+    loose = make_account("solta")
+    if held_by == "started":
+        stored(table, starter=loose)
+    else:
+        stored(table, second=loose)
+
+    with pytest.raises(ProtectedError):
+        loose.delete()
 
 
 def test_the_database_keeps_one_place_and_two_teams(table: Table) -> None:

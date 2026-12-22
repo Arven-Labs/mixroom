@@ -1,4 +1,7 @@
-"""O que foi jogado. Não aponta para o lobby, que é apagado; ninguém depende daqui."""
+"""O que foi jogado. Não aponta para o lobby, que é apagado.
+
+Contas, comunidades e lobby não dependem daqui.
+"""
 
 import uuid
 
