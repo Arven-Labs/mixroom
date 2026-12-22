@@ -106,7 +106,7 @@ def create_invite(
 
 def revoke_invite(membership: Membership, invite_id: uuid.UUID) -> None:
     """Revogar de novo não muda nada. Só o convite é travado (pelo `UPDATE`)."""
-    invite = Invite.objects.filter(pk=invite_id, community_id=membership.community_id)
+    invite = Invite.objects.filter(pk=invite_id)
     if not invite.exists():
         raise InviteNotFound
     invite.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
