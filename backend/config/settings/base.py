@@ -16,6 +16,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.communities",
     "apps.lobbies",
+    "apps.matches",
 ]
 
 MIDDLEWARE = [
