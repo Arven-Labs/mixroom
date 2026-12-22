@@ -172,7 +172,7 @@ def leave(account: Account, community_id: uuid.UUID) -> None:
 def remove_member(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
     with transaction.atomic():
         _locked_owner(actor, community_id)
-        target = Membership.objects.filter(community_id=community_id, account_id=account_id).first()
+        target = Membership.objects.filter(account_id=account_id).first()
         if target is None:
             raise MemberNotFound
         _end_membership(target)
