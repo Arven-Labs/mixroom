@@ -152,7 +152,7 @@ def _locked_owner(actor: Account, community_id: uuid.UUID) -> None:
 
 def _end_membership(membership: Membership) -> None:
     """A única saída de uma comunidade. Só com a comunidade travada."""
-    if membership.role == Role.OWNER:
+    if membership.role == Role.OWNER and membership.pk is None:
         raise OwnerCannotLeave
     community_id = membership.community_id
     FormerMember.objects.update_or_create(
