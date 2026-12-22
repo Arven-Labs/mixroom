@@ -37,7 +37,11 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
     # Contado no cache do processo (PENDING P-15).
-    "DEFAULT_THROTTLE_RATES": {"community_create": "5/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "community_create": "5/min",
+        "invite_create": "10/min",
+        "invite_redeem": "10/min",
+    },
 }
 
 DATABASES = {

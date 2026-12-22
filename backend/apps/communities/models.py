@@ -42,6 +42,15 @@ class Invite(models.Model):
     revoked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["code_hash"], name="invite_code_hash_unique"),
+            models.CheckConstraint(
+                condition=models.Q(max_uses__gte=1) & models.Q(uses__lte=models.F("max_uses")),
+                name="invite_uses_within_max",
+            ),
+        ]
+
     def __str__(self) -> str:
         return str(self.pk)
 

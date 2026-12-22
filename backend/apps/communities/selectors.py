@@ -2,11 +2,22 @@
 
 import uuid
 
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet
+from django.utils import timezone
 
 from apps.accounts.models import Account
 
-from .models import Membership
+from .models import Invite, Membership
+
+
+def usable_invites(community_id: uuid.UUID) -> QuerySet[Invite]:
+    """Os que ainda dão entrada: nem revogados, nem vencidos, nem esgotados."""
+    return Invite.objects.filter(
+        community_id=community_id,
+        revoked_at__isnull=True,
+        expires_at__gt=timezone.now(),
+        uses__lt=F("max_uses"),
+    ).order_by("created_at", "pk")
 
 
 def memberships_of(account: Account) -> QuerySet[Membership]:

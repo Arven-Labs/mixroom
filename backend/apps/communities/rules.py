@@ -1,8 +1,38 @@
 """Regras puras: sem banco nem requisição."""
 
+from datetime import datetime
+
 MAX_NAME_LENGTH = 60
 MAX_COMMUNITIES_AS_OWNER = 5
+MAX_MEMBERS = 50
+
+MAX_ACTIVE_INVITES = 10
+DEFAULT_INVITE_DAYS = 7
+MAX_INVITE_DAYS = 30
+DEFAULT_INVITE_USES = 10
+MAX_INVITE_USES = 50
 
 
 def can_create_community(owned: int) -> bool:
     return owned < MAX_COMMUNITIES_AS_OWNER
+
+
+def can_create_invite(active: int) -> bool:
+    return active < MAX_ACTIVE_INVITES
+
+
+def has_room(members: int) -> bool:
+    return members < MAX_MEMBERS
+
+
+def is_revoked(revoked_at: datetime | None) -> bool:
+    return revoked_at is not None
+
+
+def is_expired(expires_at: datetime, now: datetime) -> bool:
+    """O instante do vencimento já não vale."""
+    return now >= expires_at
+
+
+def is_used_up(uses: int, max_uses: int) -> bool:
+    return uses >= max_uses
