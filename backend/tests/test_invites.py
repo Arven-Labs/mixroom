@@ -1,0 +1,733 @@
+import hashlib
+import threading
+import uuid
+from collections.abc import Callable
+from datetime import timedelta
+
+import pytest
+from django.db import IntegrityError, connection, transaction
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.accounts.models import Account
+from apps.communities import services
+from apps.communities.models import Community, Invite, Membership, Role
+
+pytestmark = pytest.mark.django_db
+
+MakeAccount = Callable[[str], Account]
+ClientFor = Callable[[Account], APIClient]
+
+REDEEM = "/api/invites/redeem/"
+
+
+def invites_url(community_id: object) -> str:
+    return f"/api/communities/{community_id}/invites/"
+
+
+def owned(account: Account, name: str = "Mix de Quinta") -> Membership:
+    return services.create_community(account, name)
+
+
+def add_members(community: Community, make_account: MakeAccount, count: int) -> None:
+    for n in range(count):
+        Membership.objects.create(
+            community=community,
+            account=make_account(f"membro-{community.pk}-{n}"),
+            role=Role.MEMBER,
+        )
+
+
+def is_member(account: Account, community: Community) -> bool:
+    return Membership.objects.filter(account=account, community=community).exists()
+
+
+# --- criar ---
+
+
+def test_the_owner_creates_an_invite_and_sees_its_code_once(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    community = owned(ana).community
+
+    response = client_for(ana).post(invites_url(community.pk), {}, format="json")
+
+    assert response.status_code == 201
+    assert response.headers["Cache-Control"] == "no-store"
+    body = response.json()
+    assert set(body) == {"id", "invite_code", "expires_at", "max_uses", "uses"}
+    assert (body["max_uses"], body["uses"]) == (10, 0)
+    assert len(body["invite_code"]) == 22
+    invite = Invite.objects.get()
+    assert invite.code_hash == hashlib.sha256(body["invite_code"].encode()).hexdigest()
+    assert body["invite_code"] not in str(Invite.objects.values().get())
+    remaining = invite.expires_at - timezone.now()
+    assert timedelta(days=6, hours=23) < remaining <= timedelta(days=7)
+
+
+def test_two_invites_never_share_a_code(make_account: MakeAccount) -> None:
+    membership = owned(make_account("ana"))
+
+    codes = {services.create_invite(membership, 10, 7)[1] for _ in range(5)}
+
+    assert len(codes) == 5
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"max_uses": 1, "expires_in_days": 1}, {"max_uses": 50, "expires_in_days": 30}],
+    ids=["mínimos", "máximos"],
+)
+def test_the_limits_of_an_invite_are_accepted(
+    make_account: MakeAccount, client_for: ClientFor, body: dict[str, int]
+) -> None:
+    ana = make_account("ana")
+    community = owned(ana).community
+
+    response = client_for(ana).post(invites_url(community.pk), body, format="json")
+
+    assert response.status_code == 201
+    assert response.json()["max_uses"] == body["max_uses"]
+    remaining = Invite.objects.get().expires_at - timezone.now()
+    days = body["expires_in_days"]
+    assert timedelta(days=days - 1, hours=23) < remaining <= timedelta(days=days)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"max_uses": 0},
+        {"max_uses": 51},
+        {"expires_in_days": 0},
+        {"expires_in_days": 31},
+        {"max_uses": "muitos"},
+        {"max_uses": None},
+    ],
+    ids=["0 usos", "51 usos", "0 dias", "31 dias", "texto", "nulo"],
+)
+def test_an_invite_outside_the_limits_is_refused(
+    make_account: MakeAccount, client_for: ClientFor, body: dict[str, object]
+) -> None:
+    ana = make_account("ana")
+    community = owned(ana).community
+
+    response = client_for(ana).post(invites_url(community.pk), body, format="json")
+
+    assert response.status_code == 400
+    assert response.json() == {"code": "invalid_request"}
+    assert not Invite.objects.exists()
+
+
+def test_the_eleventh_active_invite_is_refused_and_dead_ones_do_not_count(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    made = [services.create_invite(membership, 10, 7)[0] for _ in range(10)]
+    url = invites_url(membership.community_id)
+
+    refused = client_for(ana).post(url, {}, format="json")
+
+    assert refused.status_code == 409
+    assert refused.json() == {"code": "invite_limit_reached"}
+    assert Invite.objects.count() == 10
+
+    # Um revogado, um vencido e um esgotado liberam três vagas.
+    Invite.objects.filter(pk=made[0].pk).update(revoked_at=timezone.now())
+    Invite.objects.filter(pk=made[1].pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+    Invite.objects.filter(pk=made[2].pk).update(uses=10)
+
+    statuses = [client_for(ana).post(url, {}, format="json").status_code for _ in range(4)]
+    assert statuses == [201, 201, 201, 409]
+
+
+def test_the_eleventh_creation_request_in_a_minute_is_throttled(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    community = owned(ana).community
+    client = client_for(ana)
+    url = invites_url(community.pk)
+    for _ in range(10):
+        assert client.post(url, {"max_uses": 0}, format="json").status_code == 400
+
+    response = client.post(url, {}, format="json")
+
+    assert response.status_code == 429
+    assert response.json() == {"code": "throttled"}
+    assert client.get(url).status_code == 200
+
+
+# --- listar e revogar ---
+
+
+def test_the_list_shows_only_usable_invites_and_never_the_code(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    usable, code = services.create_invite(membership, 5, 7)
+    revoked = services.create_invite(membership, 5, 7)[0]
+    Invite.objects.filter(pk=revoked.pk).update(revoked_at=timezone.now())
+    expired = services.create_invite(membership, 5, 7)[0]
+    Invite.objects.filter(pk=expired.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+    used_up = services.create_invite(membership, 5, 7)[0]
+    Invite.objects.filter(pk=used_up.pk).update(uses=5)
+    other = owned(ana, "Outra")
+    services.create_invite(other, 5, 7)
+    # Gravado depois, mas com data anterior: só a ordenação o põe na frente.
+    older = services.create_invite(membership, 5, 7)[0]
+    Invite.objects.filter(pk=older.pk).update(created_at=usable.created_at - timedelta(hours=1))
+
+    response = client_for(ana).get(invites_url(membership.community_id))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [i["id"] for i in body] == [str(older.pk), str(usable.pk)]
+    assert set(body[0]) == {"id", "expires_at", "max_uses", "uses"}
+    assert code not in response.content.decode()
+    assert usable.code_hash not in response.content.decode()
+
+
+def test_a_revoked_invite_stops_working(make_account: MakeAccount, client_for: ClientFor) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    membership = owned(ana)
+    invite, code = services.create_invite(membership, 10, 7)
+    url = f"{invites_url(membership.community_id)}{invite.pk}/"
+    client = client_for(ana)
+
+    assert client.delete(url).status_code == 204
+    first = Invite.objects.get().revoked_at
+    assert first is not None
+    assert client.delete(url).status_code == 204
+    assert Invite.objects.get().revoked_at == first
+    response = client_for(bia).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert response.status_code == 409
+    assert response.json() == {"code": "invite_revoked"}
+    assert not is_member(bia, membership.community)
+
+
+def test_an_owner_cannot_revoke_an_invite_of_another_community(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    mine = owned(ana)
+    theirs = owned(bia, "Da Bia")
+    invite = services.create_invite(theirs, 10, 7)[0]
+
+    response = client_for(ana).delete(f"{invites_url(mine.community_id)}{invite.pk}/")
+
+    assert response.status_code == 404
+    assert response.json() == {"code": "not_found"}
+    invite.refresh_from_db()
+    assert invite.revoked_at is None
+
+
+# --- quem pode ---
+
+
+@pytest.mark.parametrize(("who", "status"), [("member", 403), ("stranger", 404)])
+def test_only_the_owner_manages_invites(
+    make_account: MakeAccount, client_for: ClientFor, who: str, status: int
+) -> None:
+    ana, outro = make_account("ana"), make_account("outro")
+    membership = owned(ana)
+    invite = services.create_invite(membership, 10, 7)[0]
+    # Ser dono de outra comunidade não dá direito nenhum nesta.
+    owned(outro, "Do outro")
+    if who == "member":
+        Membership.objects.create(community=membership.community, account=outro, role=Role.MEMBER)
+    url = invites_url(membership.community_id)
+    client = client_for(outro)
+
+    answers = {
+        "criar": client.post(url, {}, format="json"),
+        "listar": client.get(url),
+        "revogar": client.delete(f"{url}{invite.pk}/"),
+    }
+
+    code = "permission_denied" if status == 403 else "not_found"
+    assert {k: (r.status_code, r.json()) for k, r in answers.items()} == {
+        k: (status, {"code": code}) for k in answers
+    }
+    assert Invite.objects.count() == 1
+    invite.refresh_from_db()
+    assert invite.revoked_at is None
+
+
+def test_anonymous_and_missing_csrf_are_refused(make_account: MakeAccount) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    membership = owned(ana)
+    invite, code = services.create_invite(membership, 10, 7)
+    url = invites_url(membership.community_id)
+    anonymous = APIClient()
+    no_token = APIClient(enforce_csrf_checks=True)
+    no_token.force_login(bia)
+
+    answers = {
+        "anônimo cria": anonymous.post(url, {}, format="json"),
+        "anônimo lista": anonymous.get(url),
+        "anônimo revoga": anonymous.delete(f"{url}{invite.pk}/"),
+        "anônimo resgata": anonymous.post(REDEEM, {"invite_code": code}, format="json"),
+    }
+
+    assert {k: (r.status_code, r.json()) for k, r in answers.items()} == {
+        k: (403, {"code": "not_authenticated"}) for k in answers
+    }
+    without_csrf = no_token.post(REDEEM, {"invite_code": code}, format="json")
+    assert (without_csrf.status_code, without_csrf.json()) == (403, {"code": "permission_denied"})
+    assert not is_member(bia, membership.community)
+
+    owner_without_token = APIClient(enforce_csrf_checks=True)
+    owner_without_token.force_login(ana)
+    refused = [
+        owner_without_token.post(url, {}, format="json"),
+        owner_without_token.delete(f"{url}{invite.pk}/"),
+    ]
+    assert [(r.status_code, r.json()) for r in refused] == [
+        (403, {"code": "permission_denied"})
+    ] * 2
+    assert Invite.objects.get().revoked_at is None
+
+
+def test_a_membership_that_stopped_being_the_owner_cannot_create(
+    make_account: MakeAccount,
+) -> None:
+    """O papel é relido dentro da trava: o objeto de quem chama pode estar velho."""
+    membership = owned(make_account("ana"))
+    Membership.objects.filter(pk=membership.pk).update(role=Role.MEMBER)
+    # Há outro dono: o que vale é o papel de quem pede, não existir dono.
+    Membership.objects.create(
+        community=membership.community, account=make_account("bia"), role=Role.OWNER
+    )
+
+    with pytest.raises(services.NotOwner):
+        services.create_invite(membership, 10, 7)
+
+    assert not Invite.objects.exists()
+
+
+def test_losing_the_role_midway_answers_forbidden(
+    make_account: MakeAccount, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ana = make_account("ana")
+    community = owned(ana).community
+
+    def lost(*args: object, **kwargs: object) -> None:
+        raise services.NotOwner
+
+    monkeypatch.setattr(services, "create_invite", lost)
+
+    response = client_for(ana).post(invites_url(community.pk), {}, format="json")
+
+    assert (response.status_code, response.json()) == (403, {"code": "permission_denied"})
+
+
+def test_creating_and_redeeming_are_counted_apart(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    community = owned(ana).community
+    client = client_for(ana)
+    url = invites_url(community.pk)
+    for _ in range(10):
+        client.post(url, {"max_uses": 0}, format="json")
+    assert client.post(url, {}, format="json").status_code == 429
+
+    response = client.post(REDEEM, {"invite_code": "A" * 22}, format="json")
+
+    assert response.status_code == 404
+
+
+def test_the_code_comes_from_sixteen_random_bytes(
+    make_account: MakeAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    membership = owned(make_account("ana"))
+    asked: list[object] = []
+
+    def fake_token(nbytes: int) -> str:
+        asked.append(nbytes)
+        return "A" * 22
+
+    monkeypatch.setattr("secrets.token_urlsafe", fake_token)
+
+    code = services.create_invite(membership, 10, 7)[1]
+
+    assert (asked, code) == ([16], "A" * 22)
+
+
+# --- resgatar ---
+
+
+def test_redeeming_a_code_makes_me_a_member(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    membership = owned(ana)
+    invite, code = services.create_invite(membership, 10, 7)
+
+    response = client_for(bia).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": str(membership.community_id),
+        "name": "Mix de Quinta",
+        "role": "member",
+    }
+    invite.refresh_from_db()
+    assert invite.uses == 1
+
+
+def test_who_is_already_in_gets_the_community_back_without_spending_a_use(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    membership = owned(ana)
+    invite, code = services.create_invite(membership, 1, 7)
+    assert client_for(bia).post(REDEEM, {"invite_code": code}, format="json").status_code == 200
+
+    again = client_for(bia).post(REDEEM, {"invite_code": code}, format="json")
+    owner = client_for(ana).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert (again.status_code, again.json()["role"]) == (200, "member")
+    assert (owner.status_code, owner.json()["role"]) == (200, "owner")
+    invite.refresh_from_db()
+    assert invite.uses == 1
+    assert Membership.objects.count() == 2
+
+
+PAST = timezone.now() - timedelta(seconds=1)
+
+
+@pytest.mark.parametrize(
+    "dead",
+    [
+        {"revoked_at": timezone.now()},
+        {"expires_at": PAST},
+        {"uses": 10},
+        {},
+    ],
+    ids=["revogado", "vencido", "esgotado", "comunidade cheia"],
+)
+def test_a_member_is_never_turned_away(
+    make_account: MakeAccount, client_for: ClientFor, dead: dict[str, object]
+) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    membership = owned(ana)
+    Membership.objects.create(community=membership.community, account=bia, role=Role.MEMBER)
+    if not dead:
+        add_members(membership.community, make_account, 48)
+    invite, code = services.create_invite(membership, 10, 7)
+    Invite.objects.filter(pk=invite.pk).update(**dead)
+    uses = Invite.objects.get().uses
+
+    response = client_for(bia).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert (response.status_code, response.json()["role"]) == (200, "member")
+    assert Invite.objects.get().uses == uses
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"expires_at": PAST}, "invite_expired"),
+        ({"uses": 10}, "invite_exhausted"),
+        ({"revoked_at": timezone.now()}, "invite_revoked"),
+        ({"revoked_at": timezone.now(), "uses": 10}, "invite_revoked"),
+        ({"revoked_at": timezone.now(), "expires_at": PAST}, "invite_revoked"),
+        ({"expires_at": PAST, "uses": 10}, "invite_expired"),
+    ],
+    ids=[
+        "vencido",
+        "esgotado",
+        "revogado",
+        "revogado e esgotado",
+        "revogado e vencido",
+        "vencido e esgotado",
+    ],
+)
+def test_a_dead_invite_says_why(
+    make_account: MakeAccount, client_for: ClientFor, change: dict[str, object], code: str
+) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    membership = owned(ana)
+    invite, invite_code = services.create_invite(membership, 10, 7)
+    Invite.objects.filter(pk=invite.pk).update(**change)
+
+    response = client_for(bia).post(REDEEM, {"invite_code": invite_code}, format="json")
+
+    assert response.status_code == 409
+    assert response.json() == {"code": code}
+    assert not is_member(bia, membership.community)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"invite_code": "A" * 22},
+        {"invite_code": "curto"},
+        {"invite_code": "A" * 10000},
+        {"invite_code": "á" * 22},
+        {"invite_code": ["A" * 22]},
+        {},
+        [],
+    ],
+    ids=["desconhecido", "curto", "enorme", "acentuado", "lista", "ausente", "corpo é lista"],
+)
+def test_a_code_that_is_not_an_invite_is_not_found(
+    make_account: MakeAccount, client_for: ClientFor, body: object
+) -> None:
+    services.create_invite(owned(make_account("ana")), 10, 7)
+
+    response = client_for(make_account("bia")).post(REDEEM, body, format="json")
+
+    assert response.status_code == 404
+    assert response.json() == {"code": "not_found"}
+    assert Membership.objects.count() == 1
+
+
+def test_the_fiftieth_member_gets_in_and_the_next_one_does_not(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    membership = owned(make_account("ana"))
+    add_members(membership.community, make_account, 48)
+    invite, code = services.create_invite(membership, 10, 7)
+    bia, caio = make_account("bia"), make_account("caio")
+
+    fiftieth = client_for(bia).post(REDEEM, {"invite_code": code}, format="json")
+    next_one = client_for(caio).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert fiftieth.status_code == 200
+    assert next_one.status_code == 409
+    assert next_one.json() == {"code": "community_full"}
+    assert not is_member(caio, membership.community)
+    invite.refresh_from_db()
+    assert invite.uses == 1
+
+
+def test_an_exhausted_invite_speaks_before_a_full_community(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    membership = owned(make_account("ana"))
+    add_members(membership.community, make_account, 49)
+    invite, code = services.create_invite(membership, 10, 7)
+    Invite.objects.filter(pk=invite.pk).update(uses=10)
+
+    response = client_for(make_account("bia")).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert response.json() == {"code": "invite_exhausted"}
+
+
+def plant(membership: Membership, code: str) -> None:
+    """Um convite vivo para `code`, mesmo fora do formato que o sistema gera."""
+    Invite.objects.create(
+        community=membership.community,
+        created_by_id=membership.account_id,
+        code_hash=hashlib.sha256(code.encode()).hexdigest(),
+        expires_at=timezone.now() + timedelta(days=1),
+        max_uses=1,
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["curto", "A" * 21, "A" * 23, "A" * 21 + "+", "á" * 22, "A" * 10000],
+    ids=["curto", "21", "23", "sinal de mais", "acentuado", "enorme"],
+)
+def test_a_code_out_of_shape_is_not_even_looked_up(
+    make_account: MakeAccount, client_for: ClientFor, code: str
+) -> None:
+    plant(owned(make_account("ana")), code)
+
+    response = client_for(make_account("bia")).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert (response.status_code, response.json()) == (404, {"code": "not_found"})
+
+
+def test_a_planted_code_in_shape_is_found(make_account: MakeAccount, client_for: ClientFor) -> None:
+    """Controle do teste de cima: o convite plantado funciona."""
+    plant(owned(make_account("ana")), "A" * 22)
+
+    response = client_for(make_account("bia")).post(
+        REDEEM, {"invite_code": "A" * 22}, format="json"
+    )
+
+    assert response.status_code == 200
+
+
+def test_spaces_around_a_pasted_code_are_ignored(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    code = services.create_invite(owned(make_account("ana")), 10, 7)[1]
+
+    response = client_for(make_account("bia")).post(
+        REDEEM, {"invite_code": f" {code}\n"}, format="json"
+    )
+
+    assert response.status_code == 200
+
+
+def test_the_eleventh_redeem_in_a_minute_is_throttled(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    membership = owned(ana)
+    code = services.create_invite(membership, 10, 7)[1]
+    client = client_for(bia)
+    for _ in range(10):
+        response = client.post(REDEEM, {"invite_code": str(uuid.uuid4())}, format="json")
+        assert response.status_code == 404
+
+    response = client.post(REDEEM, {"invite_code": code}, format="json")
+
+    assert response.status_code == 429
+    assert response.json() == {"code": "throttled"}
+    assert not is_member(bia, membership.community)
+
+
+# --- disputas ---
+
+REFUSALS = (services.CommunityFull, services.InviteExhausted, services.InviteLimitReached)
+
+
+def run_together(*calls: Callable[[], object]) -> list[str]:
+    barrier = threading.Barrier(len(calls))
+    outcomes: list[str] = []
+
+    def attempt(call: Callable[[], object]) -> None:
+        try:
+            # Conecta antes da barreira: senão a abertura da conexão pode pôr as threads em fila.
+            connection.ensure_connection()
+            barrier.wait(timeout=10)
+            call()
+            outcomes.append("ok")
+        except REFUSALS as error:
+            outcomes.append(type(error).__name__)
+        except Exception as error:
+            outcomes.append(f"erro inesperado: {type(error).__name__}")
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=attempt, args=(call,)) for call in calls]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    return sorted(outcomes)
+
+
+def redeeming(account: Account, code: str) -> Callable[[], object]:
+    return lambda: services.redeem_invite(account, code)
+
+
+def creating(membership: Membership) -> Callable[[], object]:
+    return lambda: services.create_invite(membership, 10, 7)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_invites_competing_for_the_last_seat_let_only_one_in(
+    make_account: MakeAccount,
+) -> None:
+    for n in range(10):
+        membership = owned(make_account(f"dona-{n}"))
+        add_members(membership.community, make_account, 48)
+        first = services.create_invite(membership, 10, 7)[1]
+        second = services.create_invite(membership, 10, 7)[1]
+
+        outcomes = run_together(
+            redeeming(make_account(f"um-{n}"), first),
+            redeeming(make_account(f"dois-{n}"), second),
+        )
+
+        assert outcomes == ["CommunityFull", "ok"]
+        assert Membership.objects.filter(community=membership.community).count() == 50
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_single_use_invite_lets_only_one_of_two_accounts_in(make_account: MakeAccount) -> None:
+    for n in range(10):
+        membership = owned(make_account(f"dona-{n}"))
+        code = services.create_invite(membership, 1, 7)[1]
+
+        outcomes = run_together(
+            redeeming(make_account(f"um-{n}"), code),
+            redeeming(make_account(f"dois-{n}"), code),
+        )
+
+        assert outcomes == ["InviteExhausted", "ok"]
+        assert Membership.objects.filter(community=membership.community).count() == 2
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_same_account_redeeming_twice_at_once_joins_once(make_account: MakeAccount) -> None:
+    for n in range(10):
+        membership = owned(make_account(f"dona-{n}"))
+        invite, code = services.create_invite(membership, 10, 7)
+        bia = make_account(f"bia-{n}")
+
+        outcomes = run_together(redeeming(bia, code), redeeming(bia, code))
+
+        assert outcomes == ["ok", "ok"]
+        invite.refresh_from_db()
+        assert invite.uses == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_one_account_with_two_invites_at_once_joins_once(make_account: MakeAccount) -> None:
+    """Dois convites não se travam um ao outro: quem segura é a trava da comunidade."""
+    for n in range(10):
+        membership = owned(make_account(f"dona-{n}"))
+        first = services.create_invite(membership, 10, 7)[1]
+        second = services.create_invite(membership, 10, 7)[1]
+        bia = make_account(f"bia-{n}")
+
+        outcomes = run_together(redeeming(bia, first), redeeming(bia, second))
+
+        assert outcomes == ["ok", "ok"]
+        assert sum(i.uses for i in Invite.objects.filter(community=membership.community)) == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_creations_with_nine_active_invites_make_only_one(make_account: MakeAccount) -> None:
+    for n in range(10):
+        membership = owned(make_account(f"dona-{n}"))
+        for _ in range(9):
+            services.create_invite(membership, 10, 7)
+
+        outcomes = run_together(creating(membership), creating(membership))
+
+        assert outcomes == ["InviteLimitReached", "ok"]
+        assert Invite.objects.filter(community=membership.community).count() == 10
+
+
+# --- o que o banco garante ---
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"uses": 2}, {"max_uses": 0, "uses": 0}],
+    ids=["mais usos que o máximo", "máximo zero"],
+)
+def test_the_database_refuses_impossible_counters(
+    make_account: MakeAccount, change: dict[str, int]
+) -> None:
+    invite = services.create_invite(owned(make_account("ana")), 1, 7)[0]
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Invite.objects.filter(pk=invite.pk).update(**change)
+
+
+def test_the_database_refuses_a_repeated_code_hash(make_account: MakeAccount) -> None:
+    membership = owned(make_account("ana"))
+    invite = services.create_invite(membership, 10, 7)[0]
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Invite.objects.create(
+            community=membership.community,
+            created_by_id=membership.account_id,
+            code_hash=invite.code_hash,
+            expires_at=invite.expires_at,
+            max_uses=1,
+        )

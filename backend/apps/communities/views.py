@@ -1,10 +1,10 @@
-"""Comunidades. A sessão e o CSRF vêm dos padrões do `REST_FRAMEWORK`."""
+"""Comunidades e convites. A sessão e o CSRF vêm dos padrões do `REST_FRAMEWORK`."""
 
 import uuid
 from typing import cast
 
 from rest_framework import status
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle, ScopedRateThrottle
@@ -13,39 +13,118 @@ from rest_framework.views import APIView
 from apps.accounts.models import Account
 
 from . import selectors, services
-from .serializers import CommunitySerializer, MemberSerializer, NewCommunitySerializer
+from .models import Membership, Role
+from .serializers import (
+    CommunitySerializer,
+    InviteSerializer,
+    MemberSerializer,
+    NewCommunitySerializer,
+    NewInviteSerializer,
+    RedeemSerializer,
+)
 
 
-class CommunityLimit(APIException):
+class Conflict(APIException):
+    """Recusa de uma regra: 409 com o código que a regra deu."""
+
     status_code = status.HTTP_409_CONFLICT
-    default_code = "community_limit_reached"
+    default_code = "conflict"
 
 
-class CommunityListView(APIView):
-    throttle_scope = "community_create"
+def _membership(request: Request, community_id: uuid.UUID) -> Membership:
+    """Quem não é membro recebe 404: a comunidade não existe para ele."""
+    membership = selectors.membership_in(cast(Account, request.user), community_id)
+    if membership is None:
+        raise NotFound
+    return membership
+
+
+def _owner(request: Request, community_id: uuid.UUID) -> Membership:
+    # Criar convite relê o papel dentro da trava; listar e revogar confiam nesta leitura (P-13).
+    membership = _membership(request, community_id)
+    if membership.role != Role.OWNER:
+        raise PermissionDenied
+    return membership
+
+
+class PostThrottledView(APIView):
+    """Só o `POST` conta no limite do `throttle_scope`."""
 
     def get_throttles(self) -> list[BaseThrottle]:
         return [ScopedRateThrottle()] if self.request.method == "POST" else []
+
+
+class CommunityListView(PostThrottledView):
+    throttle_scope = "community_create"
 
     def get(self, request: Request) -> Response:
         memberships = selectors.memberships_of(cast(Account, request.user))
         return Response(CommunitySerializer(memberships, many=True).data)
 
     def post(self, request: Request) -> Response:
-        account = cast(Account, request.user)
         serializer = NewCommunitySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            membership = services.create_community(account, serializer.validated_data["name"])
-        except services.CommunityLimitReached as error:
-            raise CommunityLimit from error
+            membership = services.create_community(
+                cast(Account, request.user), serializer.validated_data["name"]
+            )
+        except services.CommunityError as error:
+            raise Conflict(code=error.code) from error
         return Response(CommunitySerializer(membership).data, status=status.HTTP_201_CREATED)
 
 
 class CommunityDetailView(APIView):
     def get(self, request: Request, community_id: uuid.UUID) -> Response:
-        membership = selectors.membership_in(cast(Account, request.user), community_id)
-        if membership is None:
-            raise NotFound
+        membership = _membership(request, community_id)
         members = MemberSerializer(selectors.members_of(membership), many=True)
         return Response({**CommunitySerializer(membership).data, "members": members.data})
+
+
+class InviteListView(PostThrottledView):
+    throttle_scope = "invite_create"
+
+    def get(self, request: Request, community_id: uuid.UUID) -> Response:
+        membership = _owner(request, community_id)
+        invites = selectors.usable_invites(membership.community_id)
+        return Response(InviteSerializer(invites, many=True).data)
+
+    def post(self, request: Request, community_id: uuid.UUID) -> Response:
+        membership = _owner(request, community_id)
+        serializer = NewInviteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            invite, code = services.create_invite(membership, **serializer.validated_data)
+        except services.NotOwner as error:
+            raise PermissionDenied from error
+        except services.CommunityError as error:
+            raise Conflict(code=error.code) from error
+        body = {**InviteSerializer(invite).data, "invite_code": code}
+        return Response(body, status=status.HTTP_201_CREATED)
+
+
+class InviteDetailView(APIView):
+    def delete(self, request: Request, community_id: uuid.UUID, invite_id: uuid.UUID) -> Response:
+        try:
+            services.revoke_invite(_owner(request, community_id), invite_id)
+        except services.InviteNotFound as error:
+            raise NotFound from error
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RedeemView(PostThrottledView):
+    throttle_scope = "invite_redeem"
+
+    def post(self, request: Request) -> Response:
+        serializer = RedeemSerializer(data=request.data)
+        # Um código fora do formato não existe: mesma resposta de um desconhecido.
+        if not serializer.is_valid():
+            raise NotFound
+        try:
+            membership = services.redeem_invite(
+                cast(Account, request.user), serializer.validated_data["invite_code"]
+            )
+        except services.InviteNotFound as error:
+            raise NotFound from error
+        except services.CommunityError as error:
+            raise Conflict(code=error.code) from error
+        return Response(CommunitySerializer(membership).data)

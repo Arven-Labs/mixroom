@@ -20,7 +20,11 @@ def _code(error: Exception) -> str:
         return "not_found"
     if isinstance(error, PermissionDenied):
         return "permission_denied"
-    return getattr(error, "default_code", "error")
+    if isinstance(error, exceptions.APIException):
+        # O código da instância, que uma regra pode ter dado; senão, o da classe.
+        codes = error.get_codes()
+        return codes if isinstance(codes, str) else error.default_code
+    return "error"
 
 
 def api_exception_handler(error: Exception, context: dict[str, Any]) -> Response | None:

@@ -2,8 +2,38 @@
 
 from rest_framework import serializers
 
-from .models import Membership
-from .rules import MAX_NAME_LENGTH
+from .models import Invite, Membership
+from .rules import (
+    DEFAULT_INVITE_DAYS,
+    DEFAULT_INVITE_USES,
+    MAX_INVITE_DAYS,
+    MAX_INVITE_USES,
+    MAX_NAME_LENGTH,
+)
+
+# 16 bytes em base64 sem preenchimento (`secrets.token_urlsafe(16)`).
+INVITE_CODE_PATTERN = r"^[A-Za-z0-9_-]{22}\Z"
+
+
+class NewInviteSerializer(serializers.Serializer):
+    max_uses = serializers.IntegerField(
+        min_value=1, max_value=MAX_INVITE_USES, default=DEFAULT_INVITE_USES
+    )
+    expires_in_days = serializers.IntegerField(
+        min_value=1, max_value=MAX_INVITE_DAYS, default=DEFAULT_INVITE_DAYS
+    )
+
+
+class RedeemSerializer(serializers.Serializer):
+    invite_code = serializers.RegexField(INVITE_CODE_PATTERN)
+
+
+class InviteSerializer(serializers.ModelSerializer):
+    """Sem o código e sem o hash."""
+
+    class Meta:
+        model = Invite
+        fields = ["id", "expires_at", "max_uses", "uses"]
 
 
 class NewCommunitySerializer(serializers.Serializer):
