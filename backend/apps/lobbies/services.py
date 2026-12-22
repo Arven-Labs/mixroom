@@ -152,7 +152,7 @@ def shuffle_teams(account: Account, lobby_id: uuid.UUID) -> Lobby:
     with transaction.atomic():
         lobby = _locked_manager(account, lobby_id)
         # A ordem não é regra: só deixa o resultado previsível quando o teste troca o `shuffle`.
-        seats = list(LobbySeat.objects.filter(lobby=lobby).order_by("joined_at", "pk"))
+        seats = list(LobbySeat.objects.filter(lobby=lobby, team=None).order_by("joined_at", "pk"))
         if len(seats) < rules.MIN_TO_SHUFFLE:
             raise NotEnoughPlayers
         shuffle(seats)
