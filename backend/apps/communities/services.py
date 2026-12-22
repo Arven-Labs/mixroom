@@ -119,6 +119,8 @@ def redeem_invite(account: Account, code: str) -> Membership:
         if invite is None:
             raise InviteNotFound
         community = _lock_community(invite.community_id)
+        if not rules.has_room(Membership.objects.filter(community=community).count()):
+            raise CommunityFull
         membership = selectors.membership_in(account, community.pk)
         if membership is not None:
             return membership
@@ -128,8 +130,6 @@ def redeem_invite(account: Account, code: str) -> Membership:
             raise InviteExpired
         if rules.is_used_up(invite.uses, invite.max_uses):
             raise InviteExhausted
-        if not rules.has_room(Membership.objects.filter(community=community).count()):
-            raise CommunityFull
         membership = Membership.objects.create(
             community=community, account=account, role=Role.MEMBER
         )
