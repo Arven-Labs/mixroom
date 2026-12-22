@@ -56,7 +56,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='matchplayer',
-            constraint=models.UniqueConstraint(fields=('match', 'account'), name='match_player_one_per_account'),
+            constraint=models.UniqueConstraint(fields=('match', 'account', 'team'), name='match_player_one_per_account'),
         ),
         migrations.AddConstraint(
             model_name='matchplayer',

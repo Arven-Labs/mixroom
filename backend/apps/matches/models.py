@@ -66,7 +66,7 @@ class MatchPlayer(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["match", "account"], name="match_player_one_per_account"
+                fields=["match", "account", "team"], name="match_player_one_per_account"
             ),
             models.CheckConstraint(
                 condition=models.Q(team__in=rules.TEAMS), name="match_player_team_known"
