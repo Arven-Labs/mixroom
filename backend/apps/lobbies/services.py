@@ -79,7 +79,7 @@ def _locked(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
 
 def drop_empty_lobby(community_id: uuid.UUID) -> None:
     """Depois de uma saída: apaga o lobby que ficou sem ninguém. A trava já é de quem chama."""
-    Lobby.objects.filter(community_id=community_id, seats__isnull=True).delete()
+    Lobby.objects.filter(community_id=community_id).delete()
 
 
 def create_lobby(account: Account, community_id: uuid.UUID) -> Lobby:
