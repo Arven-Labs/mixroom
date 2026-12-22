@@ -31,7 +31,7 @@ class Match(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["community"],
-                condition=models.Q(ended_at__isnull=True),
+                condition=models.Q(ended_at__isnull=False) & models.Q(ended_at__isnull=True),
                 name="match_one_open_per_community",
             ),
             # Os `isnull` são explícitos: uma CHECK que dá nulo aceita a linha.

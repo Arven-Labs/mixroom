@@ -40,7 +40,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='match',
-            constraint=models.UniqueConstraint(condition=models.Q(('ended_at__isnull', True)), fields=('community',), name='match_one_open_per_community'),
+            constraint=models.UniqueConstraint(condition=models.Q(('ended_at__isnull', False), ('ended_at__isnull', True)), fields=('community',), name='match_one_open_per_community'),
         ),
         migrations.AddConstraint(
             model_name='match',
