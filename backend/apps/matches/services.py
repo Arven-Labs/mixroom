@@ -96,7 +96,7 @@ def set_result(
         match, membership = _locked(account, match_id)
         if match.ended_at is None:
             match.ended_at = timezone.now()
-        elif membership.role != Role.OWNER:
+        elif not Membership.objects.filter(account=account, role=Role.OWNER).exists():
             raise NotAllowed
         match.score1, match.score2, match.map_name = score1, score2, map_name
         match.save(update_fields=["ended_at", "score1", "score2", "map_name"])
