@@ -78,7 +78,7 @@ def _locked(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
 def create_lobby(account: Account, community_id: uuid.UUID) -> Lobby:
     """Quem abre já ocupa a primeira vaga."""
     with transaction.atomic():
-        membership = _locked_member(account, community_id)
+        membership = _member(account, community_id)
         if Lobby.objects.filter(community_id=community_id).exists():
             raise LobbyAlreadyOpen
         lobby = Lobby.objects.create(community_id=community_id, created_by=account)
