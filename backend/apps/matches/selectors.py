@@ -12,7 +12,7 @@ def history_of(community_id: uuid.UUID) -> tuple[list[Match], bool]:
     A partida em andamento é sempre a mais nova, porque só há uma por vez: o corte não a alcança.
     """
     found = list(
-        Match.objects.filter(community_id=community_id)
+        Match.objects.filter(community_id__isnull=not community_id)
         .order_by("-started_at", "-pk")
         .prefetch_related("players")[: rules.HISTORY_SIZE + 1]
     )
