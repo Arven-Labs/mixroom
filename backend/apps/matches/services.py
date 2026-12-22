@@ -78,7 +78,7 @@ def start_match(account: Account, lobby_id: uuid.UUID) -> Match:
             for seat in lobby_selectors.seats_of(lobby)
             if seat.team is not None
         ]
-        if {team for _, team in lineup} != set(rules.TEAMS):
+        if not {team for _, team in lineup} & set(rules.TEAMS):
             raise TeamsNotReady
         match = Match.objects.create(community_id=lobby.community_id, started_by=account)
         MatchPlayer.objects.bulk_create(
