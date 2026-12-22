@@ -2,6 +2,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
+from datetime import timedelta
 
 import pytest
 from django.db import IntegrityError, connection, transaction
@@ -206,14 +207,17 @@ def test_ready_can_be_set_and_undone_without_touching_the_others(
     assert seated(table.lobby.pk) == [(table.bia.pk, False), (table.caio.pk, False)]
 
 
-def test_the_seats_keep_the_order_of_arrival_after_an_update(table: Table) -> None:
+def test_the_seats_come_in_order_of_arrival(table: Table) -> None:
     services.join(table.caio, table.lobby.pk)
 
-    # Atualizar a primeira linha muda a posição física dela no banco.
-    services.set_ready(table.bia, table.lobby.pk, True)
+    # A chegada passa a divergir da ordem em que as linhas foram gravadas.
+    bia = LobbySeat.objects.get(membership__account=table.bia)
+    LobbySeat.objects.filter(membership__account=table.caio).update(
+        joined_at=bia.joined_at - timedelta(hours=1)
+    )
 
     seats = selectors.seats_of(table.lobby)
-    assert [s.membership.account_id for s in seats] == [table.bia.pk, table.caio.pk]
+    assert [s.membership.account_id for s in seats] == [table.caio.pk, table.bia.pk]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -347,7 +351,7 @@ def test_anonymous_and_missing_csrf_are_refused(table: Table) -> None:
 
 @pytest.mark.parametrize("action", ["join", "leave", "ready", "close"])
 def test_each_action_rereads_the_membership(table: Table, action: str) -> None:
-    """A vaga some com o pertencimento, e o serviço não confia no que foi lido antes."""
+    """Sem pertencimento, nenhuma ação alcança o lobby."""
     services.join(table.caio, table.lobby.pk)
     Membership.objects.filter(community=table.community, account=table.bia).delete()
     calls: dict[str, Callable[[], object]] = {
@@ -411,12 +415,15 @@ def behind_the_community_lock(
             connection.close()
 
     thread = threading.Thread(target=attempt)
-    with transaction.atomic():
-        communities.lock_community(community.pk)
-        thread.start()
-        waited = a_query_is_waiting(thread)
-        meanwhile()
-    thread.join(timeout=30)
+    try:
+        with transaction.atomic():
+            communities.lock_community(community.pk)
+            thread.start()
+            waited = a_query_is_waiting(thread)
+            meanwhile()
+    finally:
+        # Mesmo se `meanwhile` falhar, a outra conexão termina antes de o banco ser limpo.
+        thread.join(timeout=30)
     return waited, outcomes
 
 

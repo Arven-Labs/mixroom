@@ -1,7 +1,7 @@
 """Escrita: cada função abre a própria transação.
 
 Toda escrita trava a comunidade, e só ela: quem muda um pertencimento com a mesma trava não
-corre contra o lobby, sem precisar conhecê-lo. O pertencimento é lido depois da trava.
+corre contra o lobby. O pertencimento é lido depois da trava.
 """
 
 import uuid
