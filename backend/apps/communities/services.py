@@ -118,7 +118,7 @@ def redeem_invite(account: Account, code: str) -> Membership:
         invite = Invite.objects.select_for_update(no_key=True).filter(code_hash=_hash(code)).first()
         if invite is None:
             raise InviteNotFound
-        community = _lock_community(invite.community_id)
+        community = invite.community
         membership = selectors.membership_in(account, community.pk)
         if membership is not None:
             return membership
