@@ -40,7 +40,7 @@ def _membership(request: Request, community_id: uuid.UUID) -> Membership:
 
 
 def _owner(request: Request, community_id: uuid.UUID) -> Membership:
-    # Nada muda o papel de ninguém hoje. Quando mudar, a conferência vai para dentro da trava.
+    # Criar convite relê o papel dentro da trava; listar e revogar confiam nesta leitura (P-13).
     membership = _membership(request, community_id)
     if membership.role != Role.OWNER:
         raise PermissionDenied
@@ -94,6 +94,8 @@ class InviteListView(PostThrottledView):
         serializer.is_valid(raise_exception=True)
         try:
             invite, code = services.create_invite(membership, **serializer.validated_data)
+        except services.NotOwner as error:
+            raise PermissionDenied from error
         except services.CommunityError as error:
             raise Conflict(code=error.code) from error
         body = {**InviteSerializer(invite).data, "invite_code": code}

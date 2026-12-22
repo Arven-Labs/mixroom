@@ -2,6 +2,16 @@
 
 Mais recente no topo.
 
+### 2026-12-21 — Sessão 5 (1ª fatia, PR 3: convites)
+
+- **Antes:** o #16 foi mesclado (`4e7d021`) e o CI da `main` passou.
+- **Decisões do dono:** tabela de testes aprovada; quem já é membro e resgata recebe a comunidade sem gastar uso, mesmo com o convite morto; a lista do dono mostra só os utilizáveis.
+- **Feito:** convites de 128 bits, só o sha256 guardado; 7 dias e 10 usos por padrão (teto 30 e 50); 10 utilizáveis por comunidade; 50 membros; 10 criações e 10 resgates por minuto.
+- **Revisão:** `security-auditor` aprovou, sem achado médio ou maior. O `adversarial-reviewer` mostrou mudanças erradas que os testes deixariam passar e um desvio do plano (o papel de dono era lido só antes da trava): criar agora o relê com a comunidade travada.
+- **CI:** rodada vermelha `c2a5a34` (run 50926932058): 39 falharam, a maioria só porque as rotas não existiam. Implementação (`eed4420`, run 50931129968) passou. Testes da revisão (`76a440d`, run 50932175348): caiu só o do papel relido (`DID NOT RAISE`), 95 passaram; os demais são caracterização, provados pelas mutações.
+- **Não verificado:** nenhum cliente real; listar e revogar não releem o papel (P-13).
+- **Próximo:** P-01 (login pelo arven) e o frontend; a fatia de comunidades e convites acaba aqui.
+
 ### 2026-12-21 — Sessão 4 (1ª fatia, PR 2: comunidades)
 
 - **Antes:** o #5 foi mesclado (`e7f0435`) e o check `Python (lint, types and tests)` passou a ser obrigatório no ruleset `protect-main`, junto com o `guard` (a Sessão 3 dizia que ainda não era).
