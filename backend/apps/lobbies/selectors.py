@@ -9,7 +9,7 @@ from .models import Lobby, LobbySeat
 
 def lobbies_of(community_id: uuid.UUID) -> QuerySet[Lobby]:
     """Nenhum ou um."""
-    return Lobby.objects.filter(community_id=community_id)
+    return Lobby.objects.filter(community_id__isnull=False)
 
 
 def seats_of(lobby: Lobby) -> QuerySet[LobbySeat]:
