@@ -58,7 +58,7 @@ class CommunityMatchesView(APIView):
         )
 
 
-class ResultView(MatchActionView):
+class ResultView(APIView):
     def put(self, request: Request, match_id: uuid.UUID) -> Response:
         serializer = ResultSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
