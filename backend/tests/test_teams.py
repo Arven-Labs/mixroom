@@ -189,7 +189,7 @@ def test_only_one_two_or_nothing_is_a_team(
         team_url(table.lobby.pk, table.bia.pk), body, format="json"
     )
 
-    assert answer(response) == (400, {"code": "invalid"})
+    assert answer(response) == (400, {"code": "invalid_request"})
     assert teams(table.lobby.pk) == {table.bia.pk: 2}
 
 
