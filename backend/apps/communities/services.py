@@ -136,7 +136,7 @@ def revoke_invite(membership: Membership, invite_id: uuid.UUID) -> None:
 def _locked_member(account: Account, community_id: uuid.UUID) -> Membership:
     """Trava a comunidade e só então lê o pertencimento de quem age."""
     try:
-        lock_community(community_id)
+        Community.objects.get(pk=community_id)
     except Community.DoesNotExist as error:
         raise MemberNotFound from error
     membership = selectors.membership_in(account, community_id)
