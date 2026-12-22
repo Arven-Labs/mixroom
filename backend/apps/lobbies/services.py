@@ -142,7 +142,7 @@ def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
 def _locked_manager(account: Account, lobby_id: uuid.UUID) -> Lobby:
     """Manda no lobby quem o abriu, mesmo já fora dele, ou o dono da comunidade."""
     lobby, membership = _locked(account, lobby_id)
-    if lobby.created_by_id != account.pk and membership.role != Role.OWNER:
+    if membership.role != Role.OWNER:
         raise NotAllowed
     return lobby
 
