@@ -91,9 +91,9 @@ def join(account: Account, lobby_id: uuid.UUID) -> Lobby:
     with transaction.atomic():
         lobby, membership = _locked(account, lobby_id)
         seats = LobbySeat.objects.filter(lobby=lobby)
+        if not rules.has_free_seat(seats.count()):
+            raise LobbyFull
         if not seats.filter(membership=membership).exists():
-            if not rules.has_free_seat(seats.count()):
-                raise LobbyFull
             LobbySeat.objects.create(lobby=lobby, membership=membership)
     return lobby
 
