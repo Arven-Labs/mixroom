@@ -227,7 +227,7 @@ def redeem_invite(account: Account, code: str) -> Membership:
         if not rules.has_room(Membership.objects.filter(community=community).count()):
             raise CommunityFull
         membership = Membership.objects.create(
-            community=community, account=account, role=Role.MEMBER, invite=invite
+            community=community, account=account, role=Role.MEMBER
         )
         # O uso conta pessoas: quem já passou por aqui não gasta de novo.
         if not FormerMember.objects.filter(community=community, account=account).exists():
