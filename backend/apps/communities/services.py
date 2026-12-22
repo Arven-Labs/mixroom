@@ -47,6 +47,10 @@ class CommunityFull(CommunityError):
     code = "community_full"
 
 
+class NotOwner(Exception):
+    pass
+
+
 class InviteNotFound(Exception):
     """Sem código próprio: responde como qualquer coisa que não existe."""
 

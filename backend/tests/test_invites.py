@@ -176,12 +176,13 @@ def test_the_list_shows_only_usable_invites_and_never_the_code(
     Invite.objects.filter(pk=used_up.pk).update(uses=5)
     other = owned(ana, "Outra")
     services.create_invite(other, 5, 7)
+    newer = services.create_invite(membership, 5, 7)[0]
 
     response = client_for(ana).get(invites_url(membership.community_id))
 
     assert response.status_code == 200
     body = response.json()
-    assert [i["id"] for i in body] == [str(usable.pk)]
+    assert [i["id"] for i in body] == [str(usable.pk), str(newer.pk)]
     assert set(body[0]) == {"id", "expires_at", "max_uses", "uses"}
     assert code not in response.content.decode()
     assert usable.code_hash not in response.content.decode()
@@ -195,7 +196,10 @@ def test_a_revoked_invite_stops_working(make_account: MakeAccount, client_for: C
     client = client_for(ana)
 
     assert client.delete(url).status_code == 204
+    first = Invite.objects.get().revoked_at
+    assert first is not None
     assert client.delete(url).status_code == 204
+    assert Invite.objects.get().revoked_at == first
     response = client_for(bia).post(REDEEM, {"invite_code": code}, format="json")
 
     assert response.status_code == 409
@@ -274,6 +278,63 @@ def test_anonymous_and_missing_csrf_are_refused(make_account: MakeAccount) -> No
     assert (without_csrf.status_code, without_csrf.json()) == (403, {"code": "permission_denied"})
     assert not is_member(bia, membership.community)
 
+    owner_without_token = APIClient(enforce_csrf_checks=True)
+    owner_without_token.force_login(ana)
+    refused = [
+        owner_without_token.post(url, {}, format="json"),
+        owner_without_token.delete(f"{url}{invite.pk}/"),
+    ]
+    assert [(r.status_code, r.json()) for r in refused] == [
+        (403, {"code": "permission_denied"})
+    ] * 2
+    assert Invite.objects.get().revoked_at is None
+
+
+def test_a_membership_that_stopped_being_the_owner_cannot_create(
+    make_account: MakeAccount,
+) -> None:
+    """O papel é relido dentro da trava: o objeto de quem chama pode estar velho."""
+    membership = owned(make_account("ana"))
+    Membership.objects.filter(pk=membership.pk).update(role=Role.MEMBER)
+
+    with pytest.raises(services.NotOwner):
+        services.create_invite(membership, 10, 7)
+
+    assert not Invite.objects.exists()
+
+
+def test_creating_and_redeeming_are_counted_apart(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    community = owned(ana).community
+    client = client_for(ana)
+    url = invites_url(community.pk)
+    for _ in range(10):
+        client.post(url, {"max_uses": 0}, format="json")
+    assert client.post(url, {}, format="json").status_code == 429
+
+    response = client.post(REDEEM, {"invite_code": "A" * 22}, format="json")
+
+    assert response.status_code == 404
+
+
+def test_the_code_comes_from_sixteen_random_bytes(
+    make_account: MakeAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    membership = owned(make_account("ana"))
+    asked: list[object] = []
+
+    def fake_token(nbytes: int) -> str:
+        asked.append(nbytes)
+        return "A" * 22
+
+    monkeypatch.setattr("secrets.token_urlsafe", fake_token)
+
+    code = services.create_invite(membership, 10, 7)[1]
+
+    assert (asked, code) == ([16], "A" * 22)
+
 
 # --- resgatar ---
 
@@ -315,15 +376,55 @@ def test_who_is_already_in_gets_the_community_back_without_spending_a_use(
     assert Membership.objects.count() == 2
 
 
+PAST = timezone.now() - timedelta(seconds=1)
+
+
+@pytest.mark.parametrize(
+    "dead",
+    [
+        {"revoked_at": timezone.now()},
+        {"expires_at": PAST},
+        {"uses": 10},
+        {},
+    ],
+    ids=["revogado", "vencido", "esgotado", "comunidade cheia"],
+)
+def test_a_member_is_never_turned_away(
+    make_account: MakeAccount, client_for: ClientFor, dead: dict[str, object]
+) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    membership = owned(ana)
+    Membership.objects.create(community=membership.community, account=bia, role=Role.MEMBER)
+    if not dead:
+        add_members(membership.community, make_account, 48)
+    invite, code = services.create_invite(membership, 10, 7)
+    Invite.objects.filter(pk=invite.pk).update(**dead)
+    uses = Invite.objects.get().uses
+
+    response = client_for(bia).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert (response.status_code, response.json()["role"]) == (200, "member")
+    assert Invite.objects.get().uses == uses
+
+
 @pytest.mark.parametrize(
     ("change", "code"),
     [
-        ({"expires_at": timezone.now() - timedelta(seconds=1)}, "invite_expired"),
+        ({"expires_at": PAST}, "invite_expired"),
         ({"uses": 10}, "invite_exhausted"),
         ({"revoked_at": timezone.now()}, "invite_revoked"),
         ({"revoked_at": timezone.now(), "uses": 10}, "invite_revoked"),
+        ({"revoked_at": timezone.now(), "expires_at": PAST}, "invite_revoked"),
+        ({"expires_at": PAST, "uses": 10}, "invite_expired"),
     ],
-    ids=["vencido", "esgotado", "revogado", "revogado e esgotado"],
+    ids=[
+        "vencido",
+        "esgotado",
+        "revogado",
+        "revogado e esgotado",
+        "revogado e vencido",
+        "vencido e esgotado",
+    ],
 )
 def test_a_dead_invite_says_why(
     make_account: MakeAccount, client_for: ClientFor, change: dict[str, object], code: str
@@ -382,6 +483,57 @@ def test_the_fiftieth_member_gets_in_and_the_next_one_does_not(
     assert not is_member(caio, membership.community)
     invite.refresh_from_db()
     assert invite.uses == 1
+
+
+def test_an_exhausted_invite_speaks_before_a_full_community(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    membership = owned(make_account("ana"))
+    add_members(membership.community, make_account, 49)
+    invite, code = services.create_invite(membership, 10, 7)
+    Invite.objects.filter(pk=invite.pk).update(uses=10)
+
+    response = client_for(make_account("bia")).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert response.json() == {"code": "invite_exhausted"}
+
+
+def plant(membership: Membership, code: str) -> None:
+    """Um convite vivo para `code`, mesmo fora do formato que o sistema gera."""
+    Invite.objects.create(
+        community=membership.community,
+        created_by_id=membership.account_id,
+        code_hash=hashlib.sha256(code.encode()).hexdigest(),
+        expires_at=timezone.now() + timedelta(days=1),
+        max_uses=1,
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["curto", "A" * 21, "A" * 23, "A" * 21 + "+", "á" * 22, "A" * 10000],
+    ids=["curto", "21", "23", "sinal de mais", "acentuado", "enorme"],
+)
+def test_a_code_out_of_shape_is_not_even_looked_up(
+    make_account: MakeAccount, client_for: ClientFor, code: str
+) -> None:
+    plant(owned(make_account("ana")), code)
+
+    response = client_for(make_account("bia")).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert (response.status_code, response.json()) == (404, {"code": "not_found"})
+
+
+def test_spaces_around_a_pasted_code_are_ignored(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    code = services.create_invite(owned(make_account("ana")), 10, 7)[1]
+
+    response = client_for(make_account("bia")).post(
+        REDEEM, {"invite_code": f" {code}\n"}, format="json"
+    )
+
+    assert response.status_code == 200
 
 
 def test_the_eleventh_redeem_in_a_minute_is_throttled(
@@ -487,6 +639,21 @@ def test_the_same_account_redeeming_twice_at_once_joins_once(make_account: MakeA
         assert outcomes == ["ok", "ok"]
         invite.refresh_from_db()
         assert invite.uses == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_one_account_with_two_invites_at_once_joins_once(make_account: MakeAccount) -> None:
+    """Dois convites não se travam um ao outro: quem segura é a trava da comunidade."""
+    for n in range(10):
+        membership = owned(make_account(f"dona-{n}"))
+        first = services.create_invite(membership, 10, 7)[1]
+        second = services.create_invite(membership, 10, 7)[1]
+        bia = make_account(f"bia-{n}")
+
+        outcomes = run_together(redeeming(bia, first), redeeming(bia, second))
+
+        assert outcomes == ["ok", "ok"]
+        assert sum(i.uses for i in Invite.objects.filter(community=membership.community)) == 1
 
 
 @pytest.mark.django_db(transaction=True)
