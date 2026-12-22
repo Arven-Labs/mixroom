@@ -109,7 +109,7 @@ def revoke_invite(membership: Membership, invite_id: uuid.UUID) -> None:
     invite = Invite.objects.filter(pk=invite_id, community_id=membership.community_id)
     if not invite.exists():
         raise InviteNotFound
-    invite.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
+    invite.update(revoked_at=timezone.now())
 
 
 def redeem_invite(account: Account, code: str) -> Membership:
