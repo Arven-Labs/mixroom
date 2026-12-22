@@ -11,7 +11,7 @@ def has_free_seat(taken: int) -> bool:
 
 
 def has_free_place(in_team: int) -> bool:
-    return in_team < MAX_TEAM
+    return in_team <= MAX_TEAM
 
 
 def team_numbers(players: int) -> list[int]:
