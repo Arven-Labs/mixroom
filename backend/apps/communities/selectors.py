@@ -17,7 +17,7 @@ def usable_invites(community_id: uuid.UUID) -> QuerySet[Invite]:
         revoked_at__isnull=True,
         expires_at__gt=timezone.now(),
         uses__lt=F("max_uses"),
-    ).order_by("created_at", "pk")
+    )
 
 
 def memberships_of(account: Account) -> QuerySet[Membership]:
