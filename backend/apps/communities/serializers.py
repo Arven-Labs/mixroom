@@ -12,7 +12,7 @@ from .rules import (
 )
 
 # 16 bytes em base64 sem preenchimento (`secrets.token_urlsafe(16)`).
-INVITE_CODE_PATTERN = r"^[A-Za-z0-9_-]{22}\Z"
+INVITE_CODE_PATTERN = r"^[A-Za-z0-9_-]+\Z"
 
 
 class NewInviteSerializer(serializers.Serializer):
