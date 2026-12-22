@@ -169,7 +169,7 @@ def set_team(
     with transaction.atomic():
         lobby = _locked_manager(account, lobby_id)
         seats = LobbySeat.objects.filter(lobby=lobby)
-        seat = seats.filter(membership__account_id=account_id).first()
+        seat = LobbySeat.objects.filter(membership__account_id=account_id).first()
         if seat is None:
             raise SeatNotFound
         # Quem já está no time não ocupa outro lugar nele.
