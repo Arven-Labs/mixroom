@@ -2,6 +2,17 @@
 
 Mais recente no topo.
 
+### 2026-12-21 — Sessão 7 (sair, remover e banir membro, mixroom#101)
+
+- **Pedido:** a fatia do P-13. Produto da vez (anchor): nada.
+- **Decisões do dono:** banimento que só o dono desfaz; o dono não sai; dá para banir membro atual ou ex-membro; banido recebe `banned`; guardar por qual convite cada pessoa entrou. **Depois da revisão:** voltar para a comunidade não gasta uso do convite (antes um só membro o esgotava saindo e entrando). Tabela de testes aprovada antes da implementação.
+- **Feito:** sair, remover, banir, desbanir e listar banidos; 30 mudanças por minuto; `FormerMember` e migração `0003`; o lobby que fica vazio é apagado por um sinal (ADR 0005).
+- **Revisão:** `security-auditor`, `adversarial-reviewer` e `arquiteto`; nada crítico. O revisor achou três filtros que podiam sair sem teste cair (um banimento atingindo outras pessoas). Auditor e revisor releram depois da mudança dos usos.
+- **CI:** rodada vermelha `d6d7d85` (run 50954123180): 35 falharam, 145 passaram; **9 deles caíram por `ValueError` ou `IntegrityError`, não pela regra**, e são provados só pelas mutações. Implementação `e4a4954` (run 50956403377): 180. Reforços `0f5a4e1` (run 50957385392): 183, verdes de primeira. Usos: vermelho `1b04b26` (run 50958953312), 1 falhou; `1296076` (run 50959686471): 185. Base final `fe853dc` (run 50960572227): 187; os testes novos desse commit não tiveram rodada vermelha.
+- **Mutações** (PRs #102 a #132, fechados; base `fe853dc`): 31 de 31 derrubaram os testes previstos. #102, #123, #124 e #132 derrubaram testes a mais.
+- **Não verificado:** nenhum cliente real; a migração não foi aplicada sobre banco com dados nem revertida (reverter apaga os banimentos); o teste de impasse entre remover e resgatar depende de as transações se cruzarem (caiu na mutação #126, uma vez).
+- **Próximo:** P-01 (login pelo arven), P-02 (medir SSE) e o frontend; transferir dono e apagar comunidade não têm item próprio.
+
 ### 2026-12-21 — Sessão 6 (lobby sem tempo real, mixroom#65)
 
 - **Pedido:** a fatia seguinte às comunidades e convites. Produto da vez (anchor): nada.
