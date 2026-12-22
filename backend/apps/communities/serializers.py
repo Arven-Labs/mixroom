@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from .models import Invite, Membership
+from .models import FormerMember, Invite, Membership
 from .rules import (
     DEFAULT_INVITE_DAYS,
     DEFAULT_INVITE_USES,
@@ -50,6 +50,14 @@ class CommunitySerializer(serializers.ModelSerializer):
     class Meta:
         model = Membership
         fields = ["id", "name", "role"]
+
+
+class BanSerializer(serializers.ModelSerializer):
+    account_id = serializers.UUIDField()
+
+    class Meta:
+        model = FormerMember
+        fields = ["account_id", "banned_at"]
 
 
 class MemberSerializer(serializers.ModelSerializer):
