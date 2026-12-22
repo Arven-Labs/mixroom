@@ -44,7 +44,6 @@ class CommunityLobbiesView(PostThrottledView):
     throttle_scope = "lobby_create"
 
     def get(self, request: Request, community_id: uuid.UUID) -> Response:
-        _require_member(request, community_id)
         lobbies = selectors.lobbies_of(community_id)
         return Response(LobbySerializer(lobbies, many=True).data)
 
