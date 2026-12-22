@@ -39,8 +39,4 @@ class Migration(migrations.Migration):
             model_name='lobby',
             constraint=models.UniqueConstraint(fields=('community',), name='lobby_one_per_community'),
         ),
-        migrations.AddConstraint(
-            model_name='lobbyseat',
-            constraint=models.UniqueConstraint(fields=('lobby', 'membership'), name='lobby_seat_one_per_member'),
-        ),
     ]

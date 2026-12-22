@@ -37,12 +37,5 @@ class LobbySeat(models.Model):
     ready = models.BooleanField(default=False)
     joined_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["lobby", "membership"], name="lobby_seat_one_per_member"
-            ),
-        ]
-
     def __str__(self) -> str:
         return str(self.pk)
