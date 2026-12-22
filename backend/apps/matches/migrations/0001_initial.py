@@ -24,7 +24,7 @@ class Migration(migrations.Migration):
                 ('ended_at', models.DateTimeField(blank=True, null=True)),
                 ('map_name', models.CharField(blank=True, default='', max_length=32)),
                 ('score1', models.PositiveSmallIntegerField(blank=True, null=True)),
-                ('score2', models.PositiveSmallIntegerField(blank=True, null=True)),
+                ('score2', models.SmallIntegerField(blank=True, null=True)),
                 ('community', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='communities.community')),
                 ('started_by', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='+', to=settings.AUTH_USER_MODEL)),
             ],

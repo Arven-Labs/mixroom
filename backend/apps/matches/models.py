@@ -25,7 +25,7 @@ class Match(models.Model):
     ended_at = models.DateTimeField(null=True, blank=True)
     map_name = models.CharField(max_length=rules.MAX_MAP_LENGTH, blank=True, default="")
     score1 = models.PositiveSmallIntegerField(null=True, blank=True)
-    score2 = models.PositiveSmallIntegerField(null=True, blank=True)
+    score2 = models.SmallIntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [
