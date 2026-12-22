@@ -87,7 +87,7 @@ def create_invite(
 
     O papel é relido com a comunidade travada: o objeto de quem chama pode estar velho.
     """
-    code = secrets.token_urlsafe(16)
+    code = secrets.token_hex(11)
     with transaction.atomic():
         community = _lock_community(membership.community_id)
         if not Membership.objects.filter(pk=membership.pk, role=Role.OWNER).exists():
