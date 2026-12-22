@@ -361,6 +361,45 @@ def test_the_invite_of_origin_is_kept_on_entry_and_on_exit(
     assert FormerMember.objects.get(account=dani).left_at > left_first
 
 
+def uses(invite: Invite) -> int:
+    return Invite.objects.get(pk=invite.pk).uses
+
+
+def test_coming_back_does_not_spend_a_use(
+    house: House, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    dani = make_account("dani")
+    first, first_code = invite_to(house.community, max_uses=2)
+    second, second_code = invite_to(house.community)
+    client = client_for(dani)
+    assert redeem(client, first_code)[0] == 200
+
+    for code in (first_code, second_code):
+        services.leave(dani, house.community.pk)
+        assert redeem(client, code)[0] == 200
+
+    assert (uses(first), uses(second)) == (1, 0)
+    assert Membership.objects.get(account=dani).invite_id == second.pk
+    # O uso que sobrou é de outra pessoa; esgotado, o convite não serve nem para quem volta.
+    assert redeem(client_for(make_account("eva")), first_code)[0] == 200
+    services.leave(dani, house.community.pk)
+    assert redeem(client, first_code) == (409, {"code": "invite_exhausted"})
+
+
+def test_having_passed_through_another_community_still_spends_a_use(
+    house: House, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    dani, eva = make_account("dani"), make_account("eva")
+    other = services.create_community(dani, "Do Dani").community
+    add(other, eva)
+    services.leave(eva, other.pk)
+    invite, code = invite_to(house.community)
+
+    assert redeem(client_for(eva), code)[0] == 200
+
+    assert uses(invite) == 1
+
+
 # --- quem pode ---
 
 
