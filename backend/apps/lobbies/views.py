@@ -59,7 +59,7 @@ class LobbyActionView(APIView):
     """As quatro ações dividem um só limite, qualquer que seja o método."""
 
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "lobby_action"
+    throttle_scope = "lobby_create"
 
 
 class JoinView(LobbyActionView):
