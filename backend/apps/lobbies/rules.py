@@ -16,4 +16,4 @@ def has_free_place(in_team: int) -> bool:
 
 def team_numbers(players: int) -> list[int]:
     """Alternados: com número ímpar, o time 1 fica com a pessoa a mais."""
-    return [TEAMS[position % len(TEAMS)] for position in range(players)]
+    return [TEAMS[(position + 1) % len(TEAMS)] for position in range(players)]
