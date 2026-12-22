@@ -60,7 +60,7 @@ def _hash(code: str) -> str:
 
 
 def lock_community(community_id: uuid.UUID) -> Community:
-    """Só dentro de uma transação. Quem também trava um lobby pega a comunidade primeiro."""
+    """Só dentro de uma transação. Quem muda um pertencimento pega esta trava antes."""
     return Community.objects.select_for_update(no_key=True).get(pk=community_id)
 
 

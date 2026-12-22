@@ -1,7 +1,7 @@
 """Escrita: cada função abre a própria transação.
 
-Criar trava a comunidade; as outras ações travam o lobby. Nenhuma pega as duas; quem um dia
-pegar trava a comunidade primeiro. O pertencimento é lido depois da trava, em consulta própria.
+Toda escrita trava a comunidade, e só ela: quem muda um pertencimento com a mesma trava não
+corre contra o lobby, sem precisar conhecê-lo. O pertencimento é lido depois da trava.
 """
 
 import uuid
@@ -50,28 +50,38 @@ def _member(account: Account, community_id: uuid.UUID) -> Membership:
     return membership
 
 
-def _locked(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
-    """O ponto por onde toda ação passa: lobby travado e pertencimento de agora.
+def _locked_member(account: Account, community_id: uuid.UUID) -> Membership:
+    """Trava a comunidade e só então lê o pertencimento, em consulta própria."""
+    try:
+        lock_community(community_id)
+    except Community.DoesNotExist as error:
+        raise LobbyNotFound from error
+    return _member(account, community_id)
 
-    Lobby apagado enquanto se esperava a trava não volta na consulta.
+
+def _locked(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
+    """O ponto por onde toda ação passa: comunidade travada e o estado de agora.
+
+    A primeira leitura só descobre a comunidade, que um lobby nunca muda. O lobby é relido depois
+    da trava: pode ter sido encerrado durante a espera.
     """
-    lobby = Lobby.objects.select_for_update(no_key=True).filter(pk=lobby_id).first()
+    community_id = Lobby.objects.filter(pk=lobby_id).values_list("community_id", flat=True).first()
+    if community_id is None:
+        raise LobbyNotFound
+    membership = _locked_member(account, community_id)
+    lobby = Lobby.objects.filter(pk=lobby_id).first()
     if lobby is None:
         raise LobbyNotFound
-    return lobby, _member(account, lobby.community_id)
+    return lobby, membership
 
 
 def create_lobby(account: Account, community_id: uuid.UUID) -> Lobby:
     """Quem abre já ocupa a primeira vaga."""
     with transaction.atomic():
-        try:
-            community = lock_community(community_id)
-        except Community.DoesNotExist as error:
-            raise LobbyNotFound from error
-        membership = _member(account, community.pk)
-        if Lobby.objects.filter(community=community).exists():
+        membership = _locked_member(account, community_id)
+        if Lobby.objects.filter(community_id=community_id).exists():
             raise LobbyAlreadyOpen
-        lobby = Lobby.objects.create(community=community, created_by=account)
+        lobby = Lobby.objects.create(community_id=community_id, created_by=account)
         LobbySeat.objects.create(lobby=lobby, membership=membership)
     return lobby
 

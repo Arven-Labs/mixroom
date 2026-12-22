@@ -11,7 +11,7 @@ class Lobby(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     community = models.ForeignKey(
-        "communities.Community", on_delete=models.CASCADE, related_name="lobbies"
+        "communities.Community", on_delete=models.CASCADE, related_name="+"
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
