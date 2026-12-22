@@ -126,10 +126,10 @@ def redeem_invite(account: Account, code: str) -> Membership:
             raise InviteRevoked
         if rules.is_expired(invite.expires_at, timezone.now()):
             raise InviteExpired
-        if rules.is_used_up(invite.uses, invite.max_uses):
-            raise InviteExhausted
         if not rules.has_room(Membership.objects.filter(community=community).count()):
             raise CommunityFull
+        if rules.is_used_up(invite.uses, invite.max_uses):
+            raise InviteExhausted
         membership = Membership.objects.create(
             community=community, account=account, role=Role.MEMBER
         )
