@@ -5,6 +5,9 @@ Ordem das travas, para não haver impasse: conta; e convite antes de comunidade.
 A saída de um membro grava o convite de origem com a comunidade travada, e o Postgres pede
 `KEY SHARE` nesse convite, na ordem contrária à do resgate. Não há impasse porque o resgate trava
 o convite com `no_key=True`, compatível com `KEY SHARE`: não tire isso.
+
+Reler depois da trava só vale em `READ COMMITTED`, o padrão: a linha travada nunca muda, então um
+isolamento mais forte não daria conflito e leria o estado de antes (um banido entraria).
 """
 
 import hashlib

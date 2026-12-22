@@ -246,10 +246,53 @@ def test_a_banned_person_cannot_use_any_invite(
 
     assert house.bia.pk not in members(house.community)
     assert list(Invite.objects.values_list("uses", flat=True)) == [0, 0]
+    # O banimento é só dessa pessoa: outra entra pelo mesmo convite.
+    assert redeem(client_for(make_account("eva")), first_code)[0] == 200
     # O banimento é desta comunidade.
     dani = make_account("dani")
     other = services.create_community(dani, "Do Dani").community
     assert redeem(banned, invite_to(other)[1])[0] == 200
+
+
+def test_a_ban_and_its_lifting_touch_one_person_in_one_community(
+    house: House, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    dani = make_account("dani")
+    other = services.create_community(dani, "Do Dani").community
+    add(other, house.bia)
+    services.ban(dani, other.pk, house.bia.pk)
+    services.leave(house.caio, house.community.pk)
+    services.leave(house.bia, house.community.pk)
+    owner = client_for(house.ana)
+
+    owner.put(ban_url(house.community.pk, house.bia.pk))
+
+    assert former(house.community, house.caio) == [(None, False)]
+    # Haver ex-membro não torna banível quem nunca foi daqui.
+    assert answer(owner.put(ban_url(house.community.pk, uuid.uuid4()))) == NOT_FOUND
+
+    owner.put(ban_url(house.community.pk, house.caio.pk))
+    owner.delete(ban_url(house.community.pk, house.bia.pk))
+
+    assert former(house.community, house.bia) == [(None, False)]
+    assert former(house.community, house.caio) == [(None, True)]
+    assert former(other, house.bia) == [(None, True)]
+
+
+def test_the_list_of_bans_comes_in_the_order_they_happened(
+    house: House, client_for: ClientFor
+) -> None:
+    services.ban(house.ana, house.community.pk, house.caio.pk)
+    services.ban(house.ana, house.community.pk, house.bia.pk)
+
+    listed = client_for(house.ana).get(bans_url(house.community.pk)).json()
+
+    assert [item["account_id"] for item in listed] == [str(house.caio.pk), str(house.bia.pk)]
+    dates = [datetime.fromisoformat(item["banned_at"]) for item in listed]
+    assert dates == [
+        banned_at(house.community, house.caio),
+        banned_at(house.community, house.bia),
+    ]
 
 
 def test_banning_again_keeps_the_first_date(house: House, client_for: ClientFor) -> None:
@@ -390,7 +433,8 @@ def test_the_lobby_left_with_nobody_is_deleted(
 ) -> None:
     dani = make_account("dani")
     other = services.create_community(dani, "Do Dani").community
-    elsewhere = lobbies.create_lobby(dani, other.pk)
+    # Sem vaga nenhuma, direto no banco: só o filtro por comunidade o poupa.
+    elsewhere = Lobby.objects.create(community=other, created_by=dani)
     lobbies.create_lobby(house.bia, house.community.pk)
 
     out = {
@@ -410,7 +454,8 @@ def test_the_lobby_with_someone_left_stays(house: House) -> None:
     services.remove_member(house.ana, house.community.pk, house.bia.pk)
 
     assert Lobby.objects.filter(pk=lobby.pk).exists()
-    assert LobbySeat.objects.filter(lobby=lobby).count() == 1
+    seats = LobbySeat.objects.filter(lobby=lobby)
+    assert [seat.membership.account_id for seat in seats] == [house.caio.pk]
     with pytest.raises(lobbies.LobbyNotFound):
         lobbies.set_ready(house.bia, lobby.pk, True)
 
@@ -425,7 +470,7 @@ def test_nothing_is_undone_halfway_if_the_lobby_fails(
     def broken(community_id: uuid.UUID) -> None:
         raise RuntimeError("lobby quebrado")
 
-    monkeypatch.setattr(lobbies, "drop_empty_lobby", broken, raising=False)
+    monkeypatch.setattr(lobbies, "drop_empty_lobby", broken)
 
     with pytest.raises(RuntimeError):
         services.remove_member(house.ana, house.community.pk, house.bia.pk)
@@ -563,6 +608,24 @@ def test_what_changes_while_waiting_is_read_again(
     waited, outcomes = behind_the_community_lock(community, calls[action], changes[change])
 
     assert (waited, outcomes) == (True, [refusal])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_ban_that_waited_also_removes_who_came_back_meanwhile(
+    make_account: MakeAccount,
+) -> None:
+    house = House(make_account)
+    services.leave(house.bia, house.community.pk)
+
+    waited, outcomes = behind_the_community_lock(
+        house.community.pk,
+        banning(house, house.bia),
+        lambda: add(house.community, house.bia),
+    )
+
+    assert (waited, outcomes) == (True, ["ok"])
+    assert house.bia.pk not in members(house.community)
+    assert banned_at(house.community, house.bia) is not None
 
 
 @pytest.mark.django_db(transaction=True)

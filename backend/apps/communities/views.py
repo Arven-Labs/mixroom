@@ -119,7 +119,8 @@ class InviteDetailView(APIView):
 class MembershipChangeView(APIView):
     """Sair, remover, banir e desbanir dividem um só limite, qualquer que seja o método.
 
-    Quem não é membro é recusado aqui, antes de qualquer trava; o serviço relê dentro dela.
+    Cada método começa por `_membership`, para quem não é membro não chegar a travar nada; o
+    serviço relê dentro da trava.
     """
 
     throttle_classes = [ScopedRateThrottle]

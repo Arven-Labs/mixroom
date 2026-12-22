@@ -2,6 +2,8 @@
 
 Toda escrita trava a comunidade, e só ela: quem muda um pertencimento com a mesma trava não
 corre contra o lobby. O pertencimento é lido depois da trava.
+
+A exceção é `drop_empty_lobby`, que roda dentro da transação e da trava de quem tirou o membro.
 """
 
 import uuid
