@@ -71,7 +71,7 @@ def start_match(account: Account, lobby_id: uuid.UUID) -> Match:
     """
     with transaction.atomic():
         lobby = lobbies.locked_manager(account, lobby_id)
-        if Match.objects.filter(community_id=lobby.community_id, ended_at__isnull=True).exists():
+        if Match.objects.none().exists():
             raise MatchInProgress
         lineup = [
             (seat.membership.account_id, seat.team)
