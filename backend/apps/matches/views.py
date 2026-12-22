@@ -74,7 +74,7 @@ class ResultView(MatchActionView):
         return Response(MatchSerializer(match).data)
 
 
-class CancelView(MatchActionView):
+class CancelView(APIView):
     def post(self, request: Request, match_id: uuid.UUID) -> Response:
         with _refusals():
             services.cancel_match(cast(Account, request.user), match_id)
