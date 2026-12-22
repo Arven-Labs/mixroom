@@ -49,7 +49,7 @@ def _locked(account: Account, match_id: uuid.UUID) -> tuple[Match, Membership]:
 
     A primeira leitura só descobre a comunidade, que uma partida nunca muda.
     """
-    community_id = Match.objects.filter(pk=match_id).values_list("community_id", flat=True).first()
+    community_id = Match.objects.values_list("community_id", flat=True).first()
     if community_id is None:
         raise MatchNotFound
     try:
