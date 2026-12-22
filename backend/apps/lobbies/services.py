@@ -167,9 +167,11 @@ def set_team(
 ) -> Lobby:
     """Põe, move ou tira (`None`) quem está sentado."""
     with transaction.atomic():
+        seat = LobbySeat.objects.filter(
+            lobby_id=lobby_id, membership__account_id=account_id
+        ).first()
         lobby = _locked_manager(account, lobby_id)
         seats = LobbySeat.objects.filter(lobby=lobby)
-        seat = seats.filter(membership__account_id=account_id).first()
         if seat is None:
             raise SeatNotFound
         # Quem já está no time não ocupa outro lugar nele.
