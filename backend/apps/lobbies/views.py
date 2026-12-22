@@ -87,7 +87,7 @@ class ReadyView(LobbyActionView):
         return Response(LobbySerializer(lobby).data)
 
 
-class ShuffleView(LobbyActionView):
+class ShuffleView(APIView):
     def post(self, request: Request, lobby_id: uuid.UUID) -> Response:
         with _refusals():
             lobby = services.shuffle_teams(cast(Account, request.user), lobby_id)
