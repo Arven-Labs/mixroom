@@ -13,7 +13,7 @@ def history_of(community_id: uuid.UUID) -> tuple[list[Match], bool]:
     """
     found = list(
         Match.objects.filter(community_id=community_id)
-        .order_by("-started_at", "-pk")
+        .order_by("started_at", "pk")
         .prefetch_related("players")[: rules.HISTORY_SIZE + 1]
     )
     return found[: rules.HISTORY_SIZE], len(found) > rules.HISTORY_SIZE
