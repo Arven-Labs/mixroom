@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Account
 from apps.communities import services as communities
 from apps.communities.models import Membership, Role
-from apps.lobbies import services
+from apps.lobbies import rules, services
 from apps.lobbies.models import Lobby, LobbySeat
 from tests import concurrency
 from tests.concurrency import behind_the_community_lock
@@ -140,8 +140,10 @@ def test_shuffling_leaves_who_is_ready_alone(table: Table) -> None:
 
 def test_a_person_is_put_moved_and_taken_out(table: Table, client_for: ClientFor) -> None:
     seat_three(table)
+    services.set_ready(table.caio, table.lobby.pk, True)
     owner = client_for(table.ana)
     url = team_url(table.lobby.pk, table.caio.pk)
+    ready = LobbySeat.objects.filter(ready=True).values_list("membership__account_id", flat=True)
 
     for team in (2, 1, None):
         response = owner.put(url, {"team": team}, format="json")
@@ -154,6 +156,44 @@ def test_a_person_is_put_moved_and_taken_out(table: Table, client_for: ClientFor
         }
         shown = {s["account_id"]: s["team"] for s in response.json()["seats"]}
         assert shown[str(table.caio.pk)] == team
+        assert list(ready.all()) == [table.caio.pk]
+
+
+def test_the_teams_of_one_community_ignore_the_others(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    dani = make_account("dani")
+    community = community_of(dani, name="Do Dani")
+    other = services.create_lobby(dani, community.pk)
+    five = [make_account(f"dani-{n}") for n in range(5)]
+    for account in five:
+        Membership.objects.create(community=community, account=account, role=Role.MEMBER)
+        services.join(account, other.pk)
+    put_in(other.pk, 1, *five)
+    before = teams(other.pk)
+    seat_three(table)
+    client = client_for(table.bia)
+
+    moved = client.put(team_url(table.lobby.pk, table.bia.pk), {"team": 1}, format="json")
+    shuffled = client.post(shuffle_url(table.lobby.pk))
+
+    assert (moved.status_code, shuffled.status_code) == (200, 200)
+    assert sizes(table.lobby.pk) == (2, 1, 0)
+    assert teams(other.pk) == before
+
+
+def test_taking_someone_out_does_not_count_who_has_no_team(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    fill(table, make_account, 7)
+    put_in(table.lobby.pk, 1, table.bia)
+
+    response = client_for(table.bia).put(
+        team_url(table.lobby.pk, table.bia.pk), {"team": None}, format="json"
+    )
+
+    assert response.status_code == 200
+    assert sizes(table.lobby.pk) == (0, 0, 7)
 
 
 @pytest.mark.parametrize("full", [1, 2])
@@ -374,6 +414,40 @@ def test_a_target_who_left_while_the_move_waited_is_not_found(make_account: Make
     )
 
     assert (waited, outcomes) == (True, ["SeatNotFound"])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_shuffle_that_waited_splits_who_is_seated_now(make_account: MakeAccount) -> None:
+    table = Table(make_account)
+    seat_three(table)
+    late = [
+        Membership.objects.create(
+            community=table.community, account=make_account(name), role=Role.MEMBER
+        )
+        for name in ("dani", "eva")
+    ]
+
+    def change() -> None:
+        LobbySeat.objects.filter(membership__account=table.caio).delete()
+        for membership in late:
+            LobbySeat.objects.create(lobby=table.lobby, membership=membership)
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.shuffle_teams(table.bia, table.lobby.pk),
+        change,
+    )
+
+    assert (waited, outcomes) == (True, ["ok"])
+    assert sizes(table.lobby.pk) == (2, 2, 0)
+
+
+# --- o que as regras garantem ---
+
+
+def test_a_full_lobby_fits_in_the_two_teams() -> None:
+    # O sorteio não confere o teto do time: é esta conta que o garante.
+    assert rules.MAX_SEATS == len(rules.TEAMS) * rules.MAX_TEAM
 
 
 # --- o que o banco garante ---
