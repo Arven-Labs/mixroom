@@ -14,8 +14,4 @@ def lobbies_of(community_id: uuid.UUID) -> QuerySet[Lobby]:
 
 def seats_of(lobby: Lobby) -> QuerySet[LobbySeat]:
     """Na ordem de chegada."""
-    return (
-        LobbySeat.objects.filter(lobby=lobby)
-        .select_related("membership")
-        .order_by("joined_at", "pk")
-    )
+    return LobbySeat.objects.filter(lobby=lobby).select_related("membership")
