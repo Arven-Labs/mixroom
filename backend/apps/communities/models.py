@@ -61,6 +61,10 @@ class Membership(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="memberships"
     )
     role = models.CharField(max_length=16, choices=Role.choices)
+    # Por qual convite entrou. A dona não entra por convite.
+    invite = models.ForeignKey(
+        Invite, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     joined_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -77,6 +81,23 @@ class Membership(models.Model):
                 condition=models.Q(role__in=Role.values), name="membership_role_known"
             ),
         ]
+
+    def __str__(self) -> str:
+        return str(self.pk)
+
+
+class FormerMember(models.Model):
+    """Quem já saiu da comunidade alguma vez (pode ter voltado). O banimento é um estado dela."""
+
+    community = models.ForeignKey(Community, on_delete=models.CASCADE, related_name="+")
+    account = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    invite = models.ForeignKey(
+        Invite, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    left_at = models.DateTimeField()
+    banned_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self) -> str:
         return str(self.pk)

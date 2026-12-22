@@ -47,8 +47,20 @@ class CommunityFull(CommunityError):
     code = "community_full"
 
 
+class OwnerCannotLeave(CommunityError):
+    code = "owner_cannot_leave"
+
+
+class Banned(CommunityError):
+    code = "banned"
+
+
 class NotOwner(Exception):
     pass
+
+
+class MemberNotFound(Exception):
+    """Sem código próprio: responde como qualquer coisa que não existe."""
 
 
 class InviteNotFound(Exception):
@@ -111,6 +123,22 @@ def revoke_invite(membership: Membership, invite_id: uuid.UUID) -> None:
     if not invite.exists():
         raise InviteNotFound
     invite.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
+
+
+def leave(account: Account, community_id: uuid.UUID) -> None:
+    return None
+
+
+def remove_member(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
+    return None
+
+
+def ban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
+    return None
+
+
+def unban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
+    return None
 
 
 def redeem_invite(account: Account, code: str) -> Membership:
