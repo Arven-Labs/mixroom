@@ -188,7 +188,7 @@ def ban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
         former = FormerMember.objects.filter(community_id=community_id, account_id=account_id)
         if not former.exists():
             raise MemberNotFound
-        former.filter(banned_at__isnull=True).update(banned_at=timezone.now())
+        former.update(banned_at=timezone.now())
 
 
 def unban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
