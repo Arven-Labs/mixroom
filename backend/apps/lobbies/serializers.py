@@ -12,7 +12,7 @@ class ReadySerializer(serializers.Serializer):
 
 class TeamSerializer(serializers.Serializer):
     team = serializers.IntegerField(
-        min_value=min(rules.TEAMS), max_value=max(rules.TEAMS), allow_null=True
+        min_value=min(rules.TEAMS), max_value=max(rules.TEAMS), allow_null=False
     )
 
 
