@@ -230,7 +230,7 @@ def redeem_invite(account: Account, code: str) -> Membership:
             community=community, account=account, role=Role.MEMBER, invite=invite
         )
         # O uso conta pessoas: quem já passou por aqui não gasta de novo.
-        if not FormerMember.objects.filter(community=community, account=account).exists():
+        if not FormerMember.objects.filter(community=community).exists():
             invite.uses += 1
             invite.save(update_fields=["uses"])
     return membership
