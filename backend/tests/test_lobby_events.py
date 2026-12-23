@@ -470,16 +470,17 @@ def test_sixth_stream_of_the_same_account_is_refused_and_closing_frees_the_slot(
             responses.append(response)
 
         refused = await client.get(events_url(table.lobby.pk))
-        assert (refused.status_code, refused.json()) == (429, {"code": "too_many_streams"})
+        assert refused.status_code == 429
+        assert refused.json() == {"code": "too_many_streams"}
         assert len(realtime.hub._subscribers[table.lobby.pk]) == 5
 
-        await close_stream(responses.pop(0))
+        responses.pop(0).close()
         reopened = streaming(await client.get(events_url(table.lobby.pk)))
         assert reopened.status_code == 200
         assert (await next_event(reopened))["lobby"]["id"] == str(table.lobby.pk)
 
         for response in [*responses, reopened]:
-            await close_stream(response)
+            response.close()
 
     run(scenario)
 
@@ -500,10 +501,11 @@ def test_account_cap_counts_streams_in_different_lobbies(table: Table) -> None:
                 responses.append(response)
 
         refused = await client.get(events_url(table.lobby.pk))
-        assert (refused.status_code, refused.json()) == (429, {"code": "too_many_streams"})
+        assert refused.status_code == 429
+        assert refused.json() == {"code": "too_many_streams"}
 
         for response in responses:
-            await close_stream(response)
+            response.close()
 
     run(scenario)
 
@@ -528,14 +530,15 @@ def test_lobby_cap_refuses_the_third_stream_and_other_lobby_still_opens(
 
         caio = await logged_in(table.caio)
         refused = await caio.get(events_url(table.lobby.pk))
-        assert (refused.status_code, refused.json()) == (429, {"code": "too_many_streams"})
+        assert refused.status_code == 429
+        assert refused.json() == {"code": "too_many_streams"}
 
         elsewhere = streaming(await ana.get(events_url(other_lobby.pk)))
         assert elsewhere.status_code == 200
         assert (await next_event(elsewhere))["lobby"]["id"] == str(other_lobby.pk)
 
         for response in [*responses, elsewhere]:
-            await close_stream(response)
+            response.close()
 
     run(scenario)
 
@@ -546,6 +549,8 @@ def test_process_cap_refuses_members_after_authorization_and_frees_a_slot(
 ) -> None:
     monkeypatch.setattr(settings, "SSE_MAX_STREAMS", 1, raising=False)
     outsider = make_account("outro")
+    other_community = communities.create_community(table.bia, "Outra").community
+    other_lobby = services.create_lobby(table.bia, other_community.pk)
 
     async def scenario() -> None:
         ana = await logged_in(table.ana)
@@ -558,16 +563,87 @@ def test_process_cap_refuses_members_after_authorization_and_frees_a_slot(
         assert (denied.status_code, denied.json()) == (404, {"code": "not_found"})
 
         bia = await logged_in(table.bia)
-        refused = await bia.get(events_url(table.lobby.pk))
-        assert (refused.status_code, refused.json()) == (429, {"code": "too_many_streams"})
+        refused = await bia.get(events_url(other_lobby.pk))
+        assert refused.status_code == 429
+        assert refused.json() == {"code": "too_many_streams"}
 
-        await close_stream(opened)
-        reopened = streaming(await bia.get(events_url(table.lobby.pk)))
+        opened.close()
+        reopened = streaming(await bia.get(events_url(other_lobby.pk)))
         assert reopened.status_code == 200
-        assert (await next_event(reopened))["lobby"]["id"] == str(table.lobby.pk)
-        await close_stream(reopened)
+        assert (await next_event(reopened))["lobby"]["id"] == str(other_lobby.pk)
+        reopened.close()
 
     run(scenario)
+
+
+def test_closed_stream_keeps_slot_counted_until_response_releases(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "SSE_MAX_STREAMS", 1, raising=False)
+    lobby_id, community_id = uuid.uuid4(), uuid.uuid4()
+    account_id = uuid.uuid4()
+
+    async def scenario() -> None:
+        hub = realtime.Hub(load=_returning({"id": "lobby"}), members=_all_members, sleep=no_sleep)
+        subscriber = hub.subscribe(lobby_id, community_id, account_id)
+        try:
+            hub._close_member(community_id, account_id)
+            with pytest.raises(realtime.TooManyStreams):
+                hub.subscribe(lobby_id, community_id, uuid.uuid4())
+            hub.unsubscribe(subscriber)
+            replacement = hub.subscribe(lobby_id, community_id, uuid.uuid4())
+            assert replacement is not subscriber
+        finally:
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_lobby_closed_keeps_slot_counted_until_the_stream_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "SSE_MAX_STREAMS", 1, raising=False)
+    lobby_id, community_id, account_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    async def scenario() -> None:
+        hub = realtime.Hub(load=_returning({"id": "lobby"}), members=_all_members, sleep=no_sleep)
+        subscriber = hub.subscribe(lobby_id, community_id, account_id)
+        stream = hub.messages(subscriber)
+        try:
+            await asyncio.wait_for(anext(stream), 2.0)
+            hub._close_lobby(lobby_id)
+            with pytest.raises(realtime.TooManyStreams):
+                hub.subscribe(lobby_id, community_id, uuid.uuid4())
+            assert await asyncio.wait_for(anext(stream), 2.0) == b'data: {"lobby":null}\n\n'
+            with pytest.raises(StopAsyncIteration):
+                await anext(stream)
+            replacement = hub.subscribe(lobby_id, community_id, uuid.uuid4())
+            assert replacement is not subscriber
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_deadline_counts_from_subscribe_not_first_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "SSE_STREAM_MAX_SECONDS", 1, raising=False)
+    lobby_id, community_id, account_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    async def scenario() -> None:
+        hub = realtime.Hub(load=_returning({"id": "lobby"}), members=_all_members, sleep=no_sleep)
+        try:
+            subscriber = hub.subscribe(lobby_id, community_id, account_id)
+            await asyncio.sleep(1.1)
+            stream = hub.messages(subscriber)
+            with pytest.raises(StopAsyncIteration):
+                await asyncio.wait_for(anext(stream), 0.5)
+        finally:
+            await hub.shutdown()
+
+    asyncio.run(scenario())
 
 
 @pytest.mark.django_db(transaction=True)
@@ -579,9 +655,9 @@ def test_deadline_ends_stream_without_null_and_frees_the_slot(
 
     async def scenario() -> None:
         client = await logged_in(table.caio)
+        started = asyncio.get_running_loop().time()
         response = streaming(await client.get(events_url(table.lobby.pk)))
         assert response.status_code == 200
-        started = asyncio.get_running_loop().time()
         assert (await next_event(response))["lobby"]["id"] == str(table.lobby.pk)
         with pytest.raises(StopAsyncIteration):
             await asyncio.wait_for(next_event(response), 3.0)
@@ -601,15 +677,15 @@ def test_deadline_ends_stream_without_null_and_frees_the_slot(
 def test_deadline_is_total_and_keeps_events_and_pings_before_it(
     table: Table, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(settings, "SSE_STREAM_MAX_SECONDS", 3, raising=False)
+    monkeypatch.setattr(settings, "SSE_STREAM_MAX_SECONDS", 4, raising=False)
     monkeypatch.setattr(realtime, "PING_SECONDS", 0.1)
 
     async def scenario() -> None:
         watcher = await logged_in(table.caio)
+        started = asyncio.get_running_loop().time()
         response = streaming(await watcher.get(events_url(table.lobby.pk)))
         assert response.status_code == 200
         stream = cast(AsyncIterator[bytes], response.streaming_content)
-        started = asyncio.get_running_loop().time()
         chunks: list[bytes] = []
 
         async def consume() -> None:
@@ -618,7 +694,7 @@ def test_deadline_is_total_and_keeps_events_and_pings_before_it(
 
         consumer = asyncio.create_task(consume())
         await _wait_until(lambda: bool(chunks) and chunks[0].startswith(b"data: "))
-        await asyncio.sleep(1.5)
+        await asyncio.sleep(2.0)
 
         actor = await logged_in(table.bia)
         answer = await actor.put(
@@ -628,9 +704,9 @@ def test_deadline_is_total_and_keeps_events_and_pings_before_it(
             headers=CSRF_HEADERS,
         )
         assert answer.status_code == 200
-        await asyncio.wait_for(consumer, 6.0)
+        await asyncio.wait_for(consumer, 8.0)
         elapsed = asyncio.get_running_loop().time() - started
-        assert 3.0 <= elapsed < 4.2
+        assert 4.0 <= elapsed < 5.6
 
         assert b": ping\n\n" in chunks
         events = [
@@ -655,6 +731,7 @@ def test_reconnect_after_deadline_reauthorizes(
     table: Table, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "SSE_STREAM_MAX_SECONDS", 1, raising=False)
+    services.join(table.caio, table.lobby.pk)
 
     async def scenario() -> None:
         bia = await logged_in(table.bia)
@@ -662,7 +739,7 @@ def test_reconnect_after_deadline_reauthorizes(
         assert (await next_event(first))["lobby"]["id"] == str(table.lobby.pk)
         with pytest.raises(StopAsyncIteration):
             await asyncio.wait_for(next_event(first), 3.0)
-        await close_stream(first)
+        first.close()
 
         await sync_to_async(communities.remove_member, thread_sensitive=True)(
             table.ana, table.community.pk, table.bia.pk
@@ -674,7 +751,7 @@ def test_reconnect_after_deadline_reauthorizes(
         allowed = streaming(await caio.get(events_url(table.lobby.pk)))
         assert allowed.status_code == 200
         assert (await next_event(allowed))["lobby"]["id"] == str(table.lobby.pk)
-        await close_stream(allowed)
+        allowed.close()
 
     run(scenario)
 
@@ -689,7 +766,6 @@ def test_sse_limit_defaults_and_env_validation(monkeypatch: pytest.MonkeyPatch) 
     for name, _, _ in cases:
         monkeypatch.delenv(name, raising=False)
     assert [read() for _, read, _ in cases] == [250, 5, 50, 600]
-    assert [getattr(settings, name) for name, _, _ in cases] == [250, 5, 50, 600]
 
     for name, read, maximum in cases:
         for good in ("1", str(maximum)):
@@ -700,6 +776,49 @@ def test_sse_limit_defaults_and_env_validation(monkeypatch: pytest.MonkeyPatch) 
             with pytest.raises(ImproperlyConfigured):
                 read()
         monkeypatch.delenv(name, raising=False)
+
+
+def test_settings_load_sse_limits_from_env() -> None:
+    backend = Path(__file__).resolve().parent.parent
+    env = os.environ.copy()
+    env.update(
+        {
+            "SSE_MAX_STREAMS": "7",
+            "SSE_MAX_STREAMS_PER_ACCOUNT": "3",
+            "SSE_MAX_STREAMS_PER_LOBBY": "9",
+            "SSE_STREAM_MAX_SECONDS": "11",
+        }
+    )
+    code = (
+        "from config.settings import base; "
+        "print(base.SSE_MAX_STREAMS, base.SSE_MAX_STREAMS_PER_ACCOUNT, "
+        "base.SSE_MAX_STREAMS_PER_LOBBY, base.SSE_STREAM_MAX_SECONDS)"
+    )
+    loaded = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code],
+        cwd=backend,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert loaded.returncode == 0, loaded.stderr
+    assert loaded.stdout.strip() == "7 3 9 11"
+
+    env["SSE_STREAM_MAX_SECONDS"] = "0"
+    refused = subprocess.run(
+        [sys.executable, "-c", "from config.settings import base"],
+        cwd=backend,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert refused.returncode != 0
+    assert "ImproperlyConfigured" in refused.stderr
+    assert "SSE_STREAM_MAX_SECONDS" in refused.stderr
 
 
 # --- configuração do pool (P-37) ---
