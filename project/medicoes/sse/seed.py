@@ -38,7 +38,13 @@ def main(people: int, out: str) -> None:
         for account in accounts:
             client = Client()
             client.force_login(account)
-            seats.append({"session": client.cookies["sessionid"].value, "lobby": str(lobby.pk)})
+            seats.append(
+                {
+                    "session": client.cookies["sessionid"].value,
+                    "lobby": str(lobby.pk),
+                    "account": str(account.pk),
+                }
+            )
     with open(out, "w") as file:
         json.dump(seats, file)
     print(f"{len(seats)} pessoas em {people // LOBBY_SIZE} lobbies")

@@ -57,7 +57,11 @@ docker network create "$NET" >/dev/null
     echo "RAM: $(free -h | awk '/^Mem/{print $2}')"
     echo "kernel: $(uname -r)"
     echo "imagens: $PY $PG"
-    echo "uvicorn: 1 worker por réplica, 2 réplicas; Postgres na configuração padrão"
+    echo "uvicorn: 1 worker por réplica, 2 réplicas, sem uvloop; CONN_MAX_AGE padrão; sem pool"
+    echo "Postgres: imagem oficial, sem ajuste; a aplicação entra como superusuário"
+    docker run --rm "${MOUNTS[@]}" "$PY" /venv/bin/pip freeze 2>/dev/null |
+        grep -iE '^(django|uvicorn|psycopg|asgiref|h11)' | tr '\n' ' '
+    echo
 } | tee "$OUT/ambiente.txt"
 
 wait_for() {
@@ -71,13 +75,14 @@ wait_for() {
 
 for close in $CLOSE; do
     for n in $NS; do
-        for scenario in idle steady burst; do
+        for scenario in idle steady burst reconnect; do
             tag="close$close-n$n-$scenario"
             docker rm -f mixroom-sse-db mixroom-sse-a mixroom-sse-b >/dev/null 2>&1 || true
             docker run -d --name mixroom-sse-db --network "$NET" -e POSTGRES_USER=mixroom \
                 -e POSTGRES_PASSWORD="$PASS" -e POSTGRES_DB=mixroom "$PG" >/dev/null
             # Pela rede: a subida inicial do Postgres só escuta no socket local.
             wait_for docker exec mixroom-sse-db pg_isready -h 127.0.0.1 -U mixroom
+            echo "max_connections: $(docker exec mixroom-sse-db psql -U mixroom -tAc 'show max_connections')"
             timeout 600 docker run --rm --name mixroom-sse-load "${RUN[@]}" "$PY" \
                 /venv/bin/python /bench/seed.py "$n" /out/sessoes.json
             for replica in a b; do

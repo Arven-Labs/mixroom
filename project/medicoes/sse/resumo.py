@@ -33,21 +33,23 @@ def samples(path: Path) -> dict[str, dict[str, float]]:
 out = Path(sys.argv[1])
 print(
     "| close_db | N | cenário | conectadas | entregas | p50 ms | p95 ms | máx ms | PUT p95 ms |"
-    " erros | conexões PG (pico) | RAM réplica MiB (a/b) | CPU réplica % (a/b) |"
-    " CPU gerador/PG % | threads (a/b) |"
+    " erros | telas velhas | conexões PG (maior amostra) | RAM réplica MiB (a/b) |"
+    " CPU réplica % (a/b) | CPU gerador/PG % | threads (a/b) |"
 )
-print("|" + "---|" * 15)
+print("|" + "---|" * 16)
 for load in sorted(out.glob("*.load")):
     tag = load.stem
     close, n, scenario = tag.split("-")
     lines = [line for line in load.read_text().splitlines() if line.startswith("RESULT ")]
     if not lines:
-        print(f"| {close[5:]} | {n[1:]} | {scenario} | sem resultado |" + " |" * 11)
+        print(f"| {close[5:]} | {n[1:]} | {scenario} | sem resultado |" + " |" * 12)
         continue
     r = json.loads(lines[0].removeprefix("RESULT "))
     s = samples(out / f"{tag}.stats")
     pg = [int(x) for x in (out / f"{tag}.pg").read_text().split() if x.isdigit()]
-    errors = {**r["connect_errors"], **r["put_errors"]}
+    # O mesmo texto de erro aparece nos dois: sem o prefixo, um apagaria o outro.
+    errors = {f"SSE {k}": v for k, v in r["connect_errors"].items()}
+    errors |= {f"PUT {k}": v for k, v in r["put_errors"].items()}
     if r["dropped"]:
         errors["caíram"] = r["dropped"]
     if r["duplicates"]:
@@ -59,7 +61,8 @@ for load in sorted(out.glob("*.load")):
     print(
         f"| {close[5:]} | {r['n']} | {scenario} | {r['connected']} |"
         f" {r['received']}/{r['expected']} | {r['p50_ms']} | {r['p95_ms']} | {r['max_ms']} |"
-        f" {r['put_p95_ms']} | {errors or '-'} | {max(pg, default='?')} | {pair('mem')} |"
+        f" {r['put_p95_ms']} | {errors or '-'} | {r['stale']} | {max(pg, default='?')} |"
+        f" {pair('mem')} |"
         f" {pair('cpu')} | {s.get('load', {}).get('cpu', 0):.0f}/{s.get('db', {}).get('cpu', 0):.0f} |"
         f" {pair('threads')} |"
     )

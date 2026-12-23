@@ -1,7 +1,10 @@
 """Gerador de carga: N conexões SSE e "prontos" pela rota real. Só biblioteca padrão.
 
-Uso (pelo run.sh): python load.py <sessoes.json> <n> <idle|steady|burst> <host:porta,host:porta>
+Uso (pelo run.sh):
+  python load.py <sessoes.json> <n> <idle|steady|burst|reconnect> <host:porta,host:porta>
 Imprime uma linha `RESULT {json}`. O relógio do envio e o da chegada são o mesmo (este processo).
+`reconnect` abre as N conexões de uma vez; os outros, no máximo 50 por vez.
+`stale` conta as telas cuja última mensagem não bate com o último "pronto" aceito de alguém do lobby.
 """
 
 import asyncio
@@ -31,6 +34,8 @@ class State:
         self.connect_errors: dict[str, int] = {}
         self.dropped = 0
         self.duplicates = 0
+        self.last: dict[int, dict] = {}
+        self.final: dict[str, bool] = {}
 
 
 def count(errors: dict[str, int], key: str) -> None:
@@ -67,6 +72,7 @@ async def subscribe(
     while line := await reader.readline():
         if line.startswith(b"data: "):
             event = json.loads(line[6:])
+            state.last[index] = event["lobby"]
             seen = state.arrived.setdefault(event["id"], {})
             if index in seen:
                 state.duplicates += 1
@@ -101,6 +107,7 @@ async def mark_ready(state: State, host: str, seat: dict[str, str], value: bool)
         return
     state.put_times.append(time.monotonic() - started)
     state.ok.append(bench_id)
+    state.final[seat["account"]] = value
 
 
 def percentile(values: list[float], fraction: float) -> float | None:
@@ -114,11 +121,26 @@ def delivered(state: State) -> int:
     return sum(len(state.arrived.get(bench_id, {})) for bench_id in state.ok)
 
 
+def stale(state: State, seats: list[dict[str, str]]) -> int:
+    """Telas que terminaram com um estado velho (ou sem mensagem nenhuma) de quem marcou."""
+    changed: dict[str, list[str]] = {}
+    for seat in seats:
+        if seat["account"] in state.final:
+            changed.setdefault(seat["lobby"], []).append(seat["account"])
+    wrong = 0
+    for index, seat in enumerate(seats):
+        ready = {s["account_id"]: s["ready"] for s in state.last.get(index, {}).get("seats", [])}
+        if any(ready.get(a) != state.final[a] for a in changed.get(seat["lobby"], [])):
+            wrong += 1
+    return wrong
+
+
 async def main(path: str, n: int, scenario: str, hosts: list[str]) -> None:
     with open(path) as file:
         seats = json.load(file)[:n]
     state = State()
-    gate = asyncio.Semaphore(CONNECT_PARALLEL)
+    parallel = n if scenario == "reconnect" else CONNECT_PARALLEL
+    gate = asyncio.Semaphore(parallel)
     readers = []
 
     async def connect(index: int) -> None:
@@ -133,7 +155,7 @@ async def main(path: str, n: int, scenario: str, hosts: list[str]) -> None:
     connect_seconds = round(time.monotonic() - started, 1)
     print(f"PHASE connected {state.connected}", flush=True)
 
-    if scenario == "idle":
+    if scenario in ("idle", "reconnect"):
         await asyncio.sleep(IDLE_SECONDS)
         writes = []
     else:
@@ -165,6 +187,8 @@ async def main(path: str, n: int, scenario: str, hosts: list[str]) -> None:
         "connected": state.connected,
         "connect_seconds": connect_seconds,
         "connect_errors": state.connect_errors,
+        "connect_parallel": parallel,
+        "stale": stale(state, seats),
         "dropped": state.dropped,
         "puts": len(writes),
         "puts_ok": len(state.ok),
