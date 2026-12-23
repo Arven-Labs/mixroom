@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from typing import cast
 
 from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -74,7 +75,14 @@ class ResultView(MatchActionView):
         return Response(MatchSerializer(match).data)
 
 
+class _NoCsrf(SessionAuthentication):
+    def enforce_csrf(self, request: Request) -> None:
+        return None
+
+
 class MatchView(MatchActionView):
+    authentication_classes = [_NoCsrf]
+
     def delete(self, request: Request, match_id: uuid.UUID) -> Response:
         with _refusals():
             services.delete_match(cast(Account, request.user), match_id)
