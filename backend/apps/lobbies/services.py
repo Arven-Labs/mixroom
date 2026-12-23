@@ -17,7 +17,7 @@ from apps.communities.models import Community, Membership, Role
 from apps.communities.selectors import membership_in
 from apps.communities.services import lock_community
 
-from . import rules
+from . import realtime, rules
 from .models import Lobby, LobbySeat
 
 # Num nome do módulo para o teste poder fixar a ordem.
@@ -96,7 +96,16 @@ def _locked(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
 
 def drop_empty_lobby(community_id: uuid.UUID) -> None:
     """Depois de uma saída: apaga o lobby que ficou sem ninguém. A trava já é de quem chama."""
-    Lobby.objects.filter(community_id=community_id, seats__isnull=True).delete()
+    lobby_ids = list(
+        Lobby.objects.filter(community_id=community_id, seats__isnull=True).values_list(
+            "pk", flat=True
+        )
+    )
+    if not lobby_ids:
+        return
+    Lobby.objects.filter(pk__in=lobby_ids).delete()
+    for lobby_id in lobby_ids:
+        realtime.notify_lobby(lobby_id)
 
 
 def create_lobby(account: Account, community_id: uuid.UUID) -> Lobby:
@@ -107,6 +116,7 @@ def create_lobby(account: Account, community_id: uuid.UUID) -> Lobby:
             raise LobbyAlreadyOpen
         lobby = Lobby.objects.create(community_id=community_id, created_by=account)
         LobbySeat.objects.create(lobby=lobby, membership=membership)
+        realtime.notify_lobby(lobby.pk)
     return lobby
 
 
@@ -119,6 +129,7 @@ def join(account: Account, lobby_id: uuid.UUID) -> Lobby:
             if not rules.has_free_seat(seats.count()):
                 raise LobbyFull
             LobbySeat.objects.create(lobby=lobby, membership=membership)
+            realtime.notify_lobby(lobby.pk)
     return lobby
 
 
@@ -127,9 +138,11 @@ def leave(account: Account, lobby_id: uuid.UUID) -> None:
     with transaction.atomic():
         lobby, membership = _locked(account, lobby_id)
         seats = LobbySeat.objects.filter(lobby=lobby)
-        seats.filter(membership=membership).delete()
-        if not seats.exists():
-            lobby.delete()
+        deleted, _ = seats.filter(membership=membership).delete()
+        if deleted:
+            if not seats.exists():
+                lobby.delete()
+            realtime.notify_lobby(lobby.pk)
 
 
 def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
@@ -137,6 +150,7 @@ def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
         lobby, membership = _locked(account, lobby_id)
         if not LobbySeat.objects.filter(lobby=lobby, membership=membership).update(ready=ready):
             raise NotInLobby
+        realtime.notify_lobby(lobby.pk)
     return lobby
 
 
@@ -160,6 +174,7 @@ def shuffle_teams(account: Account, lobby_id: uuid.UUID) -> Lobby:
         for seat, team in zip(seats, rules.team_numbers(len(seats)), strict=True):
             seat.team = team
         LobbySeat.objects.bulk_update(seats, ["team"])
+        realtime.notify_lobby(lobby.pk)
     return lobby
 
 
@@ -179,9 +194,12 @@ def set_team(
                 raise TeamFull
         seat.team = team
         seat.save(update_fields=["team"])
+        realtime.notify_lobby(lobby.pk)
     return lobby
 
 
 def close(account: Account, lobby_id: uuid.UUID) -> None:
     with transaction.atomic():
-        locked_manager(account, lobby_id).delete()
+        lobby = locked_manager(account, lobby_id)
+        lobby.delete()
+        realtime.notify_lobby(lobby.pk)

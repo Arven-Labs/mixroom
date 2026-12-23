@@ -5,6 +5,14 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import cast
 
+from asgiref.sync import sync_to_async
+from django.db import connection
+from django.http import (
+    HttpRequest,
+    HttpResponseBase,
+    JsonResponse,
+    StreamingHttpResponse,
+)
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.request import Request
@@ -17,7 +25,7 @@ from apps.communities.selectors import membership_in
 from config.api import PostThrottledView
 from config.exceptions import Conflict
 
-from . import selectors, services
+from . import realtime, selectors, services
 from .serializers import LobbySerializer, ReadySerializer, TeamSerializer
 
 
@@ -113,3 +121,35 @@ class CloseView(LobbyActionView):
         with _refusals():
             services.close(cast(Account, request.user), lobby_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _authorize_events(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None:
+    try:
+        community_id = selectors.community_of_lobby(lobby_id)
+        if community_id is None or membership_in(account, community_id) is None:
+            return None
+        return community_id
+    finally:
+        # O SSE é longo: fecha a conexão da autorização para devolvê-la ao pool.
+        connection.close()
+
+
+async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
+    """SSE do lobby: snapshots completos; ver `realtime.py` para o barramento."""
+    if request.method != "GET":
+        return JsonResponse({"code": "method_not_allowed"}, status=405)
+    user = await request.auser()
+    if not user.is_authenticated:
+        return JsonResponse({"code": "not_authenticated"}, status=403)
+    account = user
+    community_id = await sync_to_async(_authorize_events, thread_sensitive=True)(account, lobby_id)
+    if community_id is None:
+        return JsonResponse({"code": "not_found"}, status=404)
+    try:
+        await realtime.hub.ensure_ready()
+    except realtime.RealtimeUnavailable:
+        return JsonResponse({"code": "realtime_unavailable"}, status=503)
+    subscriber = realtime.hub.subscribe(lobby_id, community_id, account.pk)
+    return StreamingHttpResponse(
+        realtime.hub.messages(subscriber), content_type="text/event-stream"
+    )

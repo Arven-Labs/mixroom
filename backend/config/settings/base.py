@@ -6,6 +6,8 @@ Não existe settings de produção, `wsgi` nem `asgi`: o deploy está fora de es
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 INSTALLED_APPS = [
@@ -50,6 +52,24 @@ REST_FRAMEWORK = {
     },
 }
 
+POOL_MIN_SIZE = 4
+POOL_MAX_SIZE_DEFAULT = 20
+
+
+def db_pool_max() -> int:
+    """Teto do pool por processo. Cada réplica usa também 1 conexão da escuta `LISTEN`."""
+    raw = os.environ.get("DB_POOL_MAX", str(POOL_MAX_SIZE_DEFAULT))
+    try:
+        value = int(raw)
+    except ValueError as error:
+        raise ImproperlyConfigured("DB_POOL_MAX precisa ser um inteiro") from error
+    if value < POOL_MIN_SIZE:
+        raise ImproperlyConfigured(f"DB_POOL_MAX precisa ser >= {POOL_MIN_SIZE}")
+    return value
+
+
+# Com N réplicas, N * (DB_POOL_MAX + 1) precisa caber em max_connections (padrão 100):
+# 2 réplicas x (20 + 1 da escuta) = 42. Medido no ADR 0002 (P-02).
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
@@ -58,6 +78,9 @@ DATABASES = {
         "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", "localhost"),
         "PORT": os.environ.get("DB_PORT", "5432"),
+        "OPTIONS": {
+            "pool": {"min_size": POOL_MIN_SIZE, "max_size": db_pool_max()},
+        },
     }
 }
 

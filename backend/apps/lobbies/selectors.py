@@ -12,6 +12,10 @@ def lobbies_of(community_id: uuid.UUID) -> QuerySet[Lobby]:
     return Lobby.objects.filter(community_id=community_id)
 
 
+def community_of_lobby(lobby_id: uuid.UUID) -> uuid.UUID | None:
+    return Lobby.objects.filter(pk=lobby_id).values_list("community_id", flat=True).first()
+
+
 def seats_of(lobby: Lobby) -> QuerySet[LobbySeat]:
     """Na ordem de chegada."""
     return (
