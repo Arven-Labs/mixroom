@@ -4,6 +4,7 @@ import logging
 import os
 import subprocess
 import sys
+import threading
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
@@ -519,13 +520,13 @@ async def _all_members(community_id: uuid.UUID, account_ids: set[uuid.UUID]) -> 
     return set(account_ids)
 
 
-def test_listener_params_use_database_options_without_pool(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_listener_params_use_database_options_without_pool() -> None:
     db = cast(dict[str, Any], settings.DATABASES["default"])
     options = cast(dict[str, Any], db["OPTIONS"])
-    original = dict(options)
+    original_options = dict(options)
+    original_fields = {key: db[key] for key in ("USER", "PASSWORD", "HOST", "PORT")}
     try:
+        db.update({"USER": "u-topo", "PASSWORD": "p-topo", "HOST": "h-topo", "PORT": "5555"})
         options.update(
             {
                 "sslmode": "require",
@@ -534,23 +535,42 @@ def test_listener_params_use_database_options_without_pool(
                 "server_side_binding": True,
                 "autocommit": False,
                 "host": "ignorado",
+                "user": "ignorado",
+                "password": "ignorado",
+                "port": "1",
             }
         )
         params = realtime._listener_params()
         assert params["sslmode"] == "require"
         assert params["connect_timeout"] == 5
-        assert params["host"] == db["HOST"]
+        assert (params["host"], params["user"], params["password"], params["port"]) == (
+            "h-topo",
+            "u-topo",
+            "p-topo",
+            "5555",
+        )
         for key in ("pool", "assume_role", "isolation_level", "server_side_binding", "autocommit"):
             assert key not in params
 
         options["connect_timeout"] = 9
         assert realtime._listener_params()["connect_timeout"] == 9
+
+        options.clear()
+        options["pool"] = original_options["pool"]
+        for key in ("USER", "PASSWORD", "HOST", "PORT"):
+            db[key] = ""
+        empty = realtime._listener_params()
+        assert empty["dbname"] == db["NAME"]
+        for key in ("user", "password", "host", "port"):
+            assert key not in empty
     finally:
         options.clear()
-        options.update(original)
+        options.update(original_options)
+        db.update(original_fields)
 
 
 def test_backoff_resets_after_a_stable_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Limiar zerado isola o ramo "reconectou e ficou estável" (sem medir os 5 s reais)."""
     monkeypatch.setattr(realtime, "RETRY_STABLE_SECONDS", 0.0)
     delays: list[float] = []
     second_wait = asyncio.Event()
@@ -602,7 +622,20 @@ def test_asgi_refuses_to_start_without_settings_module() -> None:
         )
         assert result.returncode != 0
         assert "ImproperlyConfigured" in result.stderr
-        assert "DJANGO_SETTINGS_MODULE" in result.stderr
+        assert "Defina DJANGO_SETTINGS_MODULE" in result.stderr
+
+    env = os.environ.copy()
+    env["DJANGO_SETTINGS_MODULE"] = "config.settings.test"
+    ok = subprocess.run(
+        [sys.executable, "-c", "import config.asgi"],
+        cwd=backend,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert ok.returncode == 0, ok.stderr
 
 
 def test_listener_retries_with_backoff_and_logs_the_cause(
@@ -1085,7 +1118,19 @@ def test_error_after_subscribe_does_not_leak_subscriber(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_response_closed_without_iteration_unsubscribes(table: Table) -> None:
+def test_response_closed_without_iteration_unsubscribes(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main_thread = threading.get_ident()
+    unsubscribe_threads: list[int] = []
+    original_unsubscribe = realtime.hub.unsubscribe
+
+    def spy(subscriber: realtime.Subscriber) -> None:
+        unsubscribe_threads.append(threading.get_ident())
+        original_unsubscribe(subscriber)
+
+    monkeypatch.setattr(realtime.hub, "unsubscribe", spy)
+
     async def scenario() -> None:
         client = await logged_in(table.caio)
         response = streaming(await client.get(events_url(table.lobby.pk)))
@@ -1102,6 +1147,51 @@ def test_response_closed_without_iteration_unsubscribes(table: Table) -> None:
         assert second.closed is True
         assert not realtime.hub._by_member
         second.close()
+        assert unsubscribe_threads and all(thread == main_thread for thread in unsubscribe_threads)
+
+    run(scenario)
+
+
+def test_membership_ended_notifies_member_before_lobby(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, uuid.UUID, uuid.UUID | None]] = []
+    community_id, account_id = uuid.uuid4(), uuid.uuid4()
+
+    def fake_removed(community: uuid.UUID, account: uuid.UUID) -> None:
+        calls.append(("removed", community, account))
+
+    def fake_lobby(community: uuid.UUID, account: uuid.UUID | None = None) -> None:
+        calls.append(("lobby", community, account))
+
+    monkeypatch.setattr(realtime, "notify_removed", fake_removed)
+    monkeypatch.setattr(services, "drop_empty_lobby", fake_lobby)
+    services.membership_ended(community_id, account_id)
+    assert calls == [("removed", community_id, account_id), ("lobby", community_id, None)]
+
+
+def test_subscribe_happens_before_final_authorization(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subscribed_before_check: list[bool] = []
+
+    async def fake_auth(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None:
+        subscribed_before_check.append(bool(realtime.hub._subscribers))
+        return table.community.pk
+
+    async def already_ready() -> None:
+        return None
+
+    monkeypatch.setattr(views, "_authorized_community", fake_auth)
+    monkeypatch.setattr(realtime.hub, "ensure_ready", already_ready)
+
+    async def scenario() -> None:
+        client = await logged_in(table.bia)
+        response = streaming(await client.get(events_url(table.lobby.pk)))
+        try:
+            assert subscribed_before_check == [False, True]
+        finally:
+            response.close()
 
     run(scenario)
 
