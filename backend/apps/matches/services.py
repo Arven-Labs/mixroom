@@ -36,6 +36,10 @@ class MatchFinished(MatchError):
     code = "match_finished"
 
 
+class MatchNotFinished(MatchError):
+    code = "match_not_finished"
+
+
 class MatchNotFound(Exception):
     """Sem código próprio: responde como qualquer coisa que não existe."""
 
@@ -113,4 +117,14 @@ def cancel_match(account: Account, match_id: uuid.UUID) -> None:
 
 
 def delete_match(account: Account, match_id: uuid.UUID) -> None:
-    return None
+    """Só o dono apaga uma partida encerrada, e não há como desfazer.
+
+    Separado de `cancel_match` para um cancelar atrasado não apagar um resultado recém-registrado.
+    """
+    with transaction.atomic():
+        match, membership = _locked(account, match_id)
+        if membership.role != Role.OWNER:
+            raise NotAllowed
+        if match.ended_at is None:
+            raise MatchNotFinished
+        match.delete()

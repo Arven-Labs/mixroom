@@ -76,8 +76,9 @@ class ResultView(MatchActionView):
 
 class MatchView(MatchActionView):
     def delete(self, request: Request, match_id: uuid.UUID) -> Response:
-        services.delete_match(cast(Account, request.user), match_id)
-        return Response({})
+        with _refusals():
+            services.delete_match(cast(Account, request.user), match_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class CancelView(MatchActionView):
