@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "apps.communities",
     "apps.lobbies",
     "apps.matches",
+    "apps.throttling",
 ]
 
 MIDDLEWARE = [
@@ -41,7 +42,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
-    # Contado no cache do processo (PENDING P-15).
+    # Contado no Postgres por escopo e conta (P-15, apps/throttling).
     "DEFAULT_THROTTLE_RATES": {
         "community_create": "5/min",
         "invite_create": "10/min",
