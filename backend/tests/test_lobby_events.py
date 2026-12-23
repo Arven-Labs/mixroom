@@ -238,6 +238,67 @@ def test_the_last_one_leaving_sends_null_and_ends_the_stream(table: Table) -> No
 
 
 @pytest.mark.django_db(transaction=True)
+def test_join_ready_shuffle_team_and_leave_notify(table: Table) -> None:
+    async def call(function: Callable[..., Any], *args: Any) -> Any:
+        return await sync_to_async(function, thread_sensitive=True)(*args)
+
+    def seats_of(event: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        return {s["account_id"]: s for s in event["lobby"]["seats"]}
+
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        response = streaming(await watcher.get(events_url(table.lobby.pk)))
+        first = await next_event(response)
+        assert set(seats_of(first)) == {str(table.bia.pk)}
+
+        await call(services.join, table.caio, table.lobby.pk)
+        joined = await read_until(
+            response, lambda e: e["lobby"] is not None and len(e["lobby"]["seats"]) == 2
+        )
+        assert set(seats_of(joined)) == {str(table.bia.pk), str(table.caio.pk)}
+
+        await call(services.set_ready, table.bia, table.lobby.pk, True)
+        ready = await read_until(
+            response,
+            lambda e: (
+                e["lobby"] is not None
+                and seats_of(e).get(str(table.bia.pk), {}).get("ready") is True
+            ),
+        )
+        assert seats_of(ready)[str(table.bia.pk)]["ready"] is True
+
+        await call(services.shuffle_teams, table.bia, table.lobby.pk)
+        shuffled = await read_until(
+            response,
+            lambda e: e["lobby"] is not None and {s["team"] for s in e["lobby"]["seats"]} == {1, 2},
+        )
+        assert {s["team"] for s in shuffled["lobby"]["seats"]} == {1, 2}
+
+        await call(services.set_team, table.bia, table.lobby.pk, table.bia.pk, None)
+        moved = await read_until(
+            response,
+            lambda e: (
+                e["lobby"] is not None
+                and seats_of(e).get(str(table.bia.pk), {}).get("team") is None
+            ),
+        )
+        assert seats_of(moved)[str(table.bia.pk)]["team"] is None
+
+        await call(services.leave, table.bia, table.lobby.pk)
+        left = await read_until(
+            response,
+            lambda e: e["lobby"] is not None and set(seats_of(e)) == {str(table.caio.pk)},
+        )
+        assert set(seats_of(left)) == {str(table.caio.pk)}
+
+        await call(services.close, table.ana, table.lobby.pk)
+        assert await read_until(response, lambda e: e["lobby"] is None) == {"lobby": None}
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
 def test_removing_a_member_closes_their_stream_and_updates_the_others(table: Table) -> None:
     services.join(table.caio, table.lobby.pk)
 
