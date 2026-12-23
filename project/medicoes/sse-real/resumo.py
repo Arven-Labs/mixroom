@@ -64,15 +64,15 @@ for load in sorted(out.glob("*.load")):
     if r["expected"] > r["received"]:
         errors["faltando"] = r["expected"] - r["received"]
 
-    def pair(key: str) -> str:
-        return "/".join(f"{s.get(name, {}).get(key, 0):.0f}" for name in ("a", "b"))
+    def pair(key: str, digits: int = 0) -> str:
+        return "/".join(f"{s.get(name, {}).get(key, 0):.{digits}f}" for name in ("a", "b"))
 
     print(
         f"| {r['n']} | {scenario} | {r['connected']} | {r['connect_seconds']} |"
         f" {r['received']}/{r['expected']} | {r['puts_ok']}/{r['puts']} |"
         f" {r['p50_ms']} | {r['p95_ms']} | {r['max_ms']} | {r['put_p95_ms']} |"
         f" {errors or '-'} | {r['stale']} | {max(pg, default='?')} |"
-        f" {pair('mem')} | {pair('cpu')} | {pair('cpu_med')} |"
+        f" {pair('mem')} | {pair('cpu')} | {pair('cpu_med', 1)} |"
         f" {s.get('load', {}).get('cpu', 0):.0f}/{s.get('db', {}).get('cpu', 0):.0f} |"
         f" {pair('threads')} |"
     )
