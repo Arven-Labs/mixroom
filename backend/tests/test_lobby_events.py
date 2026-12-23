@@ -628,9 +628,9 @@ def test_deadline_ends_stream_without_null_and_frees_the_slot(
 
     async def scenario() -> None:
         client = await logged_in(table.caio)
+        started = asyncio.get_running_loop().time()
         response = streaming(await client.get(events_url(table.lobby.pk)))
         assert response.status_code == 200
-        started = asyncio.get_running_loop().time()
         assert (await next_event(response))["lobby"]["id"] == str(table.lobby.pk)
         with pytest.raises(StopAsyncIteration):
             await asyncio.wait_for(next_event(response), 3.0)
@@ -655,10 +655,10 @@ def test_deadline_is_total_and_keeps_events_and_pings_before_it(
 
     async def scenario() -> None:
         watcher = await logged_in(table.caio)
+        started = asyncio.get_running_loop().time()
         response = streaming(await watcher.get(events_url(table.lobby.pk)))
         assert response.status_code == 200
         stream = cast(AsyncIterator[bytes], response.streaming_content)
-        started = asyncio.get_running_loop().time()
         chunks: list[bytes] = []
 
         async def consume() -> None:
