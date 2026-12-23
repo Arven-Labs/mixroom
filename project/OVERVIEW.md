@@ -10,7 +10,7 @@ Simplicidade; comunidades independentes (membros, convites, regras e histórico 
 | ADR | Decisão | Estado |
 |---|---|---|
 | [0001](adr/0001-login-so-pelo-arven.md) | Login só pelo arven; este repo não guarda senha | proposto |
-| [0002](adr/0002-stack-direcao-django-e-servidor-de-jogo-separado.md) | Stack: núcleo em Django, gerenciador do servidor de jogo separado | direção; etapa 0 medida, falta o dono decidir |
+| [0002](adr/0002-stack-direcao-django-e-servidor-de-jogo-separado.md) | Stack: núcleo em Django, gerenciador do servidor de jogo separado | decidido (falta medir no Proxmox, P-40) |
 | [0003](adr/0003-nome-provisorio-repo-publico-e-agpl.md) | Nome provisório, repo público, AGPL-3.0 | decidido |
 | [0004](adr/0004-layout-do-backend-e-conta-local.md) | Layout do backend e conta local sem senha | decidido |
 | [0005](adr/0005-sinal-de-saida-de-membro.md) | Saída de membro: aviso por sinal e memória de quem saiu | decidido |
