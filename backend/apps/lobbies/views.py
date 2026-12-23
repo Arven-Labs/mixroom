@@ -190,7 +190,7 @@ async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
         subscriber = realtime.hub.subscribe(lobby_id, community_id, account.pk)
     except realtime.TooManyStreams:
         return JsonResponse(
-            {"code": "too_many_streams"},
+            {"code": "throttled"},
             status=status.HTTP_429_TOO_MANY_REQUESTS,
         )
     handed_over = False
