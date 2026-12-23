@@ -2,9 +2,12 @@ import asyncio
 import json
 import logging
 import os
+import subprocess
+import sys
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -18,7 +21,7 @@ from django.test import AsyncClient
 from apps.accounts.models import Account
 from apps.communities import services as communities
 from apps.communities.models import Community, Membership, Role
-from apps.lobbies import realtime, services
+from apps.lobbies import realtime, services, views
 from apps.lobbies.models import Lobby
 from config.settings import base as base_settings
 
@@ -384,6 +387,7 @@ def test_authentication_membership_and_method_errors(
             headers=CSRF_HEADERS,
         )
         assert (method.status_code, method.json()) == (405, {"code": "method_not_allowed"})
+        assert method["Allow"] == "GET"
 
         denied_client = await logged_in(outsider)
         denied = await denied_client.get(events_url(table.lobby.pk))
@@ -515,15 +519,90 @@ async def _all_members(community_id: uuid.UUID, account_ids: set[uuid.UUID]) -> 
     return set(account_ids)
 
 
-def test_listener_params_use_database_options_without_pool() -> None:
-    options = cast(dict[str, Any], settings.DATABASES["default"])["OPTIONS"]
-    options["sslmode"] = "require"
+def test_listener_params_use_database_options_without_pool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = cast(dict[str, Any], settings.DATABASES["default"])
+    options = cast(dict[str, Any], db["OPTIONS"])
+    original = dict(options)
     try:
+        options.update(
+            {
+                "sslmode": "require",
+                "assume_role": "x",
+                "isolation_level": "read committed",
+                "server_side_binding": True,
+                "autocommit": False,
+                "host": "ignorado",
+            }
+        )
         params = realtime._listener_params()
         assert params["sslmode"] == "require"
-        assert "pool" not in params
+        assert params["connect_timeout"] == 5
+        assert params["host"] == db["HOST"]
+        for key in ("pool", "assume_role", "isolation_level", "server_side_binding", "autocommit"):
+            assert key not in params
+
+        options["connect_timeout"] = 9
+        assert realtime._listener_params()["connect_timeout"] == 9
     finally:
-        options.pop("sslmode", None)
+        options.clear()
+        options.update(original)
+
+
+def test_backoff_resets_after_a_stable_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(realtime, "RETRY_STABLE_SECONDS", 0.0)
+    delays: list[float] = []
+    second_wait = asyncio.Event()
+
+    async def record_sleep(delay: float) -> None:
+        delays.append(delay)
+        if len(delays) >= 2:
+            second_wait.set()
+        await asyncio.sleep(0)
+
+    first, second = FakeListener(), FakeListener()
+    connector = Connector(OSError("primeira falha"), first, second)
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=connector,
+            load=_returning(None),
+            members=_all_members,
+            sleep=record_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            first.push(RuntimeError("queda depois de estável"))
+            await asyncio.wait_for(second_wait.wait(), 2.0)
+            assert delays[0] >= realtime.RETRY_INITIAL_SECONDS
+            assert delays[1] < 2 * realtime.RETRY_INITIAL_SECONDS
+        finally:
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_asgi_refuses_to_start_without_settings_module() -> None:
+    backend = Path(__file__).resolve().parent.parent
+    for value in (None, ""):
+        env = os.environ.copy()
+        if value is None:
+            env.pop("DJANGO_SETTINGS_MODULE", None)
+        else:
+            env["DJANGO_SETTINGS_MODULE"] = value
+        result = subprocess.run(
+            [sys.executable, "-c", "import config.asgi"],
+            cwd=backend,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        assert result.returncode != 0
+        assert "ImproperlyConfigured" in result.stderr
+        assert "DJANGO_SETTINGS_MODULE" in result.stderr
 
 
 def test_listener_retries_with_backoff_and_logs_the_cause(
@@ -678,6 +757,50 @@ def test_removed_notification_closes_only_that_member() -> None:
         finally:
             await cast(Any, removed_stream).aclose()
             await cast(Any, kept_stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_subscriber_joining_during_refresh_gets_initial_snapshot() -> None:
+    listener = FakeListener()
+    lobby_id, community_id = uuid.uuid4(), uuid.uuid4()
+    first_id, second_id = uuid.uuid4(), uuid.uuid4()
+    members_started = asyncio.Event()
+    release = asyncio.Event()
+    calls = 0
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        return {"id": "lobby"}
+
+    async def members(community: uuid.UUID, accounts: set[uuid.UUID]) -> set[uuid.UUID]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            members_started.set()
+            await release.wait()
+        return set(accounts)
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener),
+            load=load,
+            members=members,
+            sleep=no_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            first_stream = hub.messages(hub.subscribe(lobby_id, community_id, first_id))
+            await asyncio.wait_for(members_started.wait(), 2.0)
+            second_stream = hub.messages(hub.subscribe(lobby_id, community_id, second_id))
+            release.set()
+            first_frame = await asyncio.wait_for(anext(first_stream), 2.0)
+            second_frame = await asyncio.wait_for(anext(second_stream), 2.0)
+            assert json.loads(first_frame.decode()[len("data: ") :]) == {"lobby": {"id": "lobby"}}
+            assert json.loads(second_frame.decode()[len("data: ") :]) == {"lobby": {"id": "lobby"}}
+        finally:
+            await cast(Any, first_stream).aclose()
+            await cast(Any, second_stream).aclose()
             await hub.shutdown()
 
     asyncio.run(scenario())
@@ -930,14 +1053,55 @@ def test_member_removed_while_listener_is_being_awaited_gets_404(
 
 
 @pytest.mark.django_db(transaction=True)
+def test_error_after_subscribe_does_not_leak_subscriber(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = 0
+
+    async def fake_auth(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return table.community.pk
+        raise RuntimeError("falha na releitura")
+
+    async def already_ready() -> None:
+        return None
+
+    monkeypatch.setattr(views, "_authorized_community", fake_auth)
+    monkeypatch.setattr(realtime.hub, "ensure_ready", already_ready)
+
+    async def scenario() -> None:
+        client = await logged_in(table.bia)
+        try:
+            await client.get(events_url(table.lobby.pk))
+        except RuntimeError:
+            pass
+        assert calls == 2
+        assert not realtime.hub._subscribers
+        assert not realtime.hub._by_member
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
 def test_response_closed_without_iteration_unsubscribes(table: Table) -> None:
     async def scenario() -> None:
         client = await logged_in(table.caio)
         response = streaming(await client.get(events_url(table.lobby.pk)))
         assert realtime.hub._subscribers
         response.close()
+        assert response.closed is True
         assert not realtime.hub._subscribers
         assert not realtime.hub._by_member
+
+        second = streaming(await client.get(events_url(table.lobby.pk)))
+        assert realtime.hub._subscribers
+        await asyncio.to_thread(second.close)
+        await _wait_until(lambda: not realtime.hub._subscribers)
+        assert second.closed is True
+        assert not realtime.hub._by_member
+        second.close()
 
     run(scenario)
 

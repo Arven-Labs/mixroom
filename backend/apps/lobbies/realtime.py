@@ -20,7 +20,7 @@ from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.db import connection
 
-from apps.communities.models import Membership
+from apps.communities.selectors import member_account_ids
 
 from .models import Lobby
 from .serializers import LobbySerializer
@@ -98,13 +98,7 @@ async def _load_snapshot(lobby_id: uuid.UUID) -> dict[str, Any] | None:
 
 def _members_sync(community_id: uuid.UUID, account_ids: set[uuid.UUID]) -> set[uuid.UUID]:
     try:
-        if not account_ids:
-            return set()
-        return set(
-            Membership.objects.filter(
-                community_id=community_id, account_id__in=account_ids
-            ).values_list("account_id", flat=True)
-        )
+        return member_account_ids(community_id, account_ids)
     finally:
         connection.close()
 
@@ -117,18 +111,25 @@ def _listener_params() -> dict[str, Any]:
     """Usa os mesmos parâmetros de banco do pool, menos o que é só do Django."""
     db = cast(dict[str, Any], settings.DATABASES["default"])
     options = dict(cast(dict[str, Any], db.get("OPTIONS") or {}))
-    options.pop("pool", None)
-    for django_only in ("assume_role", "isolation_level", "server_side_binding"):
+    for django_only in (
+        "pool",
+        "assume_role",
+        "isolation_level",
+        "server_side_binding",
+        "autocommit",
+    ):
         options.pop(django_only, None)
-    options.setdefault("connect_timeout", 5)
-    return {
-        "host": db["HOST"],
-        "port": db["PORT"],
-        "dbname": db["NAME"],
-        "user": db["USER"],
-        "password": db["PASSWORD"],
-        **options,
-    }
+    params: dict[str, Any] = {"dbname": db["NAME"], **options}
+    for field_name, key in (
+        ("USER", "user"),
+        ("PASSWORD", "password"),
+        ("HOST", "host"),
+        ("PORT", "port"),
+    ):
+        if db[field_name]:
+            params[key] = db[field_name]
+    params.setdefault("connect_timeout", 5)
+    return params
 
 
 async def _connect_listener() -> Any:
@@ -183,8 +184,9 @@ class Hub:
         subscriber = Subscriber(lobby_id=lobby_id, community_id=community_id, account_id=account_id)
         self._subscribers.setdefault(lobby_id, set()).add(subscriber)
         self._by_member.setdefault((community_id, account_id), set()).add(subscriber)
-        if lobby_id not in self._refreshers:
-            self._schedule_refresh(lobby_id)
+        # Sempre marca dirty: um inscrito que chega durante um refresh em andamento precisa de
+        # uma nova passada para entrar em `group`/`members` e receber o snapshot inicial.
+        self._schedule_refresh(lobby_id)
         return subscriber
 
     async def messages(self, subscriber: Subscriber) -> AsyncIterator[bytes]:
@@ -228,6 +230,7 @@ class Hub:
         subscriber.queue.put_nowait(None)
 
     def unsubscribe(self, subscriber: Subscriber) -> None:
+        """Desinscreve e encerra (null) se houver quem leia; usado no close da resposta e no 404."""
         self._close(subscriber)
 
     def _close_lobby(self, lobby_id: uuid.UUID) -> None:
@@ -271,6 +274,7 @@ class Hub:
                     break
                 group = list(self._subscribers.get(lobby_id, ()))
                 try:
+                    # Todos os inscritos de um lobby vêm da mesma comunidade (a view lê do lobby).
                     active = await self._members(
                         group[0].community_id, {s.account_id for s in group}
                     )

@@ -11,7 +11,7 @@ from . import services
 
 
 @receiver(membership_removed)
-def drop_lobby_left_empty(
+def on_membership_removed(
     sender: Any, community_id: uuid.UUID, account_id: uuid.UUID, **kwargs: Any
 ) -> None:
     services.membership_ended(community_id, account_id)

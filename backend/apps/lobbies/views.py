@@ -1,5 +1,6 @@
 """Lobby. A sessão e o CSRF vêm dos padrões do `REST_FRAMEWORK`."""
 
+import asyncio
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -140,11 +141,26 @@ class _EventsResponse(StreamingHttpResponse):
     def __init__(self, hub: realtime.Hub, subscriber: realtime.Subscriber) -> None:
         self._hub = hub
         self._subscriber = subscriber
+        self._loop = asyncio.get_running_loop()
         super().__init__(hub.messages(subscriber), content_type="text/event-stream")
 
     def close(self) -> None:
-        self._hub.unsubscribe(self._subscriber)
-        super().close()
+        # O ASGI do Django chama response.close() via sync_to_async, fora do event loop.
+        try:
+            if self._loop.is_closed():
+                return
+            try:
+                running = asyncio.get_running_loop()
+            except RuntimeError:
+                running = None
+            if running is self._loop:
+                self._hub.unsubscribe(self._subscriber)
+            else:
+                self._loop.call_soon_threadsafe(self._hub.unsubscribe, self._subscriber)
+        except RuntimeError:
+            pass
+        finally:
+            super().close()
 
 
 async def _authorized_community(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None:
@@ -154,9 +170,9 @@ async def _authorized_community(account: Account, lobby_id: uuid.UUID) -> uuid.U
 async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
     """SSE do lobby: snapshots completos; ver `realtime.py` para o barramento."""
     if request.method != "GET":
-        response = JsonResponse({"code": "method_not_allowed"}, status=405)
-        response["Allow"] = "GET"
-        return response
+        not_allowed = JsonResponse({"code": "method_not_allowed"}, status=405)
+        not_allowed["Allow"] = "GET"
+        return not_allowed
     user = await request.auser()
     if not user.is_authenticated:
         return JsonResponse({"code": "not_authenticated"}, status=403)
@@ -169,9 +185,15 @@ async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
     except realtime.RealtimeUnavailable:
         return JsonResponse({"code": "realtime_unavailable"}, status=503)
     # Assina antes da última conferência: ou a remoção posterior acha o inscrito para fechar,
-    # ou a leitura já a vê e a resposta é 404 sem stream.
+    # ou a leitura já a vê e a resposta é 404 sem stream. `finally` cobre cancelamento/erro.
     subscriber = realtime.hub.subscribe(lobby_id, community_id, account.pk)
-    if await _authorized_community(account, lobby_id) is None:
-        realtime.hub.unsubscribe(subscriber)
-        return JsonResponse({"code": "not_found"}, status=404)
-    return _EventsResponse(realtime.hub, subscriber)
+    handed_over = False
+    try:
+        if await _authorized_community(account, lobby_id) is None:
+            return JsonResponse({"code": "not_found"}, status=404)
+        stream_response = _EventsResponse(realtime.hub, subscriber)
+        handed_over = True
+        return stream_response
+    finally:
+        if not handed_over:
+            realtime.hub.unsubscribe(subscriber)
