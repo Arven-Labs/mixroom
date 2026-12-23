@@ -473,13 +473,13 @@ def test_sixth_stream_of_the_same_account_is_refused_and_closing_frees_the_slot(
         assert (refused.status_code, refused.json()) == (429, {"code": "too_many_streams"})
         assert len(realtime.hub._subscribers[table.lobby.pk]) == 5
 
-        await close_stream(responses.pop(0))
+        responses.pop(0).close()
         reopened = streaming(await client.get(events_url(table.lobby.pk)))
         assert reopened.status_code == 200
         assert (await next_event(reopened))["lobby"]["id"] == str(table.lobby.pk)
 
         for response in [*responses, reopened]:
-            await close_stream(response)
+            response.close()
 
     run(scenario)
 
@@ -503,7 +503,7 @@ def test_account_cap_counts_streams_in_different_lobbies(table: Table) -> None:
         assert (refused.status_code, refused.json()) == (429, {"code": "too_many_streams"})
 
         for response in responses:
-            await close_stream(response)
+            response.close()
 
     run(scenario)
 
@@ -535,7 +535,7 @@ def test_lobby_cap_refuses_the_third_stream_and_other_lobby_still_opens(
         assert (await next_event(elsewhere))["lobby"]["id"] == str(other_lobby.pk)
 
         for response in [*responses, elsewhere]:
-            await close_stream(response)
+            response.close()
 
     run(scenario)
 
@@ -561,11 +561,11 @@ def test_process_cap_refuses_members_after_authorization_and_frees_a_slot(
         refused = await bia.get(events_url(table.lobby.pk))
         assert (refused.status_code, refused.json()) == (429, {"code": "too_many_streams"})
 
-        await close_stream(opened)
+        opened.close()
         reopened = streaming(await bia.get(events_url(table.lobby.pk)))
         assert reopened.status_code == 200
         assert (await next_event(reopened))["lobby"]["id"] == str(table.lobby.pk)
-        await close_stream(reopened)
+        reopened.close()
 
     run(scenario)
 
@@ -655,6 +655,7 @@ def test_reconnect_after_deadline_reauthorizes(
     table: Table, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(settings, "SSE_STREAM_MAX_SECONDS", 1, raising=False)
+    services.join(table.caio, table.lobby.pk)
 
     async def scenario() -> None:
         bia = await logged_in(table.bia)
@@ -662,7 +663,7 @@ def test_reconnect_after_deadline_reauthorizes(
         assert (await next_event(first))["lobby"]["id"] == str(table.lobby.pk)
         with pytest.raises(StopAsyncIteration):
             await asyncio.wait_for(next_event(first), 3.0)
-        await close_stream(first)
+        first.close()
 
         await sync_to_async(communities.remove_member, thread_sensitive=True)(
             table.ana, table.community.pk, table.bia.pk
@@ -674,7 +675,7 @@ def test_reconnect_after_deadline_reauthorizes(
         allowed = streaming(await caio.get(events_url(table.lobby.pk)))
         assert allowed.status_code == 200
         assert (await next_event(allowed))["lobby"]["id"] == str(table.lobby.pk)
-        await close_stream(allowed)
+        allowed.close()
 
     run(scenario)
 
