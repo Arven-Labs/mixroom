@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Medição do P-02 (ADR 0002, etapa 0): Django ASGI, 2 réplicas, SSE e LISTEN/NOTIFY.
 # Precisa de Docker. Uso, de qualquer pasta:
-#   project/medicoes/sse/run.sh <pasta de saída> ["<N> ..."] ["<close_db> ..."]
-#   ex.: run.sh /caminho/saida "100 500 1000" "1"
+#   project/medicoes/sse/run.sh <pasta de saída> ["<N> ..."] ["<close_db> ..."] [<pool>]
+#   ex.: run.sh /caminho/saida "100 500 1000" "1" 20
 # close_db=1 fecha a conexão do banco depois de autorizar o SSE; 0 não fecha.
+# pool: máximo de conexões por réplica no pool do Django; 0 (padrão) mede sem pool.
 # Cria e remove só a rede e os contêineres mixroom-sse-*. O CI não roda este script.
 set -euo pipefail
 
@@ -12,6 +13,7 @@ BACKEND=$(cd "$HERE/../../../backend" && pwd)
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
 NS=${2:-"100 500 1000"}
 CLOSE=${3:-"1"}
+POOL=${4:-0}
 PY=python:3.13-slim
 PG=postgres:17.12-alpine
 NET=mixroom-sse-net
@@ -38,7 +40,7 @@ trap cleanup EXIT
 
 ENV=(-e DJANGO_SETTINGS_MODULE=sse_bench.settings -e BENCH_SECRET_KEY="$KEY"
     -e BENCH_HOSTS=mixroom-sse-a,mixroom-sse-b,testserver
-    -e DB_HOST=mixroom-sse-db -e DB_PASSWORD="$PASS"
+    -e DB_HOST=mixroom-sse-db -e DB_PASSWORD="$PASS" -e BENCH_POOL="$POOL"
     -e PYTHONPATH=/app:/bench -e PYTHONDONTWRITEBYTECODE=1)
 MOUNTS=(-v "$BACKEND":/app:ro -v "$HERE":/bench:ro -v "$OUT":/out -v "$OUT/venv":/venv)
 RUN=(--network "$NET" --ulimit nofile=65536:65536 -w /app "${ENV[@]}" "${MOUNTS[@]}")
@@ -57,10 +59,10 @@ docker network create "$NET" >/dev/null
     echo "RAM: $(free -h | awk '/^Mem/{print $2}')"
     echo "kernel: $(uname -r)"
     echo "imagens: $PY $PG"
-    echo "uvicorn: 1 worker por réplica, 2 réplicas, sem uvloop; CONN_MAX_AGE padrão; sem pool"
+    echo "uvicorn: 1 worker por réplica, 2 réplicas, sem uvloop; CONN_MAX_AGE padrão; pool por réplica: $POOL (0 = sem)"
     echo "Postgres: imagem oficial, sem ajuste; a aplicação entra como superusuário"
     docker run --rm "${MOUNTS[@]}" "$PY" /venv/bin/pip freeze 2>/dev/null |
-        grep -iE '^(django|uvicorn|psycopg|asgiref|h11)' | tr '\n' ' '
+        grep -iE '^(django|uvicorn|psycopg|asgiref|h11)' | tr '\n' ' ' || true
     echo
 } | tee "$OUT/ambiente.txt"
 
@@ -111,6 +113,8 @@ SQL
             done) >"$OUT/$tag.stats" &
             SAMPLERS+=($!)
 
+            # A máquina é dividida com outras coisas: a carga de antes vai junto do resultado.
+            echo "carga antes de $tag: $(cut -d' ' -f1-3 /proc/loadavg)" | tee -a "$OUT/ambiente.txt"
             timeout 600 docker run --rm --name mixroom-sse-load "${RUN[@]}" "$PY" \
                 /venv/bin/python /bench/load.py /out/sessoes.json "$n" "$scenario" \
                 mixroom-sse-a:8000,mixroom-sse-b:8000 | tee "$OUT/$tag.load" || echo "FALHOU $tag"
