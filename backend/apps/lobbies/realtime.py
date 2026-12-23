@@ -48,6 +48,10 @@ class RealtimeUnavailable(Exception):
     """A escuta deste processo ainda não está pronta para atender o SSE."""
 
 
+class TooManyStreams(Exception):
+    """Só o nome para a medição da rodada vermelha (não é implementação)."""
+
+
 def _new_queue() -> asyncio.Queue[bytes | None]:
     # Um snapshot pendente basta: o mais novo substitui o antigo no broadcast.
     return asyncio.Queue(maxsize=1)
