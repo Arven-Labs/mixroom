@@ -99,7 +99,7 @@ def _env_limit(name: str, default: int, ceiling: int) -> int:
         value = int(raw)
     except ValueError as error:
         raise ImproperlyConfigured(f"{name} precisa ser um inteiro") from error
-    if not 1 <= value <= ceiling:
+    if value < 1:
         raise ImproperlyConfigured(f"{name} precisa estar entre 1 e {ceiling}")
     return value
 
