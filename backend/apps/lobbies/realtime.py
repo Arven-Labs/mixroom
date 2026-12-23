@@ -127,7 +127,7 @@ def _listener_params() -> dict[str, Any]:
         ("PORT", "port"),
     ):
         if db[field_name]:
-            params[key] = db[field_name]
+            params.setdefault(key, db[field_name])
     params.setdefault("connect_timeout", 5)
     return params
 
