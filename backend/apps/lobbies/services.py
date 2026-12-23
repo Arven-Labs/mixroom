@@ -103,8 +103,7 @@ def drop_empty_lobby(community_id: uuid.UUID) -> None:
     if not lobby_ids:
         return
     Lobby.objects.filter(pk__in=lobby_ids, seats__isnull=True).delete()
-    for lobby_id in lobby_ids:
-        realtime.notify_lobby(lobby_id)
+    _ = lobby_ids
 
 
 def membership_ended(community_id: uuid.UUID, account_id: uuid.UUID) -> None:
