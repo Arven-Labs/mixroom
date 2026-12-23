@@ -43,7 +43,7 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
             ident: object = request.user.pk
         else:
             ident = self.get_ident(request)
-        return f"throttle_{self.scope}_{ident}"
+        return f"throttle_{ident}"
 
     def allow_request(self, request: Request, view: APIView) -> bool:
         scope = getattr(view, self.scope_attr, None)
