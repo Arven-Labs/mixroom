@@ -267,7 +267,7 @@ class Hub:
 
     def _close(self, subscriber: Subscriber) -> None:
         """Descarta snapshots ainda na fila e encerra: nada novo chega depois do fechamento."""
-        self._drop(subscriber)
+        self._release(subscriber)
         while not subscriber.queue.empty():
             subscriber.queue.get_nowait()
         subscriber.queue.put_nowait(None)
