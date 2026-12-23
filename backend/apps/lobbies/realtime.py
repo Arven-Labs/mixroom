@@ -195,7 +195,9 @@ class Hub:
     ) -> Subscriber:
         open_count = len(self._open_streams)
         account_count = sum(
-            1 for subscriber in self._open_streams if subscriber.account_id == account_id
+            1
+            for subscriber in self._subscribers.get(lobby_id, set())
+            if subscriber.account_id == account_id
         )
         if (
             open_count >= _limit("SSE_MAX_STREAMS")
