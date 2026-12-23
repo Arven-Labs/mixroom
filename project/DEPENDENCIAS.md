@@ -1,6 +1,6 @@
 # Dependências
 
-Versões e licenças lidas no PyPI em 2026-12-21, sem vulnerabilidade listada no registro nessa data. O lock com hashes (`backend/requirements*.txt`) sai dos arquivos `.in`, em Python 3.13, dentro de `backend/`:
+Versões e licenças lidas no PyPI em 2026-12-21, sem vulnerabilidade listada no registro nessa data; `psycopg-pool` 3.3.4 relido em 2026-12-23 (OSV sem aviso, repo `psycopg/psycopg` ativo, atualizado em 2026-12-23, LGPL-3.0-only). O lock com hashes (`backend/requirements*.txt`) sai dos arquivos `.in`, em Python 3.13, dentro de `backend/`:
 
 ```sh
 pip-compile --generate-hashes --strip-extras --no-header -o requirements.txt requirements.in
@@ -14,6 +14,7 @@ O `django-stubs` 6.1.3 declara mypy até 2.4 e suporte parcial ao Django 5.2; us
 | Django | 5.2.20 | runtime | BSD-3-Clause | ADR 0002; linha LTS, a mesma do bahazar | 6.1; NestJS |
 | djangorestframework | 3.18.3 | runtime | BSD-3-Clause | API JSON | views à mão |
 | psycopg[binary] | 3.3.10 | runtime | LGPL-3.0 (compatível com AGPL-3.0) | driver do PostgreSQL | psycopg2 |
+| psycopg-pool | 3.3.4 | runtime | LGPL-3.0-only (compatível com AGPL-3.0) | pool de conexões do tempo real (ADR 0002, P-37); só puxa `typing-extensions` | PgBouncer (infra nova) ou pool próprio |
 | pytest, pytest-django | 9.2.0, 4.14.0 | dev | MIT, BSD | testes | `unittest` |
 | ruff | 0.17.8 | dev | MIT | lint e formatação | flake8 e black |
 | mypy, django-stubs, djangorestframework-stubs | 2.5.0, 6.1.3, 3.18.2 | dev | MIT | tipos | sem checagem |

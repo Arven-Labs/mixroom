@@ -19,7 +19,7 @@ Simplicidade; comunidades independentes (membros, convites, regras e histórico 
 Ver "Definição de pronto para o primeiro teste" em `PLANEJAMENTO.md` §10: criar comunidade, entrar por convite, 10 pessoas no lobby, formar times, iniciar partida de CS2, conectar de redes diferentes, concluir e registrar o resultado. Não entram ELO, cosméticos, torneios, vários jogos nem cloud sob demanda.
 
 ## Status
-Backend Django (`backend/`) com a conta local, a API de comunidades (criar, listar, ver), a de convites (criar, listar, revogar, resgatar), a de membros (sair, remover, banir, desbanir), a do lobby (abrir, entrar, sair, pronto, encerrar, sortear e ajustar times) e a de partidas (iniciar, histórico, resultado digitado, cancelar, apagar), sem atualização ao vivo e sem login. **Bloqueio para usuários reais:** o login do arven (P-10 do arven) não existe ainda; até lá, só desenvolvimento com identidade falsa.
+Backend Django (`backend/`) com a conta local, a API de comunidades (criar, listar, ver), a de convites (criar, listar, revogar, resgatar), a de membros (sair, remover, banir, desbanir), a do lobby (abrir, entrar, sair, pronto, encerrar, sortear e ajustar times, além da rota SSE `GET /api/lobbies/<uuid>/events/` com `LISTEN/NOTIFY` e snapshots) e a de partidas (iniciar, histórico, resultado digitado, cancelar, apagar), sem frontend e sem login. **Bloqueio para usuários reais:** o login do arven (P-10 do arven) não existe ainda; até lá, só desenvolvimento com identidade falsa.
 
 ## Licença
 AGPL-3.0.
