@@ -82,6 +82,6 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
         """
         if not self.history:
             return None
-        ordered = sorted(self.history)
+        ordered = sorted(self.history, reverse=True)
         index = max(0, len(ordered) - self.num_requests)
         return float(ordered[index]) + self.duration - self.now
