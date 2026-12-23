@@ -264,7 +264,6 @@ class Hub:
                     await self._sleep(retry)
                     retry = min(retry * 2, RETRY_MAX_SECONDS)
                     continue
-                retry = SNAPSHOT_RETRY_SECONDS
                 if not self._subscribers.get(lobby_id):
                     break
                 if state is None:
@@ -285,6 +284,7 @@ class Hub:
                     await self._sleep(retry)
                     retry = min(retry * 2, RETRY_MAX_SECONDS)
                     continue
+                retry = SNAPSHOT_RETRY_SECONDS
                 for subscriber in group:
                     if subscriber.account_id not in active:
                         self._close(subscriber)

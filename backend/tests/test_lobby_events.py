@@ -315,6 +315,7 @@ def test_removing_a_member_closes_their_stream_and_updates_the_others(table: Tab
         await sync_to_async(communities.remove_member, thread_sensitive=True)(
             table.ana, table.community.pk, table.bia.pk
         )
+        await _wait_until(lambda: (table.community.pk, table.bia.pk) not in realtime.hub._by_member)
 
         assert await next_event(removed_stream) == {"lobby": None}
         with pytest.raises(StopAsyncIteration):
@@ -844,6 +845,7 @@ def test_removed_closes_with_pending_snapshot_drained() -> None:
                     }
                 )
             )
+            await _wait_until(lambda: (community_id, account_id) not in hub._by_member)
             assert await asyncio.wait_for(anext(stream), 2.0) == (b'data: {"lobby":null}\n\n')
         finally:
             await cast(Any, stream).aclose()
