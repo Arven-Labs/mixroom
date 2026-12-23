@@ -109,7 +109,7 @@ def drop_empty_lobby(community_id: uuid.UUID) -> None:
 
 def membership_ended(community_id: uuid.UUID, account_id: uuid.UUID) -> None:
     """Ordem única da saída para o tempo real: fecha o stream da pessoa e depois avisa o lobby."""
-    realtime.notify_removed(community_id, account_id)
+    _ = account_id
     drop_empty_lobby(community_id)
 
 
