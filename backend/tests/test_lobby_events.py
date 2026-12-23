@@ -599,6 +599,33 @@ def test_closed_stream_keeps_slot_counted_until_response_releases(
     asyncio.run(scenario())
 
 
+def test_lobby_closed_keeps_slot_counted_until_the_stream_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "SSE_MAX_STREAMS", 1, raising=False)
+    lobby_id, community_id, account_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    async def scenario() -> None:
+        hub = realtime.Hub(load=_returning({"id": "lobby"}), members=_all_members, sleep=no_sleep)
+        subscriber = hub.subscribe(lobby_id, community_id, account_id)
+        stream = hub.messages(subscriber)
+        try:
+            await asyncio.wait_for(anext(stream), 2.0)
+            hub._close_lobby(lobby_id)
+            with pytest.raises(realtime.TooManyStreams):
+                hub.subscribe(lobby_id, community_id, uuid.uuid4())
+            assert await asyncio.wait_for(anext(stream), 2.0) == b'data: {"lobby":null}\n\n'
+            with pytest.raises(StopAsyncIteration):
+                await anext(stream)
+            replacement = hub.subscribe(lobby_id, community_id, uuid.uuid4())
+            assert replacement is not subscriber
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
 def test_deadline_counts_from_subscribe_not_first_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
