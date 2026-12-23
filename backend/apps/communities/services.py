@@ -158,15 +158,14 @@ def _end_membership(membership: Membership) -> None:
     if membership.role == Role.OWNER:
         raise OwnerCannotLeave
     community_id = membership.community_id
+    account_id = membership.account_id
     FormerMember.objects.update_or_create(
         community_id=community_id,
-        account_id=membership.account_id,
+        account_id=account_id,
         defaults={"invite_id": membership.invite_id, "left_at": timezone.now()},
     )
     membership.delete()
-    membership_removed.send(
-        sender=Membership, community_id=community_id, account_id=membership.account_id
-    )
+    membership_removed.send(sender=Membership, community_id=community_id, account_id=account_id)
 
 
 def leave(account: Account, community_id: uuid.UUID) -> None:

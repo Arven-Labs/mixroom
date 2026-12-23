@@ -20,6 +20,8 @@ from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.db import connection
 
+from apps.communities.models import Membership
+
 from .models import Lobby
 from .serializers import LobbySerializer
 
@@ -30,6 +32,7 @@ PING_SECONDS = 15.0
 READY_TIMEOUT_SECONDS = 5.0
 RETRY_INITIAL_SECONDS = 1.0
 RETRY_MAX_SECONDS = 30.0
+RETRY_STABLE_SECONDS = 5.0
 SNAPSHOT_RETRY_SECONDS = 1.0
 
 _CLOSED_FRAME = b'data: {"lobby":null}\n\n'
@@ -37,6 +40,7 @@ _PING_FRAME = b": ping\n\n"
 
 Connect = Callable[[], Awaitable[Any]]
 Load = Callable[[uuid.UUID], Awaitable[dict[str, Any] | None]]
+LoadMembers = Callable[[uuid.UUID, set[uuid.UUID]], Awaitable[set[uuid.UUID]]]
 Sleep = Callable[[float], Awaitable[None]]
 
 
@@ -44,12 +48,17 @@ class RealtimeUnavailable(Exception):
     """A escuta deste processo ainda não está pronta para atender o SSE."""
 
 
+def _new_queue() -> asyncio.Queue[bytes | None]:
+    # Um snapshot pendente basta: o mais novo substitui o antigo no broadcast.
+    return asyncio.Queue(maxsize=1)
+
+
 @dataclass(eq=False)
 class Subscriber:
     lobby_id: uuid.UUID
     community_id: uuid.UUID
     account_id: uuid.UUID
-    queue: asyncio.Queue[bytes | None] = field(default_factory=asyncio.Queue)
+    queue: asyncio.Queue[bytes | None] = field(default_factory=_new_queue)
 
 
 def _notify(payload: dict[str, str]) -> None:
@@ -87,23 +96,46 @@ async def _load_snapshot(lobby_id: uuid.UUID) -> dict[str, Any] | None:
     return await sync_to_async(_snapshot_sync, thread_sensitive=False)(lobby_id)
 
 
-async def _connect_listener() -> Any:
-    db = cast(dict[str, Any], settings.DATABASES["default"])
-    listener = await psycopg.AsyncConnection.connect(
-        host=db["HOST"],
-        port=db["PORT"],
-        dbname=db["NAME"],
-        user=db["USER"],
-        password=db["PASSWORD"],
-        autocommit=True,
-        connect_timeout=5,
-    )
+def _members_sync(community_id: uuid.UUID, account_ids: set[uuid.UUID]) -> set[uuid.UUID]:
     try:
-        await listener.execute(f"LISTEN {CHANNEL}")
-    except BaseException:
-        await listener.close()
-        raise
-    return listener
+        if not account_ids:
+            return set()
+        return set(
+            Membership.objects.filter(
+                community_id=community_id, account_id__in=account_ids
+            ).values_list("account_id", flat=True)
+        )
+    finally:
+        connection.close()
+
+
+async def _load_members(community_id: uuid.UUID, account_ids: set[uuid.UUID]) -> set[uuid.UUID]:
+    return await sync_to_async(_members_sync, thread_sensitive=False)(community_id, account_ids)
+
+
+def _listener_params() -> dict[str, Any]:
+    """Usa os mesmos parâmetros de banco do pool, menos o que é só do Django."""
+    db = cast(dict[str, Any], settings.DATABASES["default"])
+    options = dict(cast(dict[str, Any], db.get("OPTIONS") or {}))
+    options.pop("pool", None)
+    for django_only in ("assume_role", "isolation_level", "server_side_binding"):
+        options.pop(django_only, None)
+    options.setdefault("connect_timeout", 5)
+    return {
+        "host": db["HOST"],
+        "port": db["PORT"],
+        "dbname": db["NAME"],
+        "user": db["USER"],
+        "password": db["PASSWORD"],
+        **options,
+    }
+
+
+async def _connect_listener() -> Any:
+    return await psycopg.AsyncConnection.connect(
+        autocommit=True,
+        **_listener_params(),
+    )
 
 
 def _frame(lobby: dict[str, Any] | None) -> bytes:
@@ -119,10 +151,12 @@ class Hub:
         *,
         connect: Connect | None = None,
         load: Load | None = None,
+        members: LoadMembers | None = None,
         sleep: Sleep | None = None,
     ) -> None:
         self._connect: Connect = connect or _connect_listener
         self._load: Load = load or _load_snapshot
+        self._members: LoadMembers = members or _load_members
         self._sleep: Sleep = sleep or asyncio.sleep
         self._subscribers: dict[uuid.UUID, set[Subscriber]] = {}
         self._by_member: dict[tuple[uuid.UUID, uuid.UUID], set[Subscriber]] = {}
@@ -181,12 +215,20 @@ class Hub:
             if not members:
                 self._by_member.pop(key, None)
 
+    def _send(self, subscriber: Subscriber, frame: bytes) -> None:
+        if subscriber.queue.full():
+            subscriber.queue.get_nowait()
+        subscriber.queue.put_nowait(frame)
+
     def _close(self, subscriber: Subscriber) -> None:
         """Descarta snapshots ainda na fila e encerra: nada novo chega depois do fechamento."""
         self._drop(subscriber)
         while not subscriber.queue.empty():
             subscriber.queue.get_nowait()
         subscriber.queue.put_nowait(None)
+
+    def unsubscribe(self, subscriber: Subscriber) -> None:
+        self._close(subscriber)
 
     def _close_lobby(self, lobby_id: uuid.UUID) -> None:
         for subscriber in list(self._subscribers.get(lobby_id, ())):
@@ -204,6 +246,7 @@ class Hub:
         self._refreshers[lobby_id] = asyncio.create_task(self._refresh_loop(lobby_id))
 
     async def _refresh_loop(self, lobby_id: uuid.UUID) -> None:
+        retry = SNAPSHOT_RETRY_SECONDS
         try:
             while lobby_id in self._dirty:
                 self._dirty.discard(lobby_id)
@@ -215,19 +258,40 @@ class Hub:
                     logger.exception(
                         "falha ao montar o snapshot do lobby %s; nova tentativa em %.1f s",
                         lobby_id,
-                        SNAPSHOT_RETRY_SECONDS,
+                        retry,
                     )
                     self._dirty.add(lobby_id)
-                    await self._sleep(SNAPSHOT_RETRY_SECONDS)
+                    await self._sleep(retry)
+                    retry = min(retry * 2, RETRY_MAX_SECONDS)
                     continue
+                retry = SNAPSHOT_RETRY_SECONDS
                 if not self._subscribers.get(lobby_id):
                     break
                 if state is None:
                     self._close_lobby(lobby_id)
                     break
+                group = list(self._subscribers.get(lobby_id, ()))
+                try:
+                    active = await self._members(
+                        group[0].community_id, {s.account_id for s in group}
+                    )
+                except Exception:
+                    logger.exception(
+                        "falha ao conferir pertencimento do lobby %s; nova tentativa em %.1f s",
+                        lobby_id,
+                        retry,
+                    )
+                    self._dirty.add(lobby_id)
+                    await self._sleep(retry)
+                    retry = min(retry * 2, RETRY_MAX_SECONDS)
+                    continue
+                for subscriber in group:
+                    if subscriber.account_id not in active:
+                        self._close(subscriber)
                 frame = _frame(state)
-                for subscriber in list(self._subscribers.get(lobby_id, ())):
-                    subscriber.queue.put_nowait(frame)
+                for subscriber in self._subscribers.get(lobby_id, ()):
+                    if subscriber.account_id in active:
+                        self._send(subscriber, frame)
         finally:
             self._refreshers.pop(lobby_id, None)
 
@@ -261,14 +325,13 @@ class Hub:
         delay = RETRY_INITIAL_SECONDS
         while True:
             listener: Any = None
-            wait = delay + secrets.SystemRandom().uniform(0, delay / 2)
+            started: float | None = None
             try:
                 listener = await self._connect()
                 await listener.execute(f"LISTEN {CHANNEL}")
                 if self._ready is not None:
                     self._ready.set()
-                delay = RETRY_INITIAL_SECONDS
-                wait = delay + secrets.SystemRandom().uniform(0, delay / 2)
+                started = asyncio.get_running_loop().time()
                 self._resync_subscribed()
                 async for notification in listener.notifies():
                     self._handle_notification(str(notification.payload))
@@ -276,7 +339,7 @@ class Hub:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                logger.exception("escuta do barramento falhou; nova tentativa em %.1f s", wait)
+                logger.exception("escuta do barramento falhou")
             finally:
                 if self._ready is not None:
                     self._ready.clear()
@@ -285,6 +348,12 @@ class Hub:
                         await listener.close()
                     except Exception:
                         logger.exception("falha ao fechar a conexão da escuta")
+            if (
+                started is not None
+                and asyncio.get_running_loop().time() - started >= RETRY_STABLE_SECONDS
+            ):
+                delay = RETRY_INITIAL_SECONDS
+            wait = delay + secrets.SystemRandom().uniform(0, delay / 2)
             await self._sleep(wait)
             delay = min(delay * 2, RETRY_MAX_SECONDS)
 

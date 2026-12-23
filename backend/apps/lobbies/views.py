@@ -134,6 +134,19 @@ def _authorize_events(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None
         connection.close()
 
 
+class _EventsResponse(StreamingHttpResponse):
+    """SSE do lobby: remove o inscrito também se a resposta fechar sem ser iterada."""
+
+    def __init__(self, hub: realtime.Hub, subscriber: realtime.Subscriber) -> None:
+        self._hub = hub
+        self._subscriber = subscriber
+        super().__init__(hub.messages(subscriber), content_type="text/event-stream")
+
+    def close(self) -> None:
+        self._hub.unsubscribe(self._subscriber)
+        super().close()
+
+
 async def _authorized_community(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None:
     return await sync_to_async(_authorize_events, thread_sensitive=True)(account, lobby_id)
 
@@ -141,7 +154,9 @@ async def _authorized_community(account: Account, lobby_id: uuid.UUID) -> uuid.U
 async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
     """SSE do lobby: snapshots completos; ver `realtime.py` para o barramento."""
     if request.method != "GET":
-        return JsonResponse({"code": "method_not_allowed"}, status=405)
+        response = JsonResponse({"code": "method_not_allowed"}, status=405)
+        response["Allow"] = "GET"
+        return response
     user = await request.auser()
     if not user.is_authenticated:
         return JsonResponse({"code": "not_authenticated"}, status=403)
@@ -153,11 +168,10 @@ async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
         await realtime.hub.ensure_ready()
     except realtime.RealtimeUnavailable:
         return JsonResponse({"code": "realtime_unavailable"}, status=503)
-    # A espera pela escuta pode ter sido longa: relê pertencimento/lobby antes de assinar.
-    community_id = await _authorized_community(account, lobby_id)
-    if community_id is None:
-        return JsonResponse({"code": "not_found"}, status=404)
+    # Assina antes da última conferência: ou a remoção posterior acha o inscrito para fechar,
+    # ou a leitura já a vê e a resposta é 404 sem stream.
     subscriber = realtime.hub.subscribe(lobby_id, community_id, account.pk)
-    return StreamingHttpResponse(
-        realtime.hub.messages(subscriber), content_type="text/event-stream"
-    )
+    if await _authorized_community(account, lobby_id) is None:
+        realtime.hub.unsubscribe(subscriber)
+        return JsonResponse({"code": "not_found"}, status=404)
+    return _EventsResponse(realtime.hub, subscriber)

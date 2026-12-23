@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
@@ -315,7 +316,7 @@ def test_removing_a_member_closes_their_stream_and_updates_the_others(table: Tab
             table.ana, table.community.pk, table.bia.pk
         )
 
-        assert await read_until(removed_stream, lambda e: e["lobby"] is None) == {"lobby": None}
+        assert await next_event(removed_stream) == {"lobby": None}
         with pytest.raises(StopAsyncIteration):
             await next_event(removed_stream)
         event = await read_until(
@@ -400,8 +401,8 @@ def test_sse_returns_503_when_the_listener_is_unavailable(
     async def sleep(delay: float) -> None:
         await asyncio.sleep(0.01)
 
-    monkeypatch.setattr(realtime.hub, "_connect", fail)
-    monkeypatch.setattr(realtime.hub, "_sleep", sleep)
+    unavailable = realtime.Hub(connect=fail, sleep=sleep)
+    monkeypatch.setattr(realtime, "hub", unavailable)
     monkeypatch.setattr(realtime, "READY_TIMEOUT_SECONDS", 0.05)
     caplog.set_level(logging.ERROR, logger="apps.lobbies.realtime")
 
@@ -414,7 +415,7 @@ def test_sse_returns_503_when_the_listener_is_unavailable(
                 {"code": "realtime_unavailable"},
             )
         finally:
-            await realtime.hub.shutdown()
+            await unavailable.shutdown()
 
     asyncio.run(scenario())
     assert "escuta do barramento falhou" in caplog.text
@@ -428,12 +429,14 @@ def test_opening_more_streams_than_the_pool_limit_keeps_all_connected(
 
     async def scenario() -> None:
         client = await logged_in(table.ana)
-        responses: list[StreamingHttpResponse] = []
-        for _ in range(limit + 2):
+
+        async def open_stream() -> StreamingHttpResponse:
             response = streaming(await client.get(events_url(table.lobby.pk)))
             assert response.status_code == 200
             await next_event(response)
-            responses.append(response)
+            return response
+
+        responses = list(await asyncio.gather(*(open_stream() for _ in range(limit + 2))))
         for response in responses:
             await close_stream(response)
 
@@ -444,12 +447,12 @@ def test_opening_more_streams_than_the_pool_limit_keeps_all_connected(
 
 
 def test_pool_defaults_and_env_validation(monkeypatch: pytest.MonkeyPatch) -> None:
+    env_max = os.environ.get("DB_POOL_MAX")
     monkeypatch.delenv("DB_POOL_MAX", raising=False)
     assert base_settings.db_pool_max() == 20
-    assert cast(dict[str, Any], settings.DATABASES["default"])["OPTIONS"]["pool"] == {
-        "min_size": 4,
-        "max_size": 20,
-    }
+    pool = cast(dict[str, Any], settings.DATABASES["default"])["OPTIONS"]["pool"]
+    assert pool["min_size"] == 4
+    assert pool["max_size"] == (20 if env_max is None else int(env_max))
 
     monkeypatch.setenv("DB_POOL_MAX", "8")
     assert base_settings.db_pool_max() == 8
@@ -507,6 +510,21 @@ async def no_sleep(delay: float) -> None:
     await asyncio.sleep(0)
 
 
+async def _all_members(community_id: uuid.UUID, account_ids: set[uuid.UUID]) -> set[uuid.UUID]:
+    return set(account_ids)
+
+
+def test_listener_params_use_database_options_without_pool() -> None:
+    options = cast(dict[str, Any], settings.DATABASES["default"])["OPTIONS"]
+    options["sslmode"] = "require"
+    try:
+        params = realtime._listener_params()
+        assert params["sslmode"] == "require"
+        assert "pool" not in params
+    finally:
+        options.pop("sslmode", None)
+
+
 def test_listener_retries_with_backoff_and_logs_the_cause(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -520,7 +538,12 @@ def test_listener_retries_with_backoff_and_logs_the_cause(
     connector = Connector(OSError("banco fora"), listener)
 
     async def scenario() -> None:
-        hub = realtime.Hub(connect=connector, load=_returning(None), sleep=record_sleep)
+        hub = realtime.Hub(
+            connect=connector,
+            load=_returning(None),
+            members=_all_members,
+            sleep=record_sleep,
+        )
         caplog.set_level(logging.ERROR, logger="apps.lobbies.realtime")
         await hub.ensure_ready()
         assert connector.calls == 2
@@ -555,7 +578,7 @@ def test_listener_reconnect_resyncs_subscribed_lobbies(
         return state["lobby"]
 
     async def scenario() -> None:
-        hub = realtime.Hub(connect=connector, load=load, sleep=no_sleep)
+        hub = realtime.Hub(connect=connector, load=load, members=_all_members, sleep=no_sleep)
         caplog.set_level(logging.ERROR, logger="apps.lobbies.realtime")
         await hub.ensure_ready()
         subscriber = hub.subscribe(lobby_id, uuid.uuid4(), uuid.uuid4())
@@ -592,7 +615,9 @@ def test_snapshot_failure_is_logged_and_retried(
         return {"id": str(requested)}
 
     async def scenario() -> None:
-        hub = realtime.Hub(connect=Connector(listener), load=load, sleep=no_sleep)
+        hub = realtime.Hub(
+            connect=Connector(listener), load=load, members=_all_members, sleep=no_sleep
+        )
         caplog.set_level(logging.ERROR, logger="apps.lobbies.realtime")
         await hub.ensure_ready()
         subscriber = hub.subscribe(lobby_id, uuid.uuid4(), uuid.uuid4())
@@ -620,7 +645,9 @@ def test_removed_notification_closes_only_that_member() -> None:
         return state[0]
 
     async def scenario() -> None:
-        hub = realtime.Hub(connect=Connector(listener), load=load, sleep=no_sleep)
+        hub = realtime.Hub(
+            connect=Connector(listener), load=load, members=_all_members, sleep=no_sleep
+        )
         await hub.ensure_ready()
         removed_stream = hub.messages(hub.subscribe(lobby_id, community_id, removed_id))
         kept_stream = hub.messages(hub.subscribe(lobby_id, community_id, kept_id))
@@ -655,6 +682,264 @@ def test_removed_notification_closes_only_that_member() -> None:
     asyncio.run(scenario())
 
 
+async def _wait_until(predicate: Callable[[], bool]) -> None:
+    for _ in range(200):
+        if predicate():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("condição não alcançada")
+
+
+def test_listener_backoff_grows_and_keeps_after_immediate_drop() -> None:
+    delays: list[float] = []
+    third_wait = asyncio.Event()
+
+    async def record_sleep(delay: float) -> None:
+        delays.append(delay)
+        if len(delays) >= 3:
+            third_wait.set()
+        await asyncio.sleep(0)
+
+    first, second = FakeListener(), FakeListener()
+    connector = Connector(OSError("1"), OSError("2"), first, second)
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=connector,
+            load=_returning(None),
+            members=_all_members,
+            sleep=record_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            first.push(RuntimeError("caiu logo depois de abrir"))
+            await asyncio.wait_for(third_wait.wait(), 2.0)
+            await _wait_until(lambda: connector.calls >= 4)
+            assert delays[0] >= realtime.RETRY_INITIAL_SECONDS
+            assert delays[1] >= 2 * realtime.RETRY_INITIAL_SECONDS
+            assert delays[2] >= 4 * realtime.RETRY_INITIAL_SECONDS
+            assert delays[2] <= 6 * realtime.RETRY_INITIAL_SECONDS
+        finally:
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_listener_reconnect_closes_member_removed_during_gap() -> None:
+    first, second = FakeListener(), FakeListener()
+    lobby_id, community_id = uuid.uuid4(), uuid.uuid4()
+    kept_id, removed_id = uuid.uuid4(), uuid.uuid4()
+    active = {kept_id, removed_id}
+    state = {"lobby": {"id": "antes"}}
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        return state["lobby"]
+
+    async def members(community: uuid.UUID, accounts: set[uuid.UUID]) -> set[uuid.UUID]:
+        return active & accounts
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(first, second),
+            load=load,
+            members=members,
+            sleep=no_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            removed_stream = hub.messages(hub.subscribe(lobby_id, community_id, removed_id))
+            kept_stream = hub.messages(hub.subscribe(lobby_id, community_id, kept_id))
+            await asyncio.wait_for(anext(removed_stream), 2.0)
+            await asyncio.wait_for(anext(kept_stream), 2.0)
+
+            active.remove(removed_id)
+            state["lobby"] = {"id": "depois"}
+            first.push(RuntimeError("escuta caiu durante a remoção"))
+            assert await asyncio.wait_for(anext(removed_stream), 2.0) == (
+                b'data: {"lobby":null}\n\n'
+            )
+            frame = await asyncio.wait_for(anext(kept_stream), 2.0)
+            assert json.loads(frame.decode()[len("data: ") :]) == {"lobby": {"id": "depois"}}
+        finally:
+            await cast(Any, removed_stream).aclose()
+            await cast(Any, kept_stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_slow_subscriber_keeps_only_the_latest_snapshot() -> None:
+    listener = FakeListener()
+    lobby_id, community_id, account_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    state = {"n": 0}
+    loads = 0
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        nonlocal loads
+        loads += 1
+        return {"n": state["n"]}
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener),
+            load=load,
+            members=_all_members,
+            sleep=no_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            subscriber = hub.subscribe(lobby_id, community_id, account_id)
+            stream = hub.messages(subscriber)
+            assert json.loads((await anext(stream)).decode()[len("data: ") :]) == {
+                "lobby": {"n": 0}
+            }
+
+            for n in (1, 2, 3):
+                state["n"] = n
+                listener.push(json.dumps({"kind": "lobby", "lobby": str(lobby_id)}))
+
+                def reached(expected: int = n) -> bool:
+                    return loads == expected + 1
+
+                await _wait_until(reached)
+                await _wait_until(subscriber.queue.full)
+                await asyncio.sleep(0.01)
+
+            frame = await asyncio.wait_for(anext(stream), 2.0)
+            assert json.loads(frame.decode()[len("data: ") :]) == {"lobby": {"n": 3}}
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_removed_closes_with_pending_snapshot_drained() -> None:
+    listener = FakeListener()
+    lobby_id, community_id, account_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        return {"id": "lobby"}
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener),
+            load=load,
+            members=_all_members,
+            sleep=no_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            subscriber = hub.subscribe(lobby_id, community_id, account_id)
+            stream = hub.messages(subscriber)
+            await anext(stream)
+            listener.push(json.dumps({"kind": "lobby", "lobby": str(lobby_id)}))
+            await _wait_until(subscriber.queue.full)
+            listener.push(
+                json.dumps(
+                    {
+                        "kind": "removed",
+                        "community": str(community_id),
+                        "account": str(account_id),
+                    }
+                )
+            )
+            assert await asyncio.wait_for(anext(stream), 2.0) == (b'data: {"lobby":null}\n\n')
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_delivery_is_serial_per_lobby_even_with_overlapping_notifications() -> None:
+    listener = FakeListener()
+    lobby_id, community_id, account_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    calls = 0
+    first_started = asyncio.Event()
+    release = asyncio.Event()
+    second_allowed = asyncio.Event()
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            first_started.set()
+            await release.wait()
+            return {"id": "velho"}
+        await second_allowed.wait()
+        return {"id": "novo"}
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener),
+            load=load,
+            members=_all_members,
+            sleep=no_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            subscriber = hub.subscribe(lobby_id, community_id, account_id)
+            stream = hub.messages(subscriber)
+            await asyncio.wait_for(first_started.wait(), 2.0)
+            listener.push(json.dumps({"kind": "lobby", "lobby": str(lobby_id)}))
+            await asyncio.sleep(0.02)
+            assert calls == 1
+
+            async def next_frame() -> bytes:
+                return await anext(stream)
+
+            pending = asyncio.create_task(next_frame())
+            release.set()
+            first = await asyncio.wait_for(pending, 2.0)
+            second_allowed.set()
+            second = await asyncio.wait_for(anext(stream), 2.0)
+            assert json.loads(first.decode()[len("data: ") :]) == {"lobby": {"id": "velho"}}
+            assert json.loads(second.decode()[len("data: ") :]) == {"lobby": {"id": "novo"}}
+            assert calls == 2
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_member_removed_while_listener_is_being_awaited_gets_404(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services.join(table.caio, table.lobby.pk)
+
+    async def remove_during_wait() -> None:
+        await sync_to_async(communities.remove_member, thread_sensitive=True)(
+            table.ana, table.community.pk, table.bia.pk
+        )
+
+    monkeypatch.setattr(realtime.hub, "ensure_ready", remove_during_wait)
+
+    async def scenario() -> None:
+        client = await logged_in(table.bia)
+        response = await client.get(events_url(table.lobby.pk))
+        assert (response.status_code, response.json()) == (404, {"code": "not_found"})
+        assert not realtime.hub._subscribers
+        assert not realtime.hub._by_member
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_response_closed_without_iteration_unsubscribes(table: Table) -> None:
+    async def scenario() -> None:
+        client = await logged_in(table.caio)
+        response = streaming(await client.get(events_url(table.lobby.pk)))
+        assert realtime.hub._subscribers
+        response.close()
+        assert not realtime.hub._subscribers
+        assert not realtime.hub._by_member
+
+    run(scenario)
+
+
 def test_invalid_notification_is_logged_and_the_listener_continues(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -666,7 +951,9 @@ def test_invalid_notification_is_logged_and_the_listener_continues(
         return state[0]
 
     async def scenario() -> None:
-        hub = realtime.Hub(connect=Connector(listener), load=load, sleep=no_sleep)
+        hub = realtime.Hub(
+            connect=Connector(listener), load=load, members=_all_members, sleep=no_sleep
+        )
         caplog.set_level(logging.WARNING, logger="apps.lobbies.realtime")
         await hub.ensure_ready()
         stream = hub.messages(hub.subscribe(lobby_id, uuid.uuid4(), uuid.uuid4()))

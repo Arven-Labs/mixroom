@@ -1,7 +1,10 @@
 import os
 
 from django.core.asgi import get_asgi_application
+from django.core.exceptions import ImproperlyConfigured
 
-# Sem produção neste repo (ADR 0004): só o ponto de entrada ASGI para dev e testes.
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
+if "DJANGO_SETTINGS_MODULE" not in os.environ:
+    raise ImproperlyConfigured(
+        "Defina DJANGO_SETTINGS_MODULE (ex.: config.settings.dev) antes de subir o ASGI."
+    )
 application = get_asgi_application()
