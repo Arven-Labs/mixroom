@@ -66,6 +66,7 @@ class Subscriber:
     lobby_id: uuid.UUID
     community_id: uuid.UUID
     account_id: uuid.UUID
+    deadline: float
     queue: asyncio.Queue[bytes | None] = field(default_factory=_new_queue)
 
 
@@ -169,6 +170,9 @@ class Hub:
         self._sleep: Sleep = sleep or asyncio.sleep
         self._subscribers: dict[uuid.UUID, set[Subscriber]] = {}
         self._by_member: dict[tuple[uuid.UUID, uuid.UUID], set[Subscriber]] = {}
+        # Vaga do teto: só sai quando a resposta encerra (close ou fim do gerador), não quando o
+        # inscrito deixa o broadcast; resposta presa em `send` continua contada.
+        self._open_streams: set[Subscriber] = set()
         self._listener_task: asyncio.Task[None] | None = None
         self._ready: asyncio.Event | None = None
         self._dirty: set[uuid.UUID] = set()
@@ -189,20 +193,24 @@ class Hub:
     def subscribe(
         self, lobby_id: uuid.UUID, community_id: uuid.UUID, account_id: uuid.UUID
     ) -> Subscriber:
-        # Conta pelo próprio `_subscribers`: sem contador separado para divergir quando o stream
-        # fecha por prazo, por `close()` ou por remoção.
-        open_count = 0
-        account_count = 0
-        for group in self._subscribers.values():
-            open_count += len(group)
-            account_count += sum(1 for subscriber in group if subscriber.account_id == account_id)
+        open_count = len(self._open_streams)
+        account_count = sum(
+            1 for subscriber in self._open_streams if subscriber.account_id == account_id
+        )
         if (
             open_count >= _limit("SSE_MAX_STREAMS")
             or account_count >= _limit("SSE_MAX_STREAMS_PER_ACCOUNT")
-            or len(self._subscribers.get(lobby_id, ())) >= _limit("SSE_MAX_STREAMS_PER_LOBBY")
+            or sum(1 for s in self._open_streams if s.lobby_id == lobby_id)
+            >= _limit("SSE_MAX_STREAMS_PER_LOBBY")
         ):
             raise TooManyStreams
-        subscriber = Subscriber(lobby_id=lobby_id, community_id=community_id, account_id=account_id)
+        subscriber = Subscriber(
+            lobby_id=lobby_id,
+            community_id=community_id,
+            account_id=account_id,
+            deadline=asyncio.get_running_loop().time() + _limit("SSE_STREAM_MAX_SECONDS"),
+        )
+        self._open_streams.add(subscriber)
         self._subscribers.setdefault(lobby_id, set()).add(subscriber)
         self._by_member.setdefault((community_id, account_id), set()).add(subscriber)
         # Sempre marca dirty: um inscrito que chega durante um refresh em andamento precisa de
@@ -212,7 +220,7 @@ class Hub:
 
     async def messages(self, subscriber: Subscriber) -> AsyncIterator[bytes]:
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + _limit("SSE_STREAM_MAX_SECONDS")
+        deadline = subscriber.deadline
         try:
             while True:
                 remaining = deadline - loop.time()
@@ -232,7 +240,7 @@ class Hub:
                     return
                 yield frame
         finally:
-            self._drop(subscriber)
+            self._release(subscriber)
 
     def _drop(self, subscriber: Subscriber) -> None:
         group = self._subscribers.get(subscriber.lobby_id)
@@ -246,6 +254,11 @@ class Hub:
             members.discard(subscriber)
             if not members:
                 self._by_member.pop(key, None)
+
+    def _release(self, subscriber: Subscriber) -> None:
+        """Termina o stream: devolve a vaga do teto e tira do broadcast."""
+        self._open_streams.discard(subscriber)
+        self._drop(subscriber)
 
     def _send(self, subscriber: Subscriber, frame: bytes) -> None:
         if subscriber.queue.full():
@@ -261,6 +274,7 @@ class Hub:
 
     def unsubscribe(self, subscriber: Subscriber) -> None:
         """Desinscreve e encerra (null) se houver quem leia; usado no close da resposta e no 404."""
+        self._open_streams.discard(subscriber)
         self._close(subscriber)
 
     def _close_lobby(self, lobby_id: uuid.UUID) -> None:
@@ -413,6 +427,7 @@ class Hub:
                 self._close(subscriber)
         self._subscribers.clear()
         self._by_member.clear()
+        self._open_streams.clear()
 
 
 hub = Hub()
