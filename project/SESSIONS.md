@@ -2,6 +2,17 @@
 
 Mais recente no topo.
 
+### 2026-12-22 — Sessão 11 (medição do SSE, etapa 0 do ADR 0002)
+
+- **Pedido:** o P-02, escolhido pelo dono. Produto da vez (anchor): nada.
+- **Decisões do dono:** alvo de 500 conexões com p95 de até 1 s; incluir o cenário de reconexão em massa depois da revisão; medir com o pool de conexões antes de registrar.
+- **Feito:** scripts em `project/medicoes/sse/` (rota SSE que estende o `backend/` real, montado só para leitura; gerador de carga e tabela; o `psycopg-pool` só na medição, lock com hashes); resultado no ADR 0002; P-02 fechado, P-37, P-38 e P-39 abertos.
+- **Resultado:** 500 conexões passam. Abrir as 500 de uma vez (sem eventos nesse cenário): das duas configurações medidas, só a com pool passou. Sem pool, em 2 das 3 rodadas a escuta de uma réplica não abriu e não foi refeita (P-39). Números no ADR 0002.
+- **Retomada:** um reinício da máquina interrompeu a rodada com pool depois do cenário de 500; os contêineres parados foram removidos, a rodada com pool foi refeita inteira e o controle sem pool foi rodado, no commit `b8df8f6`.
+- **Revisão:** `adversarial-reviewer` sobre `8aabe2f`: nenhum erro que mudasse o resultado de 500; o medidor ganhou reconexão em massa, telas com estado velho, erros separados e premissas impressas (`d5e7c36`), e o pool veio depois (`b8df8f6`). Uma 2ª leitura, do delta `8aabe2f..c84f0b8`: 0 críticos, 6 importantes, todos de texto, aplicados. A 3ª, do delta até `451b310`: 3 importantes de texto, aplicados; as frases dessa correção não foram relidas.
+- **Não verificado:** os scripts não rodam no CI, e o `ruff` do CI só olha `backend/` (rodado sobre `project/medicoes/` acusa linha longa, ordem de import e um `B023`); nada com proxy, TLS ou outra máquina; conexões longas; cliques simultâneos no mesmo lobby.
+- **Próximo:** decidir se o ADR 0002 vira "decidido"; P-01 (login pelo arven) e o frontend; P-37, P-38 e P-39 na fatia do tempo real.
+
 ### 2026-12-22 — Sessão 10 (a dona apaga partida encerrada, mixroom#200)
 
 - **Pedido:** o P-33, escolhido pelo dono. Produto da vez (anchor): nada.

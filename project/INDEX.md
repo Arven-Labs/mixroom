@@ -18,7 +18,7 @@
 
 ## Decisões vigentes
 - ADR 0001: login só pelo arven (proposto).
-- ADR 0002: stack, direção Django e gerenciador do servidor de jogo separado (direção, condicionada à medição).
+- ADR 0002: stack, direção Django e gerenciador do servidor de jogo separado (direção; etapa 0 medida, falta o dono decidir).
 - ADR 0003: nome provisório, repo público e AGPL-3.0.
 - ADR 0004: layout do backend (`backend/`) e conta local sem senha.
 - ADR 0005: saída de membro, aviso por sinal e memória de quem saiu.
