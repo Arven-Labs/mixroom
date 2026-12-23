@@ -11,7 +11,8 @@ Mais recente no topo.
 - **Retomada:** um reinício da máquina interrompeu a rodada com pool depois do cenário de 500; os contêineres parados foram removidos, a rodada com pool foi refeita inteira e o controle sem pool foi rodado, no commit `b8df8f6`.
 - **Revisão:** `adversarial-reviewer` sobre `8aabe2f`: nenhum erro que mudasse o resultado de 500; o medidor ganhou reconexão em massa, telas com estado velho, erros separados e premissas impressas (`d5e7c36`), e o pool veio depois (`b8df8f6`). Uma 2ª leitura, do delta `8aabe2f..c84f0b8`: 0 críticos, 6 importantes, todos de texto, aplicados. A 3ª, do delta até `451b310`: 3 importantes de texto, aplicados; as frases dessa correção não foram relidas.
 - **Não verificado:** os scripts não rodam no CI, e o `ruff` do CI só olha `backend/` (rodado sobre `project/medicoes/` acusa linha longa, ordem de import e um `B023`); nada com proxy, TLS ou outra máquina; conexões longas; cliques simultâneos no mesmo lobby.
-- **Próximo:** decidir se o ADR 0002 vira "decidido"; P-01 (login pelo arven) e o frontend; P-37, P-38 e P-39 na fatia do tempo real.
+- **Decisão (2026-12-23):** o dono decidiu o ADR 0002, com pool, seguindo a recomendação; medir atrás de proxy e TLS no Proxmox ficou no P-40.
+- **Próximo:** P-01 (login pelo arven) e o frontend; P-37, P-38 e P-39 na fatia do tempo real; P-40 antes de usuário real.
 
 ### 2026-12-22 — Sessão 10 (a dona apaga partida encerrada, mixroom#200)
 
