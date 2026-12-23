@@ -35,7 +35,7 @@ def _refusals() -> Iterator[None]:
 
 
 class MatchActionView(APIView):
-    """As três escritas dividem um só limite, qualquer que seja o método."""
+    """As escritas dividem um só limite, qualquer que seja o método."""
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "match_action"
@@ -72,6 +72,13 @@ class ResultView(MatchActionView):
                 result["map"],
             )
         return Response(MatchSerializer(match).data)
+
+
+class MatchView(MatchActionView):
+    def delete(self, request: Request, match_id: uuid.UUID) -> Response:
+        with _refusals():
+            services.delete_match(cast(Account, request.user), match_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class CancelView(MatchActionView):

@@ -2,6 +2,17 @@
 
 Mais recente no topo.
 
+### 2026-12-22 — Sessão 10 (a dona apaga partida encerrada, mixroom#200)
+
+- **Pedido:** o P-33, escolhido pelo dono. Produto da vez (anchor): nada.
+- **Decisões do dono:** a dona apaga a partida encerrada, uma a uma; apaga de vez, sem esconder. Sem paginação por ora. Tabela de testes aprovada antes da implementação.
+- **Feito:** `DELETE /api/matches/{id}/`, no mesmo limite de 30 escritas por minuto; sem migração; ADR 0006 atualizado.
+- **Revisão:** `security-auditor` e `adversarial-reviewer`: nenhum bug no código de produção. O teste de CSRF passaria com o CSRF desligado, e ninguém provava o papel da dona relido depois da trava; corrigidos em `c26ca1c`, que no código de produção só muda uma docstring, sem nova releitura.
+- **CI:** rodada vermelha `8fbe036` (run 51203238188): 13 falharam, 294 passaram. Implementação `6e2d882` (run 51203805335): verde, 307. Reforços `c26ca1c` (run 51204755869): verde de primeira (sem rodada vermelha: CSRF com a dona, papel relido no apagar, 403 antes de 409, partida em andamento preservada).
+- **Mutações** (PRs #201 a #209, fechados; base `c26ca1c`): 9 de 9 derrubaram exatamente os testes previstos.
+- **Não verificado:** nenhum cliente real; não há frontend para pedir confirmação antes de apagar.
+- **Próximo:** P-01 (login pelo arven), P-02 (medir SSE) e o frontend; P-35 e P-36 antes de usuário real.
+
 ### 2026-12-22 — Sessão 9 (partida e histórico, mixroom#157)
 
 - **Pedido:** a fatia seguinte, escolhida pelo dono. Produto da vez (anchor): nada.
