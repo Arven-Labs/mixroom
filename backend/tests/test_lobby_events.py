@@ -1170,6 +1170,7 @@ def test_membership_ended_notifies_member_before_lobby(
     assert calls == [("removed", community_id, account_id), ("lobby", community_id, None)]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_subscribe_happens_before_final_authorization(
     table: Table, monkeypatch: pytest.MonkeyPatch
 ) -> None:
