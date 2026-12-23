@@ -2,6 +2,17 @@
 
 Mais recente no topo.
 
+### 2026-12-22 — Sessão 11 (medição do SSE, etapa 0 do ADR 0002)
+
+- **Pedido:** o P-02, escolhido pelo dono. Produto da vez (anchor): nada.
+- **Decisões do dono:** alvo de 500 conexões com p95 de até 1 s; incluir o cenário de reconexão em massa depois da revisão; medir com o pool de conexões antes de registrar.
+- **Feito:** scripts em `project/medicoes/sse/` (cópia do backend com rota SSE, gerador de carga e tabela; o `psycopg-pool` só na medição, lock com hashes); resultado no ADR 0002; P-02 fechado, P-37 e P-38 abertos.
+- **Resultado:** 500 conexões passam; reconexão em massa só com pool. Números no ADR 0002.
+- **Retomada:** a sessão foi interrompida no meio da rodada com pool; os contêineres parados dela foram removidos e a rodada com pool e o controle foram refeitos inteiros, no commit `b8df8f6`.
+- **Revisão:** `adversarial-reviewer` sobre `8aabe2f`: nenhum erro que mudasse o resultado de 500; o medidor ganhou reconexão em massa, telas com estado velho, erros separados e premissas impressas (`d5e7c36`), e o pool veio depois (`b8df8f6`).
+- **Não verificado:** os scripts não rodam no CI, e o `ruff` do CI só olha `backend/` (rodado sobre `project/medicoes/` acusa linha longa, ordem de import e um `B023`); nada com proxy, TLS ou outra máquina; conexões longas; cliques simultâneos no mesmo lobby.
+- **Próximo:** decidir se o ADR 0002 vira "decidido"; P-01 (login pelo arven) e o frontend; P-37 e P-38 na fatia do tempo real.
+
 ### 2026-12-22 — Sessão 10 (a dona apaga partida encerrada, mixroom#200)
 
 - **Pedido:** o P-33, escolhido pelo dono. Produto da vez (anchor): nada.
