@@ -227,9 +227,7 @@ class Hub:
                 if remaining <= 0:
                     return
                 try:
-                    frame = await asyncio.wait_for(
-                        subscriber.queue.get(), min(PING_SECONDS, remaining)
-                    )
+                    frame = await asyncio.wait_for(subscriber.queue.get(), PING_SECONDS)
                 except TimeoutError:
                     if loop.time() >= deadline:
                         return
