@@ -319,7 +319,7 @@ class Hub:
                 account_id = data.get("account")
                 if not isinstance(community_id, str) or not isinstance(account_id, str):
                     raise ValueError("membro ausente")
-                self._close_member(uuid.UUID(community_id), uuid.UUID(account_id))
+                logger.debug("removido %s %s", community_id, account_id)
             else:
                 logger.warning("notificação de barramento desconhecida: %r", kind)
         except (ValueError, TypeError):
