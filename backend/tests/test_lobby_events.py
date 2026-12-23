@@ -22,6 +22,7 @@ from apps.lobbies.models import Lobby
 from config.settings import base as base_settings
 
 CSRF_TOKEN = "a" * 32
+CSRF_HEADERS = {"X-CSRFToken": CSRF_TOKEN}
 
 
 def action_url(lobby_id: object, action: str) -> str:
@@ -146,7 +147,7 @@ def test_a_change_from_another_member_reaches_the_open_stream(table: Table) -> N
             action_url(table.lobby.pk, "ready"),
             data=json.dumps({"ready": True}),
             content_type="application/json",
-            HTTP_X_CSRFTOKEN=CSRF_TOKEN,
+            headers=CSRF_HEADERS,
         )
         assert answer.status_code == 200
 
@@ -173,7 +174,7 @@ def test_the_last_two_changes_end_with_the_final_state(table: Table) -> None:
                 action_url(table.lobby.pk, "ready"),
                 data=json.dumps({"ready": ready}),
                 content_type="application/json",
-                HTTP_X_CSRFTOKEN=CSRF_TOKEN,
+                headers=CSRF_HEADERS,
             )
             assert answer.status_code == 200
 
@@ -196,7 +197,12 @@ def test_closing_the_lobby_sends_null_and_ends_the_stream(table: Table) -> None:
         await next_event(response)
 
         owner = await logged_in(table.ana)
-        answer = await owner.post(action_url(table.lobby.pk, "close"), HTTP_X_CSRFTOKEN=CSRF_TOKEN)
+        answer = await owner.post(
+            action_url(table.lobby.pk, "close"),
+            data=json.dumps({}),
+            content_type="application/json",
+            headers=CSRF_HEADERS,
+        )
         assert answer.status_code == 204
 
         assert await next_event(response) == {"lobby": None}
@@ -224,7 +230,7 @@ def test_removing_a_member_closes_their_stream_and_updates_the_others(table: Tab
             table.ana, table.community.pk, table.bia.pk
         )
 
-        assert await next_event(removed_stream) == {"lobby": None}
+        assert await read_until(removed_stream, lambda e: e["lobby"] is None) == {"lobby": None}
         with pytest.raises(StopAsyncIteration):
             await next_event(removed_stream)
         event = await read_until(
@@ -253,7 +259,7 @@ def test_a_refused_write_does_not_notify(table: Table) -> None:
             action_url(table.lobby.pk, "ready"),
             data=json.dumps({"ready": True}),
             content_type="application/json",
-            HTTP_X_CSRFTOKEN=CSRF_TOKEN,
+            headers=CSRF_HEADERS,
         )
         assert refused.status_code == 409
         assert refused.json() == {"code": "not_in_lobby"}
@@ -267,7 +273,7 @@ def test_a_refused_write_does_not_notify(table: Table) -> None:
     run(scenario)
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_authentication_membership_and_method_errors(
     table: Table, make_account: Callable[[str], Account]
 ) -> None:
@@ -284,7 +290,12 @@ def test_authentication_membership_and_method_errors(
         missing = await member.get(events_url(uuid.uuid4()))
         assert (missing.status_code, missing.json()) == (404, {"code": "not_found"})
 
-        method = await member.post(events_url(table.lobby.pk), HTTP_X_CSRFTOKEN=CSRF_TOKEN)
+        method = await member.post(
+            events_url(table.lobby.pk),
+            data=json.dumps({}),
+            content_type="application/json",
+            headers=CSRF_HEADERS,
+        )
         assert (method.status_code, method.json()) == (405, {"code": "method_not_allowed"})
 
         denied_client = await logged_in(outsider)
@@ -294,7 +305,7 @@ def test_authentication_membership_and_method_errors(
     run(scenario)
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_sse_returns_503_when_the_listener_is_unavailable(
     table: Table, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:

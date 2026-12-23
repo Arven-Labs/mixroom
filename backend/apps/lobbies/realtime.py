@@ -149,7 +149,8 @@ class Hub:
         subscriber = Subscriber(lobby_id=lobby_id, community_id=community_id, account_id=account_id)
         self._subscribers.setdefault(lobby_id, set()).add(subscriber)
         self._by_member.setdefault((community_id, account_id), set()).add(subscriber)
-        self._schedule_refresh(lobby_id)
+        if lobby_id not in self._refreshers:
+            self._schedule_refresh(lobby_id)
         return subscriber
 
     async def messages(self, subscriber: Subscriber) -> AsyncIterator[bytes]:
@@ -255,12 +256,14 @@ class Hub:
         delay = RETRY_INITIAL_SECONDS
         while True:
             listener: Any = None
+            wait = delay + secrets.SystemRandom().uniform(0, delay / 2)
             try:
                 listener = await self._connect()
                 await listener.execute(f"LISTEN {CHANNEL}")
                 if self._ready is not None:
                     self._ready.set()
                 delay = RETRY_INITIAL_SECONDS
+                wait = delay + secrets.SystemRandom().uniform(0, delay / 2)
                 self._resync_subscribed()
                 async for notification in listener.notifies():
                     self._handle_notification(str(notification.payload))
@@ -268,7 +271,7 @@ class Hub:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                logger.exception("escuta do barramento falhou; nova tentativa em até %.1f s", delay)
+                logger.exception("escuta do barramento falhou; nova tentativa em %.1f s", wait)
             finally:
                 if self._ready is not None:
                     self._ready.clear()
@@ -277,7 +280,7 @@ class Hub:
                         await listener.close()
                     except Exception:
                         logger.exception("falha ao fechar a conexão da escuta")
-            await self._sleep(delay + secrets.SystemRandom().uniform(0, delay / 2))
+            await self._sleep(wait)
             delay = min(delay * 2, RETRY_MAX_SECONDS)
 
     async def shutdown(self) -> None:

@@ -95,15 +95,15 @@ def _locked(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
 
 
 def drop_empty_lobby(community_id: uuid.UUID) -> None:
-    """Depois de uma saída: apaga o lobby que ficou sem ninguém. A trava já é de quem chama."""
-    lobby_ids = list(
-        Lobby.objects.filter(community_id=community_id, seats__isnull=True).values_list(
-            "pk", flat=True
-        )
-    )
+    """Depois de uma saída: apaga o lobby que ficou sem ninguém e avisa o que sobrou.
+
+    A trava já é de quem chama. O aviso do membro removido é enviado antes deste, pelo
+    receptor, para o stream dele fechar antes de qualquer snapshot do lobby restante.
+    """
+    lobby_ids = list(Lobby.objects.filter(community_id=community_id).values_list("pk", flat=True))
     if not lobby_ids:
         return
-    Lobby.objects.filter(pk__in=lobby_ids).delete()
+    Lobby.objects.filter(pk__in=lobby_ids, seats__isnull=True).delete()
     for lobby_id in lobby_ids:
         realtime.notify_lobby(lobby_id)
 
