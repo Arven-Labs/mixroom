@@ -4,12 +4,14 @@ Uso (pelo run.sh):
   python load.py <sessoes.json> <n> <idle|steady|frequent> <host:porta,host:porta>
 Imprime uma linha `RESULT {json}`. O relógio do envio e o da chegada são o mesmo processo.
 `steady`: 10 prontos/s por 60 s; `frequent`: 50 prontos/s por 60 s (com 50 lobbies, 1/s por lobby).
-Cada snapshot é completo: a entrega de uma escrita é contada na primeira vez que uma tela do
-lobby vê aquela vaga com o valor escrito, depois do envio; escrita sobrescrita antes não conta.
+Cada snapshot é completo: a entrega de uma escrita é creditada na primeira vez que uma tela do
+lobby vê a vaga com o valor oposto ao anterior, depois do envio e da resposta 200; se outra escrita
+sobrescrever a vaga antes de uma tela ver, ela conta como não entregue no total (`received`/`expected`).
 """
 
 import asyncio
 import json
+import math
 import sys
 import time
 
@@ -40,6 +42,10 @@ class State:
         self.writes: dict[int, Write] = {}
         self.latest: dict[tuple[str, str], int] = {}
         self.arrived: dict[int, dict[int, float]] = {}
+        self.pending: dict[int, dict[int, float]] = {}
+        self.seat_values: dict[tuple[str, str], bool] = {}
+        self.lobby_last_write_at: dict[str, float] = {}
+        self.last_at: dict[int, float] = {}
         self.ok: list[int] = []
         self.put_times: list[float] = []
         self.put_errors: dict[str, int] = {}
@@ -56,20 +62,21 @@ def count(errors: dict[str, int], key: str) -> None:
 
 
 def note_snapshot(state: State, index: int, lobby: dict) -> None:
-    state.last[index] = lobby
     now = time.monotonic()
+    state.last[index] = lobby
+    state.last_at[index] = now
     lobby_id = lobby["id"]
     for seat in lobby.get("seats", []):
         write_id = state.latest.get((lobby_id, seat["account_id"]))
         if write_id is None:
             continue
         write = state.writes[write_id]
-        if write.ok is False or seat["ready"] != write.value:
+        if write.ok is False or seat["ready"] != write.value or now < write.at:
             continue
-        seen = state.arrived.setdefault(write_id, {})
-        if index in seen or now < write.at:
-            continue
-        seen[index] = now
+        target = state.arrived if write.ok is True else state.pending
+        seen = target.setdefault(write_id, {})
+        if index not in seen:
+            seen[index] = now
 
 
 async def read_event(reader: asyncio.StreamReader) -> dict | None:
@@ -97,18 +104,15 @@ async def subscribe(
         status = await asyncio.wait_for(reader.readline(), 30)
         if b" 200 " not in status:
             count(state.connect_errors, status.decode(errors="replace").strip() or "sem resposta")
-            ready.set()
             return
         first = await read_event(reader)
         if first is None:
             raise ConnectionError("fechou antes do primeiro snapshot")
         lobby = first.get("lobby")
         if lobby is None:
-            ready.set()
             return
         state.connected += 1
         connected = True
-        ready.set()
         note_snapshot(state, index, lobby)
         while True:
             event = await read_event(reader)
@@ -122,25 +126,39 @@ async def subscribe(
         state.dropped += 1
     except asyncio.CancelledError:
         raise
-    except (OSError, TimeoutError, ValueError) as error:
+    except Exception as error:  # conta qualquer falha inesperada; não prende o main em ready.wait
         if connected:
             state.dropped += 1
         else:
             count(state.connect_errors, type(error).__name__)
-            ready.set()
     finally:
+        ready.set()
         if writer is not None:
             writer.close()
 
 
+def _confirm(state: State, write_id: int) -> None:
+    write = state.writes[write_id]
+    write.ok = True
+    pending = state.pending.pop(write_id, {})
+    if pending:
+        arrived = state.arrived.setdefault(write_id, {})
+        for index, at in pending.items():
+            arrived.setdefault(index, at)
+
+
 async def mark_ready(state: State, host: str, seat: dict[str, str], value: bool) -> None:
     name, port = host.split(":")
+    key = (seat["lobby"], seat["account"])
+    if state.seat_values.get(key, False) == value:
+        count(state.put_errors, "valor_repetido")
+        return
     state.next_write_id += 1
     write_id = state.next_write_id
     started = time.monotonic()
     write = Write(write_id, seat["lobby"], seat["account"], value, started)
     state.writes[write_id] = write
-    state.latest[(seat["lobby"], seat["account"])] = write_id
+    state.latest[key] = write_id
     body = json.dumps({"ready": value})
     request = (
         f"PUT /api/lobbies/{seat['lobby']}/ready/ HTTP/1.1\r\n"
@@ -158,6 +176,7 @@ async def mark_ready(state: State, host: str, seat: dict[str, str], value: bool)
         response = await asyncio.wait_for(reader.read(), 60)
     except (OSError, TimeoutError) as error:
         write.ok = False
+        state.pending.pop(write_id, None)
         count(state.put_errors, type(error).__name__)
         return
     finally:
@@ -166,9 +185,14 @@ async def mark_ready(state: State, host: str, seat: dict[str, str], value: bool)
     status = response.split(b"\r\n", 1)[0].decode(errors="replace")
     if " 200 " not in status:
         write.ok = False
+        state.pending.pop(write_id, None)
         count(state.put_errors, status or "sem resposta")
         return
-    write.ok = True
+    _confirm(state, write_id)
+    state.seat_values[key] = value
+    state.lobby_last_write_at[seat["lobby"]] = max(
+        state.lobby_last_write_at.get(seat["lobby"], 0.0), write.at
+    )
     state.put_times.append(time.monotonic() - started)
     state.ok.append(write_id)
     state.final[seat["account"]] = value
@@ -186,7 +210,7 @@ def delivered(state: State) -> int:
 
 
 def stale(state: State, seats: list[dict[str, str]]) -> int:
-    """Telas que terminaram com um estado velho (ou sem mensagem nenhuma) de quem marcou."""
+    """Telas sem o estado final ou sem snapshot depois do envio da última escrita do lobby."""
     changed: dict[str, list[str]] = {}
     for seat in seats:
         if seat["account"] in state.final:
@@ -195,12 +219,19 @@ def stale(state: State, seats: list[dict[str, str]]) -> int:
     for index, seat in enumerate(seats):
         last = state.last.get(index)
         ready = {s["account_id"]: s["ready"] for s in last.get("seats", [])} if last else {}
-        if any(ready.get(a) != state.final[a] for a in changed.get(seat["lobby"], [])):
+        last_write = state.lobby_last_write_at.get(seat["lobby"])
+        missing_fresh = last_write is not None and state.last_at.get(index, 0.0) < last_write
+        wrong_state = any(ready.get(a) != state.final[a] for a in changed.get(seat["lobby"], []))
+        if missing_fresh or wrong_state:
             wrong += 1
     return wrong
 
 
 async def main(path: str, n: int, scenario: str, hosts: list[str]) -> None:
+    if n <= 0 or n % LOBBY_SIZE:
+        raise SystemExit(f"n precisa ser múltiplo de {LOBBY_SIZE}: {n}")
+    if scenario not in {"idle", "steady", "frequent"}:
+        raise SystemExit(f"cenário desconhecido: {scenario}")
     with open(path) as file:
         seats = json.load(file)[:n]
     state = State()
@@ -230,10 +261,10 @@ async def main(path: str, n: int, scenario: str, hosts: list[str]) -> None:
             total, per_second = FREQUENT_SECONDS * FREQUENT_PER_SECOND, FREQUENT_PER_SECOND
         start = time.monotonic()
         gap = 1 / per_second
+        step = 7 if math.gcd(7, n) == 1 else 1
         for k in range(total):
             await asyncio.sleep(max(0, start + k * gap - time.monotonic()))
-            # 7 não divide nenhum N usado: espalha pelos lobbies e passa por todos.
-            index = (k * 7) % n
+            index = (k * step) % n
             host = hosts[k % len(hosts)]
             value = (k // n) % 2 == 0
             writes.append(asyncio.create_task(mark_ready(state, host, seats[index], value)))
