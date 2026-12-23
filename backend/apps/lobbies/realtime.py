@@ -201,7 +201,7 @@ class Hub:
             open_count >= _limit("SSE_MAX_STREAMS")
             or account_count >= _limit("SSE_MAX_STREAMS_PER_ACCOUNT")
             or sum(1 for s in self._open_streams if s.lobby_id == lobby_id)
-            >= _limit("SSE_MAX_STREAMS_PER_LOBBY")
+            > _limit("SSE_MAX_STREAMS_PER_LOBBY")
         ):
             raise TooManyStreams
         subscriber = Subscriber(
