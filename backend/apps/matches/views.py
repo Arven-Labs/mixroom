@@ -35,7 +35,7 @@ def _refusals() -> Iterator[None]:
 
 
 class MatchActionView(APIView):
-    """As três escritas dividem um só limite, qualquer que seja o método."""
+    """As escritas dividem um só limite, qualquer que seja o método."""
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "match_action"

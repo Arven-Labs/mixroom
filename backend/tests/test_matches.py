@@ -554,17 +554,26 @@ def test_the_owner_deletes_a_finished_match(
         map_name="Nuke",
     )
     neighbor = finished_neighbor(table)
+    doomed = stored(table, finished=True)
+    # Limpar o histórico não mexe na partida em andamento.
     running = stored(table)
-    Match.objects.filter(pk=running.pk).update(
-        ended_at=timezone.now(), score1=13, score2=9, map_name="Mirage"
-    )
 
-    response = client_for(table.ana).delete(match_url(running.pk))
+    response = client_for(table.ana).delete(match_url(doomed.pk))
 
     assert answer(response) == (204, None)
-    assert set(Match.objects.values_list("pk", flat=True)) == {neighbor.pk, far.pk}
-    assert not MatchPlayer.objects.filter(match_id=running.pk).exists()
-    assert MatchPlayer.objects.count() == 2
+    assert set(Match.objects.values_list("pk", flat=True)) == {neighbor.pk, running.pk, far.pk}
+    assert not MatchPlayer.objects.filter(match_id=doomed.pk).exists()
+    assert MatchPlayer.objects.count() == 4
+
+
+def test_deleting_without_the_csrf_token_changes_nothing(table: Table) -> None:
+    """A dona e uma partida encerrada: só a falta do token pode recusar."""
+    match = stored(table, finished=True)
+    no_token = APIClient(enforce_csrf_checks=True)
+    no_token.force_login(table.ana)
+
+    assert answer(no_token.delete(match_url(match.pk))) == FORBIDDEN
+    assert Match.objects.filter(pk=match.pk).exists()
 
 
 @pytest.mark.parametrize("who", ["bia", "caio"], ids=["quem iniciou", "membro"])
@@ -576,6 +585,15 @@ def test_only_the_owner_deletes(table: Table, client_for: ClientFor, who: str) -
 
     assert answer(client_for(account).delete(match_url(match.pk))) == FORBIDDEN
     assert Match.objects.filter(pk=match.pk).exists()
+
+
+def test_who_cannot_delete_is_not_told_the_match_is_open(
+    table: Table, client_for: ClientFor
+) -> None:
+    match = stored(table)
+
+    assert answer(client_for(table.bia).delete(match_url(match.pk))) == FORBIDDEN
+    assert state(match) == OPEN
 
 
 @pytest.mark.parametrize("who", ["stranger", "owner of another", "left"])
@@ -729,7 +747,10 @@ def test_what_changes_while_closing_waits_is_read_again(
     make_account: MakeAccount, action: str, change: str, refusal: str
 ) -> None:
     table = Table(make_account)
-    match = stored(table, finished=action == "delete")
+    # No apagar, a própria dona iniciou: só a exigência de ser dona, lida depois da trava, a recusa.
+    match = stored(
+        table, finished=action == "delete", starter=table.ana if action == "delete" else None
+    )
     calls: dict[str, Callable[[], object]] = {
         "record": lambda: services.set_result(table.ana, match.pk, 1, 0, "Nuke"),
         "cancel": lambda: services.cancel_match(table.ana, match.pk),
