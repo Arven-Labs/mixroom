@@ -10,7 +10,7 @@ O ADR 0002 aponta Django e o ADR 0001 proíbe senha de login. Trocar o model de 
 2. **Fronteira de módulos:** o núcleo nunca importa um módulo de jogo. Um módulo de jogo pode depender do núcleo.
 3. **Conta local** (`accounts.Account`, `AbstractBaseUser` sem `PermissionsMixin`): `id` UUID próprio, e (`iss`, `sub`) únicos e não vazios. Sem nome nem e-mail. O `id` é o `USERNAME_FIELD` e o texto da conta. Chaves estrangeiras para a conta usam `PROTECT`: excluir conta é desvincular (ADR 0001, item 4), e nesse dia `iss` e `sub` precisarão aceitar nulo.
 4. **Sem senha:** o único backend é uma subclasse do `ModelBackend` cujos `authenticate` e `aauthenticate` devolvem `None`.
-5. **Sem produção:** desde a Sessão 12 (mixroom#212) há `config/asgi.py` para a rota SSE, apontando para settings por ambiente (padrão `dev`); continua sem `prod.py`, `wsgi` nem deploy. Quando o deploy entrar, eles nascem com as exigências do `PENDING.md`.
+5. **Sem produção:** desde a Sessão 12 (mixroom#212) há `config/asgi.py` para a rota SSE, exigindo `DJANGO_SETTINGS_MODULE` (ex.: `config.settings.dev`; sem default para não subir dev por omissão); continua sem `prod.py`, `wsgi` nem deploy. Quando o deploy entrar, eles nascem com as exigências do `PENDING.md`.
 
 ## Alternativas descartadas
 - **`User` padrão do Django:** traz usuário, e-mail e senha, e trocar depois custa caro.
