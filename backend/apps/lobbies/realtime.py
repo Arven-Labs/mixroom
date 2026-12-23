@@ -257,7 +257,6 @@ class Hub:
 
     def _release(self, subscriber: Subscriber) -> None:
         """Termina o stream: devolve a vaga do teto e tira do broadcast."""
-        self._open_streams.discard(subscriber)
         self._drop(subscriber)
 
     def _send(self, subscriber: Subscriber, frame: bytes) -> None:
