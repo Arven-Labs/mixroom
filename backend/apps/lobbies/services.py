@@ -137,12 +137,13 @@ def leave(account: Account, lobby_id: uuid.UUID) -> None:
     """Quem não tem vaga sai sem erro. O último a sair apaga o lobby."""
     with transaction.atomic():
         lobby, membership = _locked(account, lobby_id)
+        lobby_id = lobby.pk
         seats = LobbySeat.objects.filter(lobby=lobby)
         deleted, _ = seats.filter(membership=membership).delete()
         if deleted:
             if not seats.exists():
                 lobby.delete()
-            realtime.notify_lobby(lobby.pk)
+            realtime.notify_lobby(lobby_id)
 
 
 def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
@@ -201,5 +202,6 @@ def set_team(
 def close(account: Account, lobby_id: uuid.UUID) -> None:
     with transaction.atomic():
         lobby = locked_manager(account, lobby_id)
+        lobby_id = lobby.pk
         lobby.delete()
-        realtime.notify_lobby(lobby.pk)
+        realtime.notify_lobby(lobby_id)

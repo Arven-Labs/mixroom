@@ -214,6 +214,30 @@ def test_closing_the_lobby_sends_null_and_ends_the_stream(table: Table) -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+def test_the_last_one_leaving_sends_null_and_ends_the_stream(table: Table) -> None:
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        response = streaming(await watcher.get(events_url(table.lobby.pk)))
+        await next_event(response)
+
+        leaver = await logged_in(table.bia)
+        answer = await leaver.post(
+            action_url(table.lobby.pk, "leave"),
+            data=json.dumps({}),
+            content_type="application/json",
+            headers=CSRF_HEADERS,
+        )
+        assert answer.status_code == 204
+
+        assert await next_event(response) == {"lobby": None}
+        with pytest.raises(StopAsyncIteration):
+            await next_event(response)
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
 def test_removing_a_member_closes_their_stream_and_updates_the_others(table: Table) -> None:
     services.join(table.caio, table.lobby.pk)
 
