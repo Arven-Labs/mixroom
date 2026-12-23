@@ -686,7 +686,7 @@ def test_sse_limit_defaults_and_env_validation(monkeypatch: pytest.MonkeyPatch) 
         ("SSE_MAX_STREAMS_PER_LOBBY", base_settings.sse_max_streams_per_lobby, 10_000),
         ("SSE_STREAM_MAX_SECONDS", base_settings.sse_stream_max_seconds, 86_400),
     ]
-    for name, read, maximum in cases:
+    for name, _, _ in cases:
         monkeypatch.delenv(name, raising=False)
     assert [read() for _, read, _ in cases] == [250, 5, 50, 600]
     assert [getattr(settings, name) for name, _, _ in cases] == [250, 5, 50, 600]
