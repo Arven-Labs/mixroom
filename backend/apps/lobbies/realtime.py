@@ -359,7 +359,7 @@ class Hub:
                 delay = RETRY_INITIAL_SECONDS
             wait = delay + secrets.SystemRandom().uniform(0, delay / 2)
             await self._sleep(wait)
-            delay = min(delay * 2, RETRY_MAX_SECONDS)
+            delay = min(delay, RETRY_MAX_SECONDS)
 
     async def shutdown(self) -> None:
         """Só para os testes fecharem as tarefas do processo antes de o loop terminar."""
