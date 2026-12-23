@@ -218,8 +218,6 @@ class Hub:
                 self._by_member.pop(key, None)
 
     def _send(self, subscriber: Subscriber, frame: bytes) -> None:
-        if subscriber.queue.full():
-            subscriber.queue.get_nowait()
         subscriber.queue.put_nowait(frame)
 
     def _close(self, subscriber: Subscriber) -> None:
