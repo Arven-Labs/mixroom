@@ -186,7 +186,13 @@ async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
         return JsonResponse({"code": "realtime_unavailable"}, status=503)
     # Assina antes da última conferência: ou a remoção posterior acha o inscrito para fechar,
     # ou a leitura já a vê e a resposta é 404 sem stream. `finally` cobre cancelamento/erro.
-    subscriber = realtime.hub.subscribe(lobby_id, community_id, account.pk)
+    try:
+        subscriber = realtime.hub.subscribe(lobby_id, community_id, account.pk)
+    except realtime.TooManyStreams:
+        return JsonResponse(
+            {"code": "too_many_streams"},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
     handed_over = False
     try:
         if await _authorized_community(account, lobby_id) is None:

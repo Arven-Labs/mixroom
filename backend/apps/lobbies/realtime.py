@@ -48,6 +48,14 @@ class RealtimeUnavailable(Exception):
     """A escuta deste processo ainda não está pronta para atender o SSE."""
 
 
+class TooManyStreams(Exception):
+    """Teto de conexões SSE do processo, da conta ou do lobby atingido (P-42)."""
+
+
+def _limit(name: str) -> int:
+    return cast(int, getattr(settings, name))
+
+
 def _new_queue() -> asyncio.Queue[bytes | None]:
     # Um snapshot pendente basta: o mais novo substitui o antigo no broadcast.
     return asyncio.Queue(maxsize=1)
@@ -181,6 +189,19 @@ class Hub:
     def subscribe(
         self, lobby_id: uuid.UUID, community_id: uuid.UUID, account_id: uuid.UUID
     ) -> Subscriber:
+        # Conta pelo próprio `_subscribers`: sem contador separado para divergir quando o stream
+        # fecha por prazo, por `close()` ou por remoção.
+        open_count = 0
+        account_count = 0
+        for group in self._subscribers.values():
+            open_count += len(group)
+            account_count += sum(1 for subscriber in group if subscriber.account_id == account_id)
+        if (
+            open_count >= _limit("SSE_MAX_STREAMS")
+            or account_count >= _limit("SSE_MAX_STREAMS_PER_ACCOUNT")
+            or len(self._subscribers.get(lobby_id, ())) >= _limit("SSE_MAX_STREAMS_PER_LOBBY")
+        ):
+            raise TooManyStreams
         subscriber = Subscriber(lobby_id=lobby_id, community_id=community_id, account_id=account_id)
         self._subscribers.setdefault(lobby_id, set()).add(subscriber)
         self._by_member.setdefault((community_id, account_id), set()).add(subscriber)
@@ -190,11 +211,20 @@ class Hub:
         return subscriber
 
     async def messages(self, subscriber: Subscriber) -> AsyncIterator[bytes]:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _limit("SSE_STREAM_MAX_SECONDS")
         try:
             while True:
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    return
                 try:
-                    frame = await asyncio.wait_for(subscriber.queue.get(), PING_SECONDS)
+                    frame = await asyncio.wait_for(
+                        subscriber.queue.get(), min(PING_SECONDS, remaining)
+                    )
                 except TimeoutError:
+                    if loop.time() >= deadline:
+                        return
                     yield _PING_FRAME
                     continue
                 if frame is None:
