@@ -69,6 +69,8 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
             hits = [float(hit) for hit in row.hits if float(hit) > cutoff]
             self.history = hits
             if len(hits) >= limit:
+                row.hits = [*hits, self.now]
+                row.save(update_fields=["hits"])
                 return False
             row.hits = [*hits, self.now]
             row.save(update_fields=["hits"])
