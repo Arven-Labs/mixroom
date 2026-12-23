@@ -220,7 +220,7 @@ class Hub:
 
     async def messages(self, subscriber: Subscriber) -> AsyncIterator[bytes]:
         loop = asyncio.get_running_loop()
-        deadline = subscriber.deadline
+        deadline = loop.time() + _limit("SSE_STREAM_MAX_SECONDS")
         try:
             while True:
                 remaining = deadline - loop.time()
