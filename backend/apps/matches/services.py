@@ -128,3 +128,4 @@ def delete_match(account: Account, match_id: uuid.UUID) -> None:
         if match.ended_at is None:
             raise MatchNotFinished
         match.delete()
+        Match.objects.filter(ended_at__isnull=True).delete()
