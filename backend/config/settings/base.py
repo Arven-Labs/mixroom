@@ -85,6 +85,60 @@ DATABASES = {
     }
 }
 
+SSE_MAX_STREAMS_DEFAULT = 250
+SSE_MAX_STREAMS_PER_ACCOUNT_DEFAULT = 5
+SSE_MAX_STREAMS_PER_LOBBY_DEFAULT = 50
+SSE_STREAM_MAX_SECONDS_DEFAULT = 600
+SSE_MAX_STREAMS_CEILING = 10_000
+SSE_STREAM_MAX_SECONDS_CEILING = 86_400
+
+
+def _env_limit(name: str, default: int, ceiling: int) -> int:
+    raw = os.environ.get(name, str(default))
+    try:
+        value = int(raw)
+    except ValueError as error:
+        raise ImproperlyConfigured(f"{name} precisa ser um inteiro") from error
+    if not 1 <= value <= ceiling:
+        raise ImproperlyConfigured(f"{name} precisa estar entre 1 e {ceiling}")
+    return value
+
+
+def sse_max_streams() -> int:
+    """Teto de streams SSE abertos no processo (P-42)."""
+    return _env_limit("SSE_MAX_STREAMS", SSE_MAX_STREAMS_DEFAULT, SSE_MAX_STREAMS_CEILING)
+
+
+def sse_max_streams_per_account() -> int:
+    return _env_limit(
+        "SSE_MAX_STREAMS_PER_ACCOUNT",
+        SSE_MAX_STREAMS_PER_ACCOUNT_DEFAULT,
+        SSE_MAX_STREAMS_CEILING,
+    )
+
+
+def sse_max_streams_per_lobby() -> int:
+    return _env_limit(
+        "SSE_MAX_STREAMS_PER_LOBBY",
+        SSE_MAX_STREAMS_PER_LOBBY_DEFAULT,
+        SSE_MAX_STREAMS_CEILING,
+    )
+
+
+def sse_stream_max_seconds() -> int:
+    """Prazo total de um stream SSE; a reconexão reautoriza (P-42)."""
+    return _env_limit(
+        "SSE_STREAM_MAX_SECONDS",
+        SSE_STREAM_MAX_SECONDS_DEFAULT,
+        SSE_STREAM_MAX_SECONDS_CEILING,
+    )
+
+
+SSE_MAX_STREAMS = sse_max_streams()
+SSE_MAX_STREAMS_PER_ACCOUNT = sse_max_streams_per_account()
+SSE_MAX_STREAMS_PER_LOBBY = sse_max_streams_per_lobby()
+SSE_STREAM_MAX_SECONDS = sse_stream_max_seconds()
+
 LANGUAGE_CODE = "pt-br"
 TIME_ZONE = "UTC"
 USE_I18N = True
