@@ -9,12 +9,12 @@ from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.models import Account
 from apps.communities.selectors import membership_in
 from apps.lobbies import services as lobbies
+from apps.throttling.throttle import ScopedRateThrottle
 from config.exceptions import Conflict
 
 from . import selectors, services

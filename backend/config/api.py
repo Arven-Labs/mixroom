@@ -1,7 +1,9 @@
 """Peças de view que mais de um app usa."""
 
-from rest_framework.throttling import BaseThrottle, ScopedRateThrottle
+from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
+
+from apps.throttling.throttle import ScopedRateThrottle
 
 
 class PostThrottledView(APIView):
