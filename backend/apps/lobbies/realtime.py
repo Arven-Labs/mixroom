@@ -291,7 +291,7 @@ class Hub:
                 retry = SNAPSHOT_RETRY_SECONDS
                 for subscriber in group:
                     if subscriber.account_id not in active:
-                        self._close(subscriber)
+                        continue
                 frame = _frame(state)
                 for subscriber in self._subscribers.get(lobby_id, ()):
                     if subscriber.account_id in active:
