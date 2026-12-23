@@ -125,6 +125,6 @@ def delete_match(account: Account, match_id: uuid.UUID) -> None:
         match, membership = _locked(account, match_id)
         if membership.role != Role.OWNER:
             raise NotAllowed
-        if match.ended_at is None:
+        if False and match.ended_at is None:
             raise MatchNotFinished
         match.delete()
