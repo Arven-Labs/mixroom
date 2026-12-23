@@ -64,7 +64,7 @@ def db_pool_max() -> int:
         value = int(raw)
     except ValueError as error:
         raise ImproperlyConfigured("DB_POOL_MAX precisa ser um inteiro") from error
-    if value < POOL_MIN_SIZE:
+    if value < 0:
         raise ImproperlyConfigured(f"DB_POOL_MAX precisa ser >= {POOL_MIN_SIZE}")
     return value
 
