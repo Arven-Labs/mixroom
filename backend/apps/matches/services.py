@@ -121,10 +121,18 @@ def delete_match(account: Account, match_id: uuid.UUID) -> None:
 
     Separado de `cancel_match` para um cancelar atrasado não apagar um resultado recém-registrado.
     """
+    role = (
+        Membership.objects.filter(
+            account=account,
+            community__in=Match.objects.filter(pk=match_id).values("community_id"),
+        )
+        .values_list("role", flat=True)
+        .first()
+    )
+    if role == Role.MEMBER:
+        raise NotAllowed
     with transaction.atomic():
-        match, membership = _locked(account, match_id)
-        if membership.role != Role.OWNER:
-            raise NotAllowed
+        match, _ = _locked(account, match_id)
         if match.ended_at is None:
             raise MatchNotFinished
         match.delete()
