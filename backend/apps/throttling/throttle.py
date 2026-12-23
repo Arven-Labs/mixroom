@@ -63,7 +63,7 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
         self.duration = duration
         self.num_requests = limit
         with transaction.atomic():
-            row, _ = ThrottleHistory.objects.select_for_update().get_or_create(key=key)
+            row, _ = ThrottleHistory.objects.get_or_create(key=key)
             self.now = self.timer()
             cutoff = self.now - self.duration
             hits = [float(hit) for hit in row.hits if float(hit) > cutoff]
