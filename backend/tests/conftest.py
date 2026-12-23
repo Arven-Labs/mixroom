@@ -1,18 +1,12 @@
 from collections.abc import Callable
 
 import pytest
-from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Account
 
 # 32 caracteres alfanuméricos: a forma de um segredo de CSRF do Django.
 CSRF_TOKEN = "a" * 32
-
-
-@pytest.fixture(autouse=True)
-def _clear_throttle_history() -> None:
-    cache.clear()
 
 
 @pytest.fixture

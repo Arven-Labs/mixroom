@@ -9,10 +9,10 @@ from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.models import Account
+from apps.throttling.throttle import ScopedRateThrottle
 from config.api import PostThrottledView
 from config.exceptions import Conflict
 
