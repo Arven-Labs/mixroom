@@ -16,7 +16,7 @@ import pytest
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.http import HttpResponseBase, StreamingHttpResponse
+from django.http import HttpRequest, HttpResponseBase, StreamingHttpResponse
 from django.test import AsyncClient
 from rest_framework.settings import api_settings
 
@@ -460,10 +460,12 @@ def test_opening_more_streams_than_the_pool_limit_keeps_all_connected(
     table: Table, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     limit = cast(dict[str, Any], settings.DATABASES["default"])["OPTIONS"]["pool"]["max_size"]
-    # O alvo deste teste é o pool: os tetos de conexão (P-42) ficam acima do que ele abre.
+    # O alvo deste teste é o pool: os tetos de conexão (P-42) e o throttle de tentativas
+    # (P-42 d) ficam acima do que ele abre.
     monkeypatch.setattr(settings, "SSE_MAX_STREAMS", limit + 2, raising=False)
     monkeypatch.setattr(settings, "SSE_MAX_STREAMS_PER_ACCOUNT", limit + 2, raising=False)
     monkeypatch.setattr(settings, "SSE_MAX_STREAMS_PER_LOBBY", limit + 2, raising=False)
+    limit_events_per_minute(monkeypatch, f"{limit + 2}/min")
 
     async def scenario() -> None:
         client = await logged_in(table.ana)
@@ -1710,6 +1712,26 @@ def test_events_retry_after_counts_from_the_oldest_attempt(
 
         assert refused.status_code == 429
         assert refused.json() == {"code": "throttled"}
+        assert refused.headers["Retry-After"] == "60"
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_events_retry_after_rounds_the_fraction_up(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = limit_events_per_minute(monkeypatch, "3/min")
+
+    async def scenario() -> None:
+        client = await logged_in(table.ana)
+        assert [await attempt(client, table.lobby.pk) for _ in range(3)] == [200] * 3
+
+        clock.now += 20.9
+        refused = await client.get(events_url(table.lobby.pk))
+
+        assert refused.status_code == 429
+        assert refused.json() == {"code": "throttled"}
         assert refused.headers["Retry-After"] == "40"
 
     run(scenario)
@@ -1809,6 +1831,42 @@ def test_attempts_refused_by_the_stream_cap_are_counted(
 
 
 @pytest.mark.django_db(transaction=True)
+def test_attempts_refused_by_the_listener_are_counted(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limit_events_per_minute(monkeypatch, "1/min")
+
+    async def fail() -> Any:
+        raise OSError("banco fora")
+
+    async def sleep(delay: float) -> None:
+        await asyncio.sleep(0.01)
+
+    unavailable = realtime.Hub(connect=fail, sleep=sleep)
+    monkeypatch.setattr(realtime, "hub", unavailable)
+    monkeypatch.setattr(realtime, "READY_TIMEOUT_SECONDS", 0.05)
+
+    async def scenario() -> None:
+        try:
+            client = await logged_in(table.ana)
+            first = await client.get(events_url(table.lobby.pk))
+            assert (first.status_code, first.json()) == (
+                503,
+                {"code": "realtime_unavailable"},
+            )
+
+            refused = await client.get(events_url(table.lobby.pk))
+
+            assert refused.status_code == 429
+            assert refused.json() == {"code": "throttled"}
+            assert refused.headers["Retry-After"] == "60"
+        finally:
+            await unavailable.shutdown()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.django_db(transaction=True)
 def test_anonymous_attempts_are_not_counted(table: Table, monkeypatch: pytest.MonkeyPatch) -> None:
     limit_events_per_minute(monkeypatch, "2/min")
 
@@ -1843,3 +1901,12 @@ def test_default_events_rate_is_30_per_minute(
         assert refused.headers["Retry-After"] == "60"
 
     run(scenario)
+
+
+def test_a_rate_without_attempts_is_a_configuration_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(api_settings.DEFAULT_THROTTLE_RATES, "lobby_events", "0/min")
+
+    with pytest.raises(ImproperlyConfigured):
+        ScopedRateThrottle().allow_for(HttpRequest(), "lobby_events")

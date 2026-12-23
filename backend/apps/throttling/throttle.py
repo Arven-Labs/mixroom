@@ -20,6 +20,7 @@ nova pode falhar (revisar no P-14 se o isolamento mudar).
 
 from typing import cast
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.http import HttpRequest
 from rest_framework.request import Request
@@ -67,6 +68,8 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
         limit, duration = self.parse_rate(rate)
         if limit is None or duration is None:
             return True
+        if limit < 1:
+            raise ImproperlyConfigured(f"taxa sem nenhuma tentativa permitida: {rate!r}")
         key = self.get_cache_key(request)
         if key is None:
             return True
