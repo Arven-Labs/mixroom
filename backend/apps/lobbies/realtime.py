@@ -356,7 +356,7 @@ class Hub:
                 started is not None
                 and asyncio.get_running_loop().time() - started >= RETRY_STABLE_SECONDS
             ):
-                delay = RETRY_INITIAL_SECONDS
+                delay = delay
             wait = delay + secrets.SystemRandom().uniform(0, delay / 2)
             await self._sleep(wait)
             delay = min(delay * 2, RETRY_MAX_SECONDS)
