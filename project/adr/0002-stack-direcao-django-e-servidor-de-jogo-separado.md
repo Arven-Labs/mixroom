@@ -23,23 +23,36 @@ O planejamento (`project/PLANEJAMENTO.md`, §5.2) propõe Next.js, NestJS, Prism
 
 **Alvo escrito pelo dono:** 500 conexões SSE (50 lobbies de 10), p95 de até 1 s entre alguém marcar "pronto" e os outros do lobby receberem. **Critério, fixado antes de rodar:** 2 réplicas, p95 ≤ 1 s nos cenários com eventos, nenhuma entrega perdida, 500 conectadas até o fim e menos conexões no Postgres que o `max_connections` padrão (100).
 
-**Como foi medido** (scripts em `project/medicoes/sse/`, comando no cabeçalho do `run.sh`; o CI não os roda): VM de 8 núcleos e 7,7 GiB, tudo na mesma máquina, sem TLS nem proxy; 2 réplicas de `uvicorn` 0.58.0 com 1 worker cada, sem uvloop, Django 5.2.20, psycopg 3.3.10, `postgres:17.12-alpine` sem ajuste, aplicação como superusuário; uma conexão `LISTEN` por réplica; a view SSE fecha a conexão do banco depois de autorizar o pedido. "Constante" é 10 "prontos" por segundo por 60 s; "rajada" são os N "prontos" espalhados em 5 s; a entrada é limitada a 50 conexões simultâneas, menos em "reconexão", que abre as N de uma vez (cenário acrescentado depois da revisão, informado à parte do critério). Todas as entregas abaixo são 100% das esperadas, salvo onde dito.
+**Como foi medido** (scripts em `project/medicoes/sse/`, comando no cabeçalho do `run.sh`; o CI não os roda): VM de 8 núcleos e 7,7 GiB, tudo na mesma máquina, sem TLS nem proxy; 2 réplicas de `uvicorn` 0.58.0 com 1 worker cada, sem uvloop, Django 5.2.20, psycopg 3.3.10, `postgres:17.12-alpine` sem ajuste, aplicação como superusuário; uma conexão `LISTEN` por réplica; a view SSE fecha a conexão do banco depois de autorizar o pedido. "Constante" é 10 "prontos" por segundo por 60 s; "rajada" são os N "prontos" espalhados em 5 s; a entrada é limitada a 50 conexões simultâneas, menos em "reconexão", que abre as N de uma vez (cenário acrescentado depois da revisão, informado à parte do critério). Nos cenários constante e rajada com 500, todas as entregas chegaram, em todas as rodadas com a conexão fechada. **O cenário de reconexão não envia nenhum "pronto"**: ele só mede se as N conexões abrem, numa entrada simultânea a frio (réplicas recém-subidas, ninguém conectado antes).
 
-| 500 conexões | p95 constante | p95 rajada | reconexão em massa |
+| 500 conexões | p95 constante | p95 rajada | N de uma vez (sem eventos) |
 |---|---|---|---|
-| sem pool, 6 rodadas | 34 a 243 ms (máx. 1,3 s numa) | 94 a 911 ms | 56 a 100 conectam, nas 3 rodadas que a mediram; o resto recebe 500 |
+| sem pool, 6 rodadas | 34 a 243 ms (máx. 1,3 s numa) | 94 a 911 ms (máx. 1,07 s numa) | 56 a 100 conectam, nas 3 rodadas que a mediram; o resto recebe 500 |
 | sem pool, controle na janela do pool | 34 ms | 90 ms | 105 conectam |
 | pool do Django, máx. 20 por réplica, 3 rodadas | 16 a 79 ms | 18 a 49 ms | 500 de 500 |
 
-- **Veredito:** 500 conexões passam no critério. A reconexão em massa (depois de um deploy ou de uma queda) só passa **com pool**: sem ele o Postgres fica sem conexões.
-- **Fechar a conexão depois de autorizar é obrigatório.** Sem isso só cerca de 97 SSE abrem e a API inteira passa a responder 500.
-- **Com pool**, a maior amostra de conexões no Postgres foi 43 (amostra a cada 0,5 s: limite inferior do pico).
-- **1000 conexões (folga, fora do critério):** com pool, todas reconectam e todas as entregas chegam, mas a rajada (200/s) tem p95 de 4,7 s. Sem pool, na rajada, 421 de 1000 `PUT` deram 500, só 3270 de 5790 entregas chegaram e 290 telas ficaram com estado velho.
-- A variação da rajada sem pool (94 a 911 ms) não teve causa medida. A carga da máquina só foi impressa na última janela (0,4 a 1,7), então os tempos de janelas diferentes não se comparam.
+Recursos, maior amostra (RAM e CPU por réplica; conexões PG nos cenários com eventos). O `docker stats` rendeu só 1 a 3 amostras por rajada de 100 e de 500:
+
+| N | configuração | RAM MiB | CPU na rajada | CPU do Postgres na rajada | conexões PG |
+|---|---|---|---|---|---|
+| 100 | sem pool | 59 a 64 | 22 a 23% | 40 a 41% | 2 a 41 |
+| 100 | pool (1 rodada) | 58 a 61 | 13% | 5% | 28 a 30 |
+| 500 | sem pool | 87 a 106 | 124 a 130% | 208 a 232% | 16 a 68 |
+| 500 | pool | 80 a 87 | 64 a 73% | 21 a 23% | 28 a 32 |
+| 1000 | sem pool (2 rodadas) | 120 a 182 | 132 a 149% | 230 a 235% | 20 a 99 |
+| 1000 | pool (1 rodada) | 108 a 135 | 104% | 42% | 30 a 42 |
+
+- **Veredito:** 500 conexões passam no critério. Sem pool passam com pouca folga na pior rodada (p95 de 911 ms contra 1 s). Abrir as 500 de uma vez não passa sem pool; das duas configurações medidas (sem pool e pool de 20 por réplica, `max_connections` 100), só a com pool passou. Outras saídas não foram medidas (`max_connections` maior, PgBouncer, espera sorteada no cliente, limite de entrada no servidor); com a entrada limitada a 50 por vez, as 500 conectaram sem pool em todas as rodadas com a conexão fechada.
+- **Sem pool, a falha teve duas causas.** O Postgres ficou sem conexões e, em 2 das 3 rodadas com 500 (e na de 1000), a conexão `LISTEN` de uma réplica não abriu e **nunca foi refeita** (`sse_bench/hub.py:27-32`): a réplica respondeu 500 a todos os pedidos dela (250 de 250 com 500). Essas são as rodadas com 56 e 65 conectadas; com as duas réplicas ouvindo, foram 100 e 105. O Postgres se recuperou; a réplica não (P-39).
+- **Fechar a conexão depois de autorizar foi obrigatório no que se mediu, que foi só sem pool.** Sem fechar, com a entrada de 50 por vez, só cerca de 97 SSE abrem e a API inteira passa a responder 500; com a entrada simultânea, abriram 48 de 100 e 0 de 500. Com pool e sem fechar não foi medido; pela leitura do Django 5.2.20, fechar devolve a conexão ao pool (`putconn`), então cada SSE aberto prenderia uma vaga dele (hipótese).
+- **Com pool**, a maior amostra no Postgres com 500 foi 42, o teto configurado (20 por réplica mais as 2 de `LISTEN`). Houve uma amostra de 43 na reconexão com 100, sem causa conferida.
+- **1000 conexões (folga, fora do critério):** com pool, **uma rodada**: todas conectam de uma vez, todas as entregas chegam, mas a rajada (200/s) tem p95 de 4,7 s. O processo Python único ou o tamanho do pool como limite é hipótese. Sem pool, duas rodadas: 392 e 421 de 1000 `PUT` deram 500; chegaram 3825 de 6080 e 3270 de 5790 entregas; na segunda, a única que conferia isso, 290 telas ficaram com estado velho.
+- Há uma 4ª rodada com pool, interrompida por um reinício da máquina depois do cenário de 500, fora da tabela: constante 17 ms, rajada 22 ms, 500 de 500 ao abrir de uma vez, com carga da máquina de 2,0 a 2,7 nos cenários de 500.
+- A variação da rajada sem pool (94 a 911 ms) não teve causa medida. A carga da máquina só foi impressa na rodada interrompida e na última janela (nesta, 0,4 a 1,7); nas seis rodadas sem pool não foi, então os tempos de janelas diferentes não se comparam.
 
 ## O que isto permite afirmar e o que NÃO permite
-- **Permite:** o núcleo pode começar em Django sem custo de reverter alto (nada implementado), e o servidor de jogo fica fora dele. Neste ambiente, Django ASGI com 2 réplicas, `LISTEN/NOTIFY` e pool entrega o lobby a 500 telas dentro do alvo, inclusive quando todas reconectam juntas.
-- **Não permite:** afirmar o mesmo em outra máquina, com proxy ou TLS, com o banco em outro host ou acima de 500; nada sobre conexões de horas, sobre as 10 pessoas de um lobby clicando juntas ou sobre a ordem das mensagens (só o estado final de cada tela é conferido); escolher o frontend. O código medido é descartável: não há rota SSE no produto, o aviso sai depois da view (e não no `on_commit`) e evento perdido não é reenviado (P-37 e P-38 do `PENDING.md`).
+- **Permite:** o núcleo pode começar em Django sem custo de reverter alto (nada implementado), e o servidor de jogo fica fora dele. Neste ambiente, Django ASGI com 2 réplicas, `LISTEN/NOTIFY` e pool entrega o lobby a 500 telas dentro do alvo; e as 500 conseguem conectar de uma vez (sem eventos nesse cenário).
+- **Não permite:** afirmar o mesmo em outra máquina, com proxy ou TLS, com o banco em outro host ou acima de 500; **que os eventos chegam durante ou depois de uma reconexão** (deploy ou queda com lobbies ativos); nada sobre conexões de horas, sobre as 10 pessoas de um lobby clicando juntas, sobre a queda do banco ou sobre a ordem das mensagens (o estado final de cada tela só é conferido a partir de `d5e7c36`, fora das três primeiras rodadas sem pool); escolher o frontend. O código medido é descartável: não há rota SSE no produto, o aviso sai depois da view (e não no `on_commit`), evento perdido não é reenviado e a escuta não é refeita (P-37, P-38 e P-39 do `PENDING.md`).
 
 ## Alternativas
 - **NestJS, Prisma e Socket.IO (planejamento):** TypeScript de ponta a ponta com o frontend e WebSocket nativo. Não reaproveita nada do bahazar, e seria uma terceira stack para manter.
