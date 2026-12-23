@@ -208,4 +208,4 @@ def close(account: Account, lobby_id: uuid.UUID) -> None:
         lobby = locked_manager(account, lobby_id)
         lobby_id = lobby.pk
         lobby.delete()
-        realtime.notify_lobby(lobby_id)
+        realtime.notify_lobby(uuid.uuid4())
