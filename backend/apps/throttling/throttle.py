@@ -75,7 +75,11 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
         return True
 
     def wait(self) -> float | None:
-        """Segundos até a próxima vaga abrir; válido depois de `allow_request` recusar."""
+        """Segundos até a próxima vaga abrir; válido depois de `allow_request` recusar.
+
+        Com mais hits que `num_requests` (teto reduzido), conta a partir do índice
+        `len - num_requests` para saber quando a contagem volta a caber no teto.
+        """
         if not self.history:
             return None
         ordered = sorted(self.history)

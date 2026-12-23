@@ -178,6 +178,24 @@ def test_retry_after_is_the_time_until_the_oldest_attempt_expires(
     assert refused.headers["Retry-After"] == "40"
 
 
+def test_retry_after_with_a_lowered_limit_waits_for_enough_attempts_to_expire(
+    make_account: MakeAccount, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    t0 = 1_800_000_000.0
+    clock = FakeClock(t0)
+    monkeypatch.setattr(ScopedRateThrottle, "timer", clock)
+    client = client_for(make_account("ana"))
+    for step in range(5):
+        clock.now = t0 + step * 5
+        assert create_invalid(client) == 400
+
+    monkeypatch.setitem(api_settings.DEFAULT_THROTTLE_RATES, "community_create", "3/min")
+    refused = client.post(URL, {"name": "Mix"}, format="json")
+
+    assert (refused.status_code, refused.json()) == (429, {"code": "throttled"})
+    assert refused.headers["Retry-After"] == "50"
+
+
 def test_a_refused_attempt_does_not_count_in_the_window(
     make_account: MakeAccount, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
 ) -> None:

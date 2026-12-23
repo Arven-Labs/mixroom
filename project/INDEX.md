@@ -23,3 +23,4 @@
 - ADR 0004: layout do backend (`backend/`) e conta local sem senha.
 - ADR 0005: saída de membro, aviso por sinal e memória de quem saiu.
 - ADR 0006: partida como registro próprio, com resultado digitado.
+- ADR 0007: limite de taxa por escopo e conta no Postgres, com janela deslizante.

@@ -9,7 +9,9 @@ class ThrottleHistory(models.Model):
     Uma linha por (escopo, conta), sem FK para a conta: o crescimento é limitado a
     contas já criadas x escopos, inclusive excluídas (a linha órfã fica). Instantes
     vencidos saem da contagem em toda checagem, mas só somem da linha no próximo
-    pedido aceito daquela chave; a lista nunca passa de `limit`.
+    pedido aceito daquela chave; a lista não passa do limite vigente na última
+    gravação aceita (com o teto reduzido depois, pode ficar maior até o próximo
+    pedido aceito).
     """
 
     key = models.CharField(max_length=255, primary_key=True)
