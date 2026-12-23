@@ -113,6 +113,7 @@ async def subscribe(
             return
         state.connected += 1
         connected = True
+        ready.set()
         note_snapshot(state, index, lobby)
         while True:
             event = await read_event(reader)

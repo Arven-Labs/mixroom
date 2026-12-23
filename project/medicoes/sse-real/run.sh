@@ -45,6 +45,7 @@ cleanup() {
     docker network rm "$NET" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+trap 'exit 1' INT TERM
 
 ENV=(-e DJANGO_SETTINGS_MODULE=medicao_settings -e MEDICAO_SECRET_KEY="$KEY"
     -e MEDICAO_HOSTS=mixroom-sse-real-a,mixroom-sse-real-b,testserver
@@ -105,7 +106,7 @@ for scenario in $SCENARIOS; do
     wait_for docker exec mixroom-sse-real-db pg_isready -h 127.0.0.1 -U mixroom
     docker exec mixroom-sse-real-db psql -U mixroom -tAc 'show max_connections' |
         sed 's/^/max_connections: /' | tee -a "$OUT/ambiente.txt"
-    timeout 600 docker run --rm --name mixroom-sse-real-load "${RUN[@]}" "$PY" \
+    timeout -k 10 600 docker run --rm --name mixroom-sse-real-load "${RUN[@]}" "$PY" \
         /venv/bin/python /bench/seed.py "$N" /out/sessoes.json
     for replica in a b; do
         docker run -d --name "mixroom-sse-real-$replica" "${RUN[@]}" "$PY" \
@@ -136,7 +137,7 @@ SQL
 
     # A máquina é dividida com outras coisas: a carga de antes vai junto do resultado.
     echo "carga antes de $tag: $(cut -d' ' -f1-3 /proc/loadavg)" | tee -a "$OUT/ambiente.txt"
-    if ! timeout 600 docker run --rm --name mixroom-sse-real-load "${RUN[@]}" "$PY" \
+    if ! timeout -k 10 600 docker run --rm --name mixroom-sse-real-load "${RUN[@]}" "$PY" \
         /venv/bin/python /bench/load.py /out/sessoes.json "$N" "$scenario" \
         mixroom-sse-real-a:8000,mixroom-sse-real-b:8000 | tee "$OUT/$tag.load"; then
         echo "FALHOU $tag" >&2
