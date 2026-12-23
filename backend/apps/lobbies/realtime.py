@@ -232,6 +232,7 @@ class Hub:
                     )
                 except TimeoutError:
                     if loop.time() >= deadline:
+                        yield _CLOSED_FRAME
                         return
                     yield _PING_FRAME
                     continue
