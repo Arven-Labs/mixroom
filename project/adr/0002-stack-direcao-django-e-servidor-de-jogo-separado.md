@@ -1,6 +1,6 @@
 # 0002: Stack: núcleo em Django e gerenciador do servidor de jogo separado
 
-**Data:** 2026-12-21. **Status:** **decidido** pelo dono em 2026-12-23, **com pool de conexões** no tempo real, depois da medição da etapa 0 (resultado abaixo). Decidido sem medir atrás de proxy e TLS no Proxmox (ver "O que isto permite afirmar"). Nenhum código de produto do tempo real.
+**Data:** 2026-12-21. **Status:** **decidido** pelo dono em 2026-12-23, **com pool de conexões** no tempo real, depois da medição da etapa 0 (resultado abaixo). Decidido sem medir atrás de proxy e TLS no Proxmox (ver "O que isto permite afirmar"). Implementação do tempo real na Sessão 12 (mixroom#212): rota SSE do lobby com pool, `LISTEN/NOTIFY` e snapshots; proxy/TLS no Proxmox continua no P-40.
 
 ## Contexto
 O planejamento (`project/PLANEJAMENTO.md`, §5.2) propõe Next.js, NestJS, Prisma, Socket.IO e PostgreSQL, "uma proposta inicial, não uma obrigação". Como o login é do arven (ADR 0001), a stack não herda nada de autenticação. O dono perguntou se Python e Django seriam gargalo se o produto crescer, e aceita mudar para Rust ou Go se for o caso.
@@ -52,12 +52,21 @@ Recursos, maior amostra (RAM e CPU por réplica; conexões PG nos cenários com 
 
 ## O que isto permite afirmar e o que NÃO permite
 - **Permite:** o núcleo pode começar em Django sem custo de reverter alto (nada implementado), e o servidor de jogo fica fora dele. Neste ambiente, Django ASGI com 2 réplicas, `LISTEN/NOTIFY` e pool entrega o lobby a 500 telas dentro do alvo; e as 500 conseguem conectar de uma vez (sem eventos nesse cenário).
-- **Não permite:** afirmar o mesmo em outra máquina, com proxy ou TLS, com o banco em outro host ou acima de 500; **que os eventos chegam durante ou depois de uma reconexão** (deploy ou queda com lobbies ativos); nada sobre conexões de horas, sobre as 10 pessoas de um lobby clicando juntas, sobre a queda do banco ou sobre a ordem das mensagens (o estado final de cada tela só é conferido a partir de `d5e7c36`, fora das três primeiras rodadas sem pool); escolher o frontend. O código medido é descartável: não há rota SSE no produto, o aviso sai depois da view (e não no `on_commit`), evento perdido não é reenviado e a escuta não é refeita (P-37, P-38 e P-39 do `PENDING.md`).
+- **Não permite:** afirmar o mesmo em outra máquina, com proxy ou TLS, com o banco em outro host ou acima de 500; **que os eventos chegam durante ou depois de uma reconexão** (deploy ou queda com lobbies ativos); nada sobre conexões de horas, sobre as 10 pessoas de um lobby clicando juntas, sobre a queda do banco ou sobre a ordem das mensagens (o estado final de cada tela só é conferido a partir de `d5e7c36`, fora das três primeiras rodadas sem pool); escolher o frontend. O código medido era descartável: naquela medição não havia rota SSE no produto, o aviso saía depois da view (e não no `on_commit`), evento perdido não era reenviado e a escuta não era refeita (P-37, P-38 e P-39 do `PENDING.md`; a rota real entrou na Sessão 12, com as correções descritas abaixo).
 - **Não medido e decidido assim mesmo:** o mesmo alvo atrás de proxy e TLS no Proxmox, onde o produto vai rodar. O host tem outra memória e outra carga (P-05). Se o alvo não passar lá, esta decisão é revista (P-40).
 
 ## Alternativas
 - **NestJS, Prisma e Socket.IO (planejamento):** TypeScript de ponta a ponta com o frontend e WebSocket nativo. Não reaproveita nada do bahazar, e seria uma terceira stack para manter.
 - **Go ou Rust no núcleo:** custo de linguagem sem gargalo medido; a etapa 0 passou; reabre se a medição no Proxmox reprovar (P-40).
+
+## Implementação do tempo real (2026-12-23, Sessão 12, mixroom#212)
+- **Rota:** `GET /api/lobbies/<uuid>/events/` (SSE sobre view Django async), sessão + pertencimento; 403 `not_authenticated`, 404 `not_found`, 503 `realtime_unavailable`, 405 `method_not_allowed`. Fecha a conexão do banco depois de autorizar (volta para o pool).
+- **Contrato:** cada `data:` é `{"lobby": <LobbySerializer>}` lido do banco; o primeiro evento ao conectar é o snapshot atual; `{"lobby": null}` encerra o stream (lobby apagado ou membro removido). Ping `: ping` a cada 15 s. Não há delta nem replay.
+- **Barramento:** `pg_notify` na transação de cada mutação que altera um lobby já existente (abrir lobby não avisa); uma conexão `LISTEN` própria fora do pool por processo, supervisor com backoff e log da causa; resync de todos os lobbies inscritos quando a escuta reconecta; retry com log se o snapshot falhar; uma tarefa de leitura por lobby por vez.
+- **Saída de membro:** `membership_removed` leva `account_id`; o receptor chama `services.membership_ended`, que fecha o stream da pessoa e depois avisa o lobby (`drop_empty_lobby`).
+- **Pool:** `psycopg-pool==3.3.4`, `min_size=4`, `max_size=DB_POOL_MAX` (padrão 20) por réplica; teto somado `N * (DB_POOL_MAX + 1)` (escuta incluída) tem de caber em `max_connections`; com 2 réplicas = 42 < 100. `config/asgi.py` é o ponto de entrada ASGI de desenvolvimento (exige `DJANGO_SETTINGS_MODULE`); settings de produção continuam no P-14.
+- **Revogação e limites:** cada snapshot relê o pertencimento no banco antes do broadcast (ex-membro fechado mesmo se o `NOTIFY` de remoção se perdeu numa queda da escuta); a assinatura vem antes da última releitura de autorização, e fechar a resposta sem iterar também remove o inscrito; a fila de cada inscrito guarda só o último snapshot. Throttle/limite de conexões SSE por conta e prazo de stream ficam no P-42.
+- **Não medido:** o comportamento atrás de proxy/TLS e no Proxmox continua P-40; o lado da tela (P-38) vira P-41 quando houver frontend.
 
 ## Consequências
 - Custo de reverter: baixo antes de código; médio depois do módulo CS2.

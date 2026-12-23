@@ -10,4 +10,5 @@ urlpatterns = [
     path("lobbies/<uuid:lobby_id>/close/", views.CloseView.as_view()),
     path("lobbies/<uuid:lobby_id>/teams/shuffle/", views.ShuffleView.as_view()),
     path("lobbies/<uuid:lobby_id>/seats/<uuid:account_id>/team/", views.TeamView.as_view()),
+    path("lobbies/<uuid:lobby_id>/events/", views.events),
 ]

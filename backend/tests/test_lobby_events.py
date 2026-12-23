@@ -1,0 +1,1230 @@
+import asyncio
+import json
+import logging
+import os
+import subprocess
+import sys
+import threading
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+
+import pytest
+from asgiref.sync import sync_to_async
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+from django.http import HttpResponseBase, StreamingHttpResponse
+from django.test import AsyncClient
+
+from apps.accounts.models import Account
+from apps.communities import services as communities
+from apps.communities.models import Community, Membership, Role
+from apps.lobbies import realtime, services, views
+from apps.lobbies.models import Lobby
+from config.settings import base as base_settings
+
+CSRF_TOKEN = "a" * 32
+CSRF_HEADERS = {"X-CSRFToken": CSRF_TOKEN}
+
+
+def action_url(lobby_id: object, action: str) -> str:
+    return f"/api/lobbies/{lobby_id}/{action}/"
+
+
+def events_url(lobby_id: object) -> str:
+    return f"/api/lobbies/{lobby_id}/events/"
+
+
+@dataclass
+class Table:
+    ana: Account
+    bia: Account
+    caio: Account
+    community: Community
+    lobby: Lobby
+
+
+def make_table(make_account: Callable[[str], Account]) -> Table:
+    ana, bia, caio = (make_account(n) for n in ("ana", "bia", "caio"))
+    community = communities.create_community(ana, "Mix de Quinta").community
+    for member in (bia, caio):
+        Membership.objects.create(community=community, account=member, role=Role.MEMBER)
+    lobby = services.create_lobby(bia, community.pk)
+    return Table(ana=ana, bia=bia, caio=caio, community=community, lobby=lobby)
+
+
+@pytest.fixture
+def table(make_account: Callable[[str], Account]) -> Table:
+    return make_table(make_account)
+
+
+def run(scenario: Callable[[], Awaitable[None]]) -> None:
+    """Roda o cenário async e encerra o hub global antes de o loop fechar."""
+
+    async def wrapped() -> None:
+        try:
+            await scenario()
+        finally:
+            await realtime.hub.shutdown()
+
+    asyncio.run(wrapped())
+
+
+async def logged_in(account: Account) -> AsyncClient:
+    client = AsyncClient(enforce_csrf_checks=True)
+    await client.aforce_login(account)
+    client.cookies["csrftoken"] = CSRF_TOKEN
+    return client
+
+
+async def next_event(response: StreamingHttpResponse) -> dict[str, Any]:
+    stream = cast(AsyncIterator[bytes], response.streaming_content)
+    while True:
+        chunk = await asyncio.wait_for(anext(stream), 5.0)
+        text = chunk.decode()
+        if text.startswith(":"):
+            continue
+        assert text.startswith("data: ") and text.endswith("\n\n")
+        data = json.loads(text[len("data: ") : -2])
+        assert isinstance(data, dict)
+        return data
+
+
+async def read_until(
+    response: StreamingHttpResponse,
+    predicate: Callable[[dict[str, Any]], bool],
+) -> dict[str, Any]:
+    async def wait() -> dict[str, Any]:
+        while True:
+            event = await next_event(response)
+            if predicate(event):
+                return event
+
+    return await asyncio.wait_for(wait(), 5.0)
+
+
+async def close_stream(response: StreamingHttpResponse) -> None:
+    stream = cast(AsyncIterator[bytes], response.streaming_content)
+    aclose = getattr(stream, "aclose", None)
+    if aclose is not None:
+        await cast(Awaitable[object], aclose())
+
+
+def streaming(response: HttpResponseBase) -> StreamingHttpResponse:
+    assert isinstance(response, StreamingHttpResponse)
+    return response
+
+
+# --- rota SSE, com Postgres e LISTEN/NOTIFY reais ---
+
+
+@pytest.mark.django_db(transaction=True)
+def test_member_receives_the_current_lobby_as_the_first_event(table: Table) -> None:
+    async def scenario() -> None:
+        client = await logged_in(table.caio)
+        response = streaming(await client.get(events_url(table.lobby.pk)))
+
+        assert response.status_code == 200
+        assert response["Content-Type"] == "text/event-stream"
+        assert response["Cache-Control"] == "no-store"
+        event = await next_event(response)
+        lobby = event["lobby"]
+        assert lobby["id"] == str(table.lobby.pk)
+        assert [s["account_id"] for s in lobby["seats"]] == [str(table.bia.pk)]
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_change_from_another_member_reaches_the_open_stream(table: Table) -> None:
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        response = streaming(await watcher.get(events_url(table.lobby.pk)))
+        first = await next_event(response)
+        assert first["lobby"]["seats"][0]["ready"] is False
+
+        actor = await logged_in(table.bia)
+        answer = await actor.put(
+            action_url(table.lobby.pk, "ready"),
+            data=json.dumps({"ready": True}),
+            content_type="application/json",
+            headers=CSRF_HEADERS,
+        )
+        assert answer.status_code == 200
+
+        event = await read_until(
+            response,
+            lambda e: e["lobby"] is not None and e["lobby"]["seats"][0]["ready"] is True,
+        )
+        assert [s["account_id"] for s in event["lobby"]["seats"]] == [str(table.bia.pk)]
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_last_two_changes_end_with_the_final_state(table: Table) -> None:
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        response = streaming(await watcher.get(events_url(table.lobby.pk)))
+        await next_event(response)
+
+        actor = await logged_in(table.bia)
+        for ready in (True, False):
+            answer = await actor.put(
+                action_url(table.lobby.pk, "ready"),
+                data=json.dumps({"ready": ready}),
+                content_type="application/json",
+                headers=CSRF_HEADERS,
+            )
+            assert answer.status_code == 200
+
+        # Pode haver um snapshot intermediário (true); o último tem de ser o estado final.
+        final = await read_until(
+            response,
+            lambda e: e["lobby"] is not None and e["lobby"]["seats"][0]["ready"] is False,
+        )
+        assert final["lobby"]["seats"][0]["ready"] is False
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_closing_the_lobby_sends_null_and_ends_the_stream(table: Table) -> None:
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        response = streaming(await watcher.get(events_url(table.lobby.pk)))
+        await next_event(response)
+
+        owner = await logged_in(table.ana)
+        answer = await owner.post(
+            action_url(table.lobby.pk, "close"),
+            data=json.dumps({}),
+            content_type="application/json",
+            headers=CSRF_HEADERS,
+        )
+        assert answer.status_code == 204
+
+        assert await next_event(response) == {"lobby": None}
+        with pytest.raises(StopAsyncIteration):
+            await next_event(response)
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_last_one_leaving_sends_null_and_ends_the_stream(table: Table) -> None:
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        response = streaming(await watcher.get(events_url(table.lobby.pk)))
+        await next_event(response)
+
+        leaver = await logged_in(table.bia)
+        answer = await leaver.post(
+            action_url(table.lobby.pk, "leave"),
+            data=json.dumps({}),
+            content_type="application/json",
+            headers=CSRF_HEADERS,
+        )
+        assert answer.status_code == 204
+
+        assert await next_event(response) == {"lobby": None}
+        with pytest.raises(StopAsyncIteration):
+            await next_event(response)
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_join_ready_shuffle_team_and_leave_notify(table: Table) -> None:
+    async def call(function: Callable[..., Any], *args: Any) -> Any:
+        return await sync_to_async(function, thread_sensitive=True)(*args)
+
+    def seats_of(event: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        return {s["account_id"]: s for s in event["lobby"]["seats"]}
+
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        response = streaming(await watcher.get(events_url(table.lobby.pk)))
+        first = await next_event(response)
+        assert set(seats_of(first)) == {str(table.bia.pk)}
+
+        await call(services.join, table.caio, table.lobby.pk)
+        joined = await read_until(
+            response, lambda e: e["lobby"] is not None and len(e["lobby"]["seats"]) == 2
+        )
+        assert set(seats_of(joined)) == {str(table.bia.pk), str(table.caio.pk)}
+
+        await call(services.set_ready, table.bia, table.lobby.pk, True)
+        ready = await read_until(
+            response,
+            lambda e: (
+                e["lobby"] is not None
+                and seats_of(e).get(str(table.bia.pk), {}).get("ready") is True
+            ),
+        )
+        assert seats_of(ready)[str(table.bia.pk)]["ready"] is True
+
+        await call(services.shuffle_teams, table.bia, table.lobby.pk)
+        shuffled = await read_until(
+            response,
+            lambda e: e["lobby"] is not None and {s["team"] for s in e["lobby"]["seats"]} == {1, 2},
+        )
+        assert {s["team"] for s in shuffled["lobby"]["seats"]} == {1, 2}
+
+        await call(services.set_team, table.bia, table.lobby.pk, table.bia.pk, None)
+        moved = await read_until(
+            response,
+            lambda e: (
+                e["lobby"] is not None
+                and seats_of(e).get(str(table.bia.pk), {}).get("team") is None
+            ),
+        )
+        assert seats_of(moved)[str(table.bia.pk)]["team"] is None
+
+        await call(services.leave, table.bia, table.lobby.pk)
+        left = await read_until(
+            response,
+            lambda e: e["lobby"] is not None and set(seats_of(e)) == {str(table.caio.pk)},
+        )
+        assert set(seats_of(left)) == {str(table.caio.pk)}
+
+        await call(services.close, table.ana, table.lobby.pk)
+        assert await read_until(response, lambda e: e["lobby"] is None) == {"lobby": None}
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_removing_a_member_closes_their_stream_and_updates_the_others(table: Table) -> None:
+    services.join(table.caio, table.lobby.pk)
+
+    async def scenario() -> None:
+        removed = await logged_in(table.bia)
+        removed_stream = streaming(await removed.get(events_url(table.lobby.pk)))
+        await next_event(removed_stream)
+
+        kept = await logged_in(table.caio)
+        kept_stream = streaming(await kept.get(events_url(table.lobby.pk)))
+        await next_event(kept_stream)
+
+        await sync_to_async(communities.remove_member, thread_sensitive=True)(
+            table.ana, table.community.pk, table.bia.pk
+        )
+        await _wait_until(lambda: (table.community.pk, table.bia.pk) not in realtime.hub._by_member)
+
+        assert await next_event(removed_stream) == {"lobby": None}
+        with pytest.raises(StopAsyncIteration):
+            await next_event(removed_stream)
+        event = await read_until(
+            kept_stream,
+            lambda e: (
+                e["lobby"] is not None
+                and [s["account_id"] for s in e["lobby"]["seats"]] == [str(table.caio.pk)]
+            ),
+        )
+        assert event["lobby"]["seats"][0]["ready"] is False
+        await close_stream(kept_stream)
+        await close_stream(removed_stream)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_refused_write_does_not_notify(table: Table) -> None:
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        response = streaming(await watcher.get(events_url(table.lobby.pk)))
+        await next_event(response)
+
+        actor = await logged_in(table.caio)
+        refused = await actor.put(
+            action_url(table.lobby.pk, "ready"),
+            data=json.dumps({"ready": True}),
+            content_type="application/json",
+            headers=CSRF_HEADERS,
+        )
+        assert refused.status_code == 409
+        assert refused.json() == {"code": "not_in_lobby"}
+
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(
+                anext(cast(AsyncIterator[bytes], response.streaming_content)), 0.4
+            )
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_authentication_membership_and_method_errors(
+    table: Table, make_account: Callable[[str], Account]
+) -> None:
+    outsider = make_account("outro")
+
+    async def scenario() -> None:
+        anonymous = await AsyncClient().get(events_url(table.lobby.pk))
+        assert (anonymous.status_code, anonymous.json()) == (
+            403,
+            {"code": "not_authenticated"},
+        )
+
+        member = await logged_in(table.ana)
+        missing = await member.get(events_url(uuid.uuid4()))
+        assert (missing.status_code, missing.json()) == (404, {"code": "not_found"})
+
+        method = await member.post(
+            events_url(table.lobby.pk),
+            data=json.dumps({}),
+            content_type="application/json",
+            headers=CSRF_HEADERS,
+        )
+        assert (method.status_code, method.json()) == (405, {"code": "method_not_allowed"})
+        assert method["Allow"] == "GET"
+
+        denied_client = await logged_in(outsider)
+        denied = await denied_client.get(events_url(table.lobby.pk))
+        assert (denied.status_code, denied.json()) == (404, {"code": "not_found"})
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_sse_returns_503_when_the_listener_is_unavailable(
+    table: Table, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def fail() -> Any:
+        raise OSError("banco fora")
+
+    async def sleep(delay: float) -> None:
+        await asyncio.sleep(0.01)
+
+    unavailable = realtime.Hub(connect=fail, sleep=sleep)
+    monkeypatch.setattr(realtime, "hub", unavailable)
+    monkeypatch.setattr(realtime, "READY_TIMEOUT_SECONDS", 0.05)
+    caplog.set_level(logging.ERROR, logger="apps.lobbies.realtime")
+
+    async def scenario() -> None:
+        try:
+            client = await logged_in(table.ana)
+            response = await client.get(events_url(table.lobby.pk))
+            assert (response.status_code, response.json()) == (
+                503,
+                {"code": "realtime_unavailable"},
+            )
+        finally:
+            await unavailable.shutdown()
+
+    asyncio.run(scenario())
+    assert "escuta do barramento falhou" in caplog.text
+
+
+@pytest.mark.django_db(transaction=True)
+def test_opening_more_streams_than_the_pool_limit_keeps_all_connected(
+    table: Table,
+) -> None:
+    limit = cast(dict[str, Any], settings.DATABASES["default"])["OPTIONS"]["pool"]["max_size"]
+
+    async def scenario() -> None:
+        client = await logged_in(table.ana)
+
+        async def open_stream() -> StreamingHttpResponse:
+            response = streaming(await client.get(events_url(table.lobby.pk)))
+            assert response.status_code == 200
+            await next_event(response)
+            return response
+
+        responses = list(await asyncio.gather(*(open_stream() for _ in range(limit + 2))))
+        for response in responses:
+            await close_stream(response)
+
+    run(scenario)
+
+
+# --- configuração do pool (P-37) ---
+
+
+def test_pool_defaults_and_env_validation(monkeypatch: pytest.MonkeyPatch) -> None:
+    env_max = os.environ.get("DB_POOL_MAX")
+    monkeypatch.delenv("DB_POOL_MAX", raising=False)
+    assert base_settings.db_pool_max() == 20
+    pool = cast(dict[str, Any], settings.DATABASES["default"])["OPTIONS"]["pool"]
+    assert pool["min_size"] == 4
+    assert pool["max_size"] == (20 if env_max is None else int(env_max))
+
+    monkeypatch.setenv("DB_POOL_MAX", "8")
+    assert base_settings.db_pool_max() == 8
+
+    for bad in ("0", "3", "abc", ""):
+        monkeypatch.setenv("DB_POOL_MAX", bad)
+        with pytest.raises(ImproperlyConfigured):
+            base_settings.db_pool_max()
+
+
+# --- barramento isolado, com escuta e leitura falsas (P-38 e P-39) ---
+
+
+class FakeListener:
+    def __init__(self) -> None:
+        self._queue: asyncio.Queue[str | BaseException | None] = asyncio.Queue()
+        self.executed: list[str] = []
+        self.closed = False
+
+    async def execute(self, query: str) -> None:
+        self.executed.append(query)
+
+    async def notifies(self) -> AsyncIterator[Any]:
+        while True:
+            item = await self._queue.get()
+            if item is None:
+                return
+            if isinstance(item, BaseException):
+                raise item
+            yield SimpleNamespace(payload=item)
+
+    async def close(self) -> None:
+        self.closed = True
+
+    def push(self, payload: str | BaseException) -> None:
+        self._queue.put_nowait(payload)
+
+
+class Connector:
+    def __init__(self, *responses: FakeListener | BaseException) -> None:
+        self._responses = list(responses)
+        self.calls = 0
+
+    async def __call__(self) -> Any:
+        self.calls += 1
+        if not self._responses:
+            raise AssertionError("conexão pedida além das respostas falsas")
+        item = self._responses.pop(0)
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+
+async def no_sleep(delay: float) -> None:
+    await asyncio.sleep(0)
+
+
+async def _all_members(community_id: uuid.UUID, account_ids: set[uuid.UUID]) -> set[uuid.UUID]:
+    return set(account_ids)
+
+
+def test_listener_params_use_database_options_without_pool() -> None:
+    db = cast(dict[str, Any], settings.DATABASES["default"])
+    options = cast(dict[str, Any], db["OPTIONS"])
+    original_options = dict(options)
+    original_fields = {key: db[key] for key in ("USER", "PASSWORD", "HOST", "PORT")}
+    try:
+        db.update({"USER": "u-topo", "PASSWORD": "p-topo", "HOST": "h-topo", "PORT": "5555"})
+        options.update(
+            {
+                "sslmode": "require",
+                "assume_role": "x",
+                "isolation_level": "read committed",
+                "server_side_binding": True,
+                "autocommit": False,
+                "host": "ignorado",
+                "user": "ignorado",
+                "password": "ignorado",
+                "port": "1",
+            }
+        )
+        params = realtime._listener_params()
+        assert params["sslmode"] == "require"
+        assert params["connect_timeout"] == 5
+        assert (params["host"], params["user"], params["password"], params["port"]) == (
+            "h-topo",
+            "u-topo",
+            "p-topo",
+            "5555",
+        )
+        for key in ("pool", "assume_role", "isolation_level", "server_side_binding", "autocommit"):
+            assert key not in params
+
+        options["connect_timeout"] = 9
+        assert realtime._listener_params()["connect_timeout"] == 9
+
+        options.clear()
+        options["pool"] = original_options["pool"]
+        for key in ("USER", "PASSWORD", "HOST", "PORT"):
+            db[key] = ""
+        empty = realtime._listener_params()
+        assert empty["dbname"] == db["NAME"]
+        for key in ("user", "password", "host", "port"):
+            assert key not in empty
+    finally:
+        options.clear()
+        options.update(original_options)
+        db.update(original_fields)
+
+
+def test_backoff_resets_after_a_stable_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Limiar zerado isola o ramo "reconectou e ficou estável" (sem medir os 5 s reais)."""
+    monkeypatch.setattr(realtime, "RETRY_STABLE_SECONDS", 0.0)
+    delays: list[float] = []
+    second_wait = asyncio.Event()
+
+    async def record_sleep(delay: float) -> None:
+        delays.append(delay)
+        if len(delays) >= 2:
+            second_wait.set()
+        await asyncio.sleep(0)
+
+    first, second = FakeListener(), FakeListener()
+    connector = Connector(OSError("primeira falha"), first, second)
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=connector,
+            load=_returning(None),
+            members=_all_members,
+            sleep=record_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            first.push(RuntimeError("queda depois de estável"))
+            await asyncio.wait_for(second_wait.wait(), 2.0)
+            assert delays[0] >= realtime.RETRY_INITIAL_SECONDS
+            assert delays[1] < 2 * realtime.RETRY_INITIAL_SECONDS
+        finally:
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_asgi_refuses_to_start_without_settings_module() -> None:
+    backend = Path(__file__).resolve().parent.parent
+    for value in (None, ""):
+        env = os.environ.copy()
+        if value is None:
+            env.pop("DJANGO_SETTINGS_MODULE", None)
+        else:
+            env["DJANGO_SETTINGS_MODULE"] = value
+        result = subprocess.run(
+            [sys.executable, "-c", "import config.asgi"],
+            cwd=backend,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        assert result.returncode != 0
+        assert "ImproperlyConfigured" in result.stderr
+        assert "Defina DJANGO_SETTINGS_MODULE" in result.stderr
+
+    env = os.environ.copy()
+    env["DJANGO_SETTINGS_MODULE"] = "config.settings.test"
+    ok = subprocess.run(
+        [sys.executable, "-c", "import config.asgi"],
+        cwd=backend,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert ok.returncode == 0, ok.stderr
+
+
+def test_listener_retries_with_backoff_and_logs_the_cause(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    delays: list[float] = []
+
+    async def record_sleep(delay: float) -> None:
+        delays.append(delay)
+        await asyncio.sleep(0)
+
+    listener = FakeListener()
+    connector = Connector(OSError("banco fora"), listener)
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=connector,
+            load=_returning(None),
+            members=_all_members,
+            sleep=record_sleep,
+        )
+        caplog.set_level(logging.ERROR, logger="apps.lobbies.realtime")
+        await hub.ensure_ready()
+        assert connector.calls == 2
+        assert listener.executed == [f"LISTEN {realtime.CHANNEL}"]
+        assert delays and delays[0] >= realtime.RETRY_INITIAL_SECONDS
+        records = [r for r in caplog.records if "escuta do barramento falhou" in r.getMessage()]
+        assert records and records[0].exc_info is not None
+        await hub.shutdown()
+        assert listener.closed
+
+    asyncio.run(scenario())
+
+
+def _returning(
+    value: dict[str, Any] | None,
+) -> Callable[[uuid.UUID], Awaitable[dict[str, Any] | None]]:
+    async def load(lobby_id: uuid.UUID) -> dict[str, Any] | None:
+        return value
+
+    return load
+
+
+def test_listener_reconnect_resyncs_subscribed_lobbies(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    first, second = FakeListener(), FakeListener()
+    connector = Connector(first, second)
+    state: dict[str, Any] = {"lobby": {"id": "antes"}}
+    lobby_id = uuid.uuid4()
+
+    async def load(lobby_id: uuid.UUID) -> dict[str, Any] | None:
+        return state["lobby"]
+
+    async def scenario() -> None:
+        hub = realtime.Hub(connect=connector, load=load, members=_all_members, sleep=no_sleep)
+        caplog.set_level(logging.ERROR, logger="apps.lobbies.realtime")
+        await hub.ensure_ready()
+        subscriber = hub.subscribe(lobby_id, uuid.uuid4(), uuid.uuid4())
+        stream = hub.messages(subscriber)
+        try:
+            first_frame = await asyncio.wait_for(anext(stream), 2.0)
+            assert json.loads(first_frame.decode()[len("data: ") :]) == {"lobby": {"id": "antes"}}
+            state["lobby"] = {"id": "depois"}
+            first.push(RuntimeError("conexão caiu"))
+            frame = await asyncio.wait_for(anext(stream), 2.0)
+            assert json.loads(frame.decode()[len("data: ") :]) == {"lobby": {"id": "depois"}}
+            assert connector.calls == 2
+            assert second.executed == [f"LISTEN {realtime.CHANNEL}"]
+            assert any("escuta do barramento falhou" in r.getMessage() for r in caplog.records)
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_snapshot_failure_is_logged_and_retried(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    listener = FakeListener()
+    attempts = 0
+    lobby_id = uuid.uuid4()
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError("leitura falhou")
+        return {"id": str(requested)}
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener), load=load, members=_all_members, sleep=no_sleep
+        )
+        caplog.set_level(logging.ERROR, logger="apps.lobbies.realtime")
+        await hub.ensure_ready()
+        subscriber = hub.subscribe(lobby_id, uuid.uuid4(), uuid.uuid4())
+        stream = hub.messages(subscriber)
+        try:
+            frame = await asyncio.wait_for(anext(stream), 2.0)
+            assert json.loads(frame.decode()[len("data: ") :]) == {"lobby": {"id": str(lobby_id)}}
+            assert attempts == 2
+            assert any("falha ao montar o snapshot" in r.getMessage() for r in caplog.records)
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_removed_notification_closes_only_that_member() -> None:
+    listener = FakeListener()
+    lobby_id = uuid.uuid4()
+    community_id = uuid.uuid4()
+    removed_id, kept_id = uuid.uuid4(), uuid.uuid4()
+    state = [{"id": "lobby"}]
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        return state[0]
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener), load=load, members=_all_members, sleep=no_sleep
+        )
+        await hub.ensure_ready()
+        removed_stream = hub.messages(hub.subscribe(lobby_id, community_id, removed_id))
+        kept_stream = hub.messages(hub.subscribe(lobby_id, community_id, kept_id))
+        try:
+            await asyncio.wait_for(anext(removed_stream), 2.0)
+            await asyncio.wait_for(anext(kept_stream), 2.0)
+
+            listener.push(
+                json.dumps(
+                    {
+                        "kind": "removed",
+                        "community": str(community_id),
+                        "account": str(removed_id),
+                    }
+                )
+            )
+            assert await asyncio.wait_for(anext(removed_stream), 2.0) == (
+                b'data: {"lobby":null}\n\n'
+            )
+            with pytest.raises(StopAsyncIteration):
+                await anext(removed_stream)
+
+            state[0] = {"id": "depois"}
+            listener.push(json.dumps({"kind": "lobby", "lobby": str(lobby_id)}))
+            frame = await asyncio.wait_for(anext(kept_stream), 2.0)
+            assert json.loads(frame.decode()[len("data: ") :]) == {"lobby": {"id": "depois"}}
+        finally:
+            await cast(Any, removed_stream).aclose()
+            await cast(Any, kept_stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_subscriber_joining_during_refresh_gets_initial_snapshot() -> None:
+    listener = FakeListener()
+    lobby_id, community_id = uuid.uuid4(), uuid.uuid4()
+    first_id, second_id = uuid.uuid4(), uuid.uuid4()
+    members_started = asyncio.Event()
+    release = asyncio.Event()
+    calls = 0
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        return {"id": "lobby"}
+
+    async def members(community: uuid.UUID, accounts: set[uuid.UUID]) -> set[uuid.UUID]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            members_started.set()
+            await release.wait()
+        return set(accounts)
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener),
+            load=load,
+            members=members,
+            sleep=no_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            first_stream = hub.messages(hub.subscribe(lobby_id, community_id, first_id))
+            await asyncio.wait_for(members_started.wait(), 2.0)
+            second_stream = hub.messages(hub.subscribe(lobby_id, community_id, second_id))
+            release.set()
+            first_frame = await asyncio.wait_for(anext(first_stream), 2.0)
+            second_frame = await asyncio.wait_for(anext(second_stream), 2.0)
+            assert json.loads(first_frame.decode()[len("data: ") :]) == {"lobby": {"id": "lobby"}}
+            assert json.loads(second_frame.decode()[len("data: ") :]) == {"lobby": {"id": "lobby"}}
+        finally:
+            await cast(Any, first_stream).aclose()
+            await cast(Any, second_stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+async def _wait_until(predicate: Callable[[], bool]) -> None:
+    for _ in range(200):
+        if predicate():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("condição não alcançada")
+
+
+def test_listener_backoff_grows_and_keeps_after_immediate_drop() -> None:
+    delays: list[float] = []
+    third_wait = asyncio.Event()
+
+    async def record_sleep(delay: float) -> None:
+        delays.append(delay)
+        if len(delays) >= 3:
+            third_wait.set()
+        await asyncio.sleep(0)
+
+    first, second = FakeListener(), FakeListener()
+    connector = Connector(OSError("1"), OSError("2"), first, second)
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=connector,
+            load=_returning(None),
+            members=_all_members,
+            sleep=record_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            first.push(RuntimeError("caiu logo depois de abrir"))
+            await asyncio.wait_for(third_wait.wait(), 2.0)
+            await _wait_until(lambda: connector.calls >= 4)
+            assert delays[0] >= realtime.RETRY_INITIAL_SECONDS
+            assert delays[1] >= 2 * realtime.RETRY_INITIAL_SECONDS
+            assert delays[2] >= 4 * realtime.RETRY_INITIAL_SECONDS
+            assert delays[2] <= 6 * realtime.RETRY_INITIAL_SECONDS
+        finally:
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_listener_reconnect_closes_member_removed_during_gap() -> None:
+    first, second = FakeListener(), FakeListener()
+    lobby_id, community_id = uuid.uuid4(), uuid.uuid4()
+    kept_id, removed_id = uuid.uuid4(), uuid.uuid4()
+    active = {kept_id, removed_id}
+    state = {"lobby": {"id": "antes"}}
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        return state["lobby"]
+
+    async def members(community: uuid.UUID, accounts: set[uuid.UUID]) -> set[uuid.UUID]:
+        return active & accounts
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(first, second),
+            load=load,
+            members=members,
+            sleep=no_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            removed_stream = hub.messages(hub.subscribe(lobby_id, community_id, removed_id))
+            kept_stream = hub.messages(hub.subscribe(lobby_id, community_id, kept_id))
+            await asyncio.wait_for(anext(removed_stream), 2.0)
+            await asyncio.wait_for(anext(kept_stream), 2.0)
+
+            active.remove(removed_id)
+            state["lobby"] = {"id": "depois"}
+            first.push(RuntimeError("escuta caiu durante a remoção"))
+            assert await asyncio.wait_for(anext(removed_stream), 2.0) == (
+                b'data: {"lobby":null}\n\n'
+            )
+            frame = await asyncio.wait_for(anext(kept_stream), 2.0)
+            assert json.loads(frame.decode()[len("data: ") :]) == {"lobby": {"id": "depois"}}
+        finally:
+            await cast(Any, removed_stream).aclose()
+            await cast(Any, kept_stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_slow_subscriber_keeps_only_the_latest_snapshot() -> None:
+    listener = FakeListener()
+    lobby_id, community_id, account_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    state = {"n": 0}
+    loads = 0
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        nonlocal loads
+        loads += 1
+        return {"n": state["n"]}
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener),
+            load=load,
+            members=_all_members,
+            sleep=no_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            subscriber = hub.subscribe(lobby_id, community_id, account_id)
+            stream = hub.messages(subscriber)
+            assert json.loads((await anext(stream)).decode()[len("data: ") :]) == {
+                "lobby": {"n": 0}
+            }
+
+            for n in (1, 2, 3):
+                state["n"] = n
+                listener.push(json.dumps({"kind": "lobby", "lobby": str(lobby_id)}))
+
+                def reached(expected: int = n) -> bool:
+                    return loads == expected + 1
+
+                await _wait_until(reached)
+                await _wait_until(subscriber.queue.full)
+                await asyncio.sleep(0.01)
+
+            frame = await asyncio.wait_for(anext(stream), 2.0)
+            assert json.loads(frame.decode()[len("data: ") :]) == {"lobby": {"n": 3}}
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_removed_closes_with_pending_snapshot_drained() -> None:
+    listener = FakeListener()
+    lobby_id, community_id, account_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        return {"id": "lobby"}
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener),
+            load=load,
+            members=_all_members,
+            sleep=no_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            subscriber = hub.subscribe(lobby_id, community_id, account_id)
+            stream = hub.messages(subscriber)
+            await anext(stream)
+            listener.push(json.dumps({"kind": "lobby", "lobby": str(lobby_id)}))
+            await _wait_until(subscriber.queue.full)
+            listener.push(
+                json.dumps(
+                    {
+                        "kind": "removed",
+                        "community": str(community_id),
+                        "account": str(account_id),
+                    }
+                )
+            )
+            await _wait_until(lambda: (community_id, account_id) not in hub._by_member)
+            assert await asyncio.wait_for(anext(stream), 2.0) == (b'data: {"lobby":null}\n\n')
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_delivery_is_serial_per_lobby_even_with_overlapping_notifications() -> None:
+    listener = FakeListener()
+    lobby_id, community_id, account_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    calls = 0
+    first_started = asyncio.Event()
+    release = asyncio.Event()
+    second_allowed = asyncio.Event()
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            first_started.set()
+            await release.wait()
+            return {"id": "velho"}
+        await second_allowed.wait()
+        return {"id": "novo"}
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener),
+            load=load,
+            members=_all_members,
+            sleep=no_sleep,
+        )
+        try:
+            await hub.ensure_ready()
+            subscriber = hub.subscribe(lobby_id, community_id, account_id)
+            stream = hub.messages(subscriber)
+            await asyncio.wait_for(first_started.wait(), 2.0)
+            listener.push(json.dumps({"kind": "lobby", "lobby": str(lobby_id)}))
+            await asyncio.sleep(0.02)
+            assert calls == 1
+
+            async def next_frame() -> bytes:
+                return await anext(stream)
+
+            pending = asyncio.create_task(next_frame())
+            release.set()
+            first = await asyncio.wait_for(pending, 2.0)
+            second_allowed.set()
+            second = await asyncio.wait_for(anext(stream), 2.0)
+            assert json.loads(first.decode()[len("data: ") :]) == {"lobby": {"id": "velho"}}
+            assert json.loads(second.decode()[len("data: ") :]) == {"lobby": {"id": "novo"}}
+            assert calls == 2
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_member_removed_while_listener_is_being_awaited_gets_404(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services.join(table.caio, table.lobby.pk)
+
+    async def remove_during_wait() -> None:
+        await sync_to_async(communities.remove_member, thread_sensitive=True)(
+            table.ana, table.community.pk, table.bia.pk
+        )
+
+    monkeypatch.setattr(realtime.hub, "ensure_ready", remove_during_wait)
+
+    async def scenario() -> None:
+        client = await logged_in(table.bia)
+        response = await client.get(events_url(table.lobby.pk))
+        assert (response.status_code, response.json()) == (404, {"code": "not_found"})
+        assert not realtime.hub._subscribers
+        assert not realtime.hub._by_member
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_error_after_subscribe_does_not_leak_subscriber(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = 0
+
+    async def fake_auth(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return table.community.pk
+        raise RuntimeError("falha na releitura")
+
+    async def already_ready() -> None:
+        return None
+
+    monkeypatch.setattr(views, "_authorized_community", fake_auth)
+    monkeypatch.setattr(realtime.hub, "ensure_ready", already_ready)
+
+    async def scenario() -> None:
+        client = await logged_in(table.bia)
+        try:
+            await client.get(events_url(table.lobby.pk))
+        except RuntimeError:
+            pass
+        assert calls == 2
+        assert not realtime.hub._subscribers
+        assert not realtime.hub._by_member
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_response_closed_without_iteration_unsubscribes(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main_thread = threading.get_ident()
+    unsubscribe_threads: list[int] = []
+    original_unsubscribe = realtime.hub.unsubscribe
+
+    def spy(subscriber: realtime.Subscriber) -> None:
+        unsubscribe_threads.append(threading.get_ident())
+        original_unsubscribe(subscriber)
+
+    monkeypatch.setattr(realtime.hub, "unsubscribe", spy)
+
+    async def scenario() -> None:
+        client = await logged_in(table.caio)
+        response = streaming(await client.get(events_url(table.lobby.pk)))
+        assert realtime.hub._subscribers
+        response.close()
+        assert response.closed is True
+        assert not realtime.hub._subscribers
+        assert not realtime.hub._by_member
+
+        second = streaming(await client.get(events_url(table.lobby.pk)))
+        assert realtime.hub._subscribers
+        await asyncio.to_thread(second.close)
+        await _wait_until(lambda: not realtime.hub._subscribers)
+        assert second.closed is True
+        assert not realtime.hub._by_member
+        second.close()
+        assert unsubscribe_threads and all(thread == main_thread for thread in unsubscribe_threads)
+
+    run(scenario)
+
+
+def test_membership_ended_notifies_member_before_lobby(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, uuid.UUID, uuid.UUID | None]] = []
+    community_id, account_id = uuid.uuid4(), uuid.uuid4()
+
+    def fake_removed(community: uuid.UUID, account: uuid.UUID) -> None:
+        calls.append(("removed", community, account))
+
+    def fake_lobby(community: uuid.UUID, account: uuid.UUID | None = None) -> None:
+        calls.append(("lobby", community, account))
+
+    monkeypatch.setattr(realtime, "notify_removed", fake_removed)
+    monkeypatch.setattr(services, "drop_empty_lobby", fake_lobby)
+    services.membership_ended(community_id, account_id)
+    assert calls == [("removed", community_id, account_id), ("lobby", community_id, None)]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_subscribe_happens_before_final_authorization(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subscribed_before_check: list[bool] = []
+
+    async def fake_auth(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None:
+        subscribed_before_check.append(bool(realtime.hub._subscribers))
+        return table.community.pk
+
+    async def already_ready() -> None:
+        return None
+
+    monkeypatch.setattr(views, "_authorized_community", fake_auth)
+    monkeypatch.setattr(realtime.hub, "ensure_ready", already_ready)
+
+    async def scenario() -> None:
+        client = await logged_in(table.bia)
+        response = streaming(await client.get(events_url(table.lobby.pk)))
+        try:
+            assert subscribed_before_check == [False, True]
+        finally:
+            response.close()
+
+    run(scenario)
+
+
+def test_invalid_notification_is_logged_and_the_listener_continues(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    listener = FakeListener()
+    lobby_id = uuid.uuid4()
+    state = [{"id": "depois"}]
+
+    async def load(requested: uuid.UUID) -> dict[str, Any] | None:
+        return state[0]
+
+    async def scenario() -> None:
+        hub = realtime.Hub(
+            connect=Connector(listener), load=load, members=_all_members, sleep=no_sleep
+        )
+        caplog.set_level(logging.WARNING, logger="apps.lobbies.realtime")
+        await hub.ensure_ready()
+        stream = hub.messages(hub.subscribe(lobby_id, uuid.uuid4(), uuid.uuid4()))
+        try:
+            await asyncio.wait_for(anext(stream), 2.0)
+            listener.push("não é json")
+            listener.push(json.dumps({"kind": "lobby", "lobby": str(lobby_id)}))
+            frame = await asyncio.wait_for(anext(stream), 2.0)
+            assert json.loads(frame.decode()[len("data: ") :]) == {"lobby": {"id": "depois"}}
+            assert any(
+                "notificação de barramento inválida" in r.getMessage() for r in caplog.records
+            )
+        finally:
+            await cast(Any, stream).aclose()
+            await hub.shutdown()
+
+    asyncio.run(scenario())

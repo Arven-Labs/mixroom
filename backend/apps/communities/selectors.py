@@ -34,6 +34,17 @@ def memberships_of(account: Account) -> QuerySet[Membership]:
     )
 
 
+def member_account_ids(community_id: uuid.UUID, account_ids: set[uuid.UUID]) -> set[uuid.UUID]:
+    """Dos ids pedidos, os que ainda pertencem à comunidade (para o tempo real)."""
+    if not account_ids:
+        return set()
+    return set(
+        Membership.objects.filter(
+            community_id=community_id, account_id__in=account_ids
+        ).values_list("account_id", flat=True)
+    )
+
+
 def membership_in(account: Account, community_id: uuid.UUID) -> Membership | None:
     return memberships_of(account).filter(community_id=community_id).first()
 
