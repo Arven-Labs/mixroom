@@ -134,6 +134,10 @@ def _authorize_events(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None
         connection.close()
 
 
+async def _authorized_community(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None:
+    return await sync_to_async(_authorize_events, thread_sensitive=True)(account, lobby_id)
+
+
 async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
     """SSE do lobby: snapshots completos; ver `realtime.py` para o barramento."""
     if request.method != "GET":
@@ -142,13 +146,17 @@ async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
     if not user.is_authenticated:
         return JsonResponse({"code": "not_authenticated"}, status=403)
     account = user
-    community_id = await sync_to_async(_authorize_events, thread_sensitive=True)(account, lobby_id)
+    community_id = await _authorized_community(account, lobby_id)
     if community_id is None:
         return JsonResponse({"code": "not_found"}, status=404)
     try:
         await realtime.hub.ensure_ready()
     except realtime.RealtimeUnavailable:
         return JsonResponse({"code": "realtime_unavailable"}, status=503)
+    # A espera pela escuta pode ter sido longa: relê pertencimento/lobby antes de assinar.
+    community_id = await _authorized_community(account, lobby_id)
+    if community_id is None:
+        return JsonResponse({"code": "not_found"}, status=404)
     subscriber = realtime.hub.subscribe(lobby_id, community_id, account.pk)
     return StreamingHttpResponse(
         realtime.hub.messages(subscriber), content_type="text/event-stream"

@@ -181,16 +181,21 @@ class Hub:
             if not members:
                 self._by_member.pop(key, None)
 
+    def _close(self, subscriber: Subscriber) -> None:
+        """Descarta snapshots ainda na fila e encerra: nada novo chega depois do fechamento."""
+        self._drop(subscriber)
+        while not subscriber.queue.empty():
+            subscriber.queue.get_nowait()
+        subscriber.queue.put_nowait(None)
+
     def _close_lobby(self, lobby_id: uuid.UUID) -> None:
         for subscriber in list(self._subscribers.get(lobby_id, ())):
-            self._drop(subscriber)
-            subscriber.queue.put_nowait(None)
+            self._close(subscriber)
 
     def _close_member(self, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
         key = (community_id, account_id)
         for subscriber in list(self._by_member.get(key, ())):
-            self._drop(subscriber)
-            subscriber.queue.put_nowait(None)
+            self._close(subscriber)
 
     def _schedule_refresh(self, lobby_id: uuid.UUID) -> None:
         self._dirty.add(lobby_id)
@@ -302,8 +307,7 @@ class Hub:
         self._ready = None
         for lobby_id in list(self._subscribers):
             for subscriber in list(self._subscribers[lobby_id]):
-                self._drop(subscriber)
-                subscriber.queue.put_nowait(None)
+                self._close(subscriber)
         self._subscribers.clear()
         self._by_member.clear()
 
