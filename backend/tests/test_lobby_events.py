@@ -18,12 +18,15 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpResponseBase, StreamingHttpResponse
 from django.test import AsyncClient
+from rest_framework.settings import api_settings
 
 from apps.accounts.models import Account
 from apps.communities import services as communities
 from apps.communities.models import Community, Membership, Role
 from apps.lobbies import realtime, services, views
 from apps.lobbies.models import Lobby
+from apps.throttling.models import ThrottleHistory
+from apps.throttling.throttle import ScopedRateThrottle
 from config.settings import base as base_settings
 
 CSRF_TOKEN = "a" * 32
@@ -116,6 +119,31 @@ async def close_stream(response: StreamingHttpResponse) -> None:
 def streaming(response: HttpResponseBase) -> StreamingHttpResponse:
     assert isinstance(response, StreamingHttpResponse)
     return response
+
+
+class FakeClock:
+    """Relógio controlado pelo teste para `ScopedRateThrottle.timer`."""
+
+    def __init__(self, now: float) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def limit_events_per_minute(monkeypatch: pytest.MonkeyPatch, rate: str) -> FakeClock:
+    clock = FakeClock(1_800_000_000.0)
+    monkeypatch.setattr(ScopedRateThrottle, "timer", clock)
+    monkeypatch.setitem(api_settings.DEFAULT_THROTTLE_RATES, "lobby_events", rate)
+    return clock
+
+
+async def attempt(client: AsyncClient, lobby_id: object) -> int:
+    """GET no SSE; fecha o stream se ele abriu."""
+    response = await client.get(events_url(lobby_id))
+    if response.status_code == 200:
+        streaming(response).close()
+    return int(response.status_code)
 
 
 # --- rota SSE, com Postgres e LISTEN/NOTIFY reais ---
@@ -1600,3 +1628,218 @@ def test_invalid_notification_is_logged_and_the_listener_continues(
             await hub.shutdown()
 
     asyncio.run(scenario())
+
+
+# --- throttle de tentativas SSE (P-42 d) ---
+
+
+@pytest.mark.django_db(transaction=True)
+def test_events_attempts_are_limited_and_refused_with_retry_after(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limit_events_per_minute(monkeypatch, "3/min")
+
+    async def scenario() -> None:
+        client = await logged_in(table.ana)
+        assert [await attempt(client, table.lobby.pk) for _ in range(3)] == [200] * 3
+
+        refused = await client.get(events_url(table.lobby.pk))
+
+        assert refused.status_code == 429
+        assert refused.json() == {"code": "throttled"}
+        assert refused.headers["Retry-After"] == "60"
+        assert realtime.hub._subscribers == {}
+        assert realtime.hub._open_streams == set()
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_events_throttle_window_expires_after_its_duration(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = limit_events_per_minute(monkeypatch, "3/min")
+
+    async def scenario() -> None:
+        client = await logged_in(table.ana)
+        assert [await attempt(client, table.lobby.pk) for _ in range(3)] == [200] * 3
+        assert await attempt(client, table.lobby.pk) == 429
+
+        clock.now += 59
+        assert await attempt(client, table.lobby.pk) == 429
+
+        clock.now += 1
+        assert await attempt(client, table.lobby.pk) == 200
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_events_throttle_refusal_does_not_count(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = limit_events_per_minute(monkeypatch, "3/min")
+
+    async def scenario() -> None:
+        client = await logged_in(table.ana)
+        assert [await attempt(client, table.lobby.pk) for _ in range(3)] == [200] * 3
+
+        clock.now += 30
+        assert [await attempt(client, table.lobby.pk) for _ in range(5)] == [429] * 5
+
+        clock.now += 31
+        assert await attempt(client, table.lobby.pk) == 200
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_events_retry_after_counts_from_the_oldest_attempt(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = limit_events_per_minute(monkeypatch, "3/min")
+
+    async def scenario() -> None:
+        client = await logged_in(table.ana)
+        assert [await attempt(client, table.lobby.pk) for _ in range(2)] == [200] * 2
+        clock.now += 10
+        assert await attempt(client, table.lobby.pk) == 200
+
+        clock.now += 10
+        refused = await client.get(events_url(table.lobby.pk))
+
+        assert refused.status_code == 429
+        assert refused.json() == {"code": "throttled"}
+        assert refused.headers["Retry-After"] == "40"
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_events_throttle_is_per_account(table: Table, monkeypatch: pytest.MonkeyPatch) -> None:
+    limit_events_per_minute(monkeypatch, "3/min")
+
+    async def scenario() -> None:
+        ana = await logged_in(table.ana)
+        assert [await attempt(ana, table.lobby.pk) for _ in range(3)] == [200] * 3
+        assert await attempt(ana, table.lobby.pk) == 429
+
+        bia = await logged_in(table.bia)
+        accepted = await bia.get(events_url(table.lobby.pk))
+        assert accepted.status_code == 200
+        assert "Retry-After" not in accepted.headers
+        streaming(accepted).close()
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_unknown_lobby_attempts_are_counted_before_authorization(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limit_events_per_minute(monkeypatch, "3/min")
+    missing = uuid.uuid4()
+
+    async def scenario() -> None:
+        client = await logged_in(table.ana)
+        for _ in range(3):
+            response = await client.get(events_url(missing))
+            assert (response.status_code, response.json()) == (404, {"code": "not_found"})
+
+        refused = await client.get(events_url(table.lobby.pk))
+
+        assert refused.status_code == 429
+        assert refused.json() == {"code": "throttled"}
+        assert refused.headers["Retry-After"] == "60"
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_non_members_attempts_are_throttled_before_the_404(
+    table: Table, monkeypatch: pytest.MonkeyPatch, make_account: Callable[[str], Account]
+) -> None:
+    limit_events_per_minute(monkeypatch, "3/min")
+    outsider = make_account("outro")
+
+    async def scenario() -> None:
+        client = await logged_in(outsider)
+        for _ in range(3):
+            response = await client.get(events_url(table.lobby.pk))
+            assert (response.status_code, response.json()) == (404, {"code": "not_found"})
+
+        refused = await client.get(events_url(table.lobby.pk))
+
+        assert refused.status_code == 429
+        assert refused.json() == {"code": "throttled"}
+        assert refused.headers["Retry-After"] == "60"
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_attempts_refused_by_the_stream_cap_are_counted(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limit_events_per_minute(monkeypatch, "6/min")
+
+    async def scenario() -> None:
+        client = await logged_in(table.caio)
+        opened: list[StreamingHttpResponse] = []
+        try:
+            for _ in range(5):
+                response = streaming(await client.get(events_url(table.lobby.pk)))
+                assert response.status_code == 200
+                await next_event(response)
+                opened.append(response)
+
+            capped = await client.get(events_url(table.lobby.pk))
+            assert capped.status_code == 429
+            assert capped.json() == {"code": "too_many_streams"}
+
+            refused = await client.get(events_url(table.lobby.pk))
+            assert refused.status_code == 429
+            assert refused.json() == {"code": "throttled"}
+            assert refused.headers["Retry-After"] == "60"
+        finally:
+            for response in opened:
+                response.close()
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_anonymous_attempts_are_not_counted(table: Table, monkeypatch: pytest.MonkeyPatch) -> None:
+    limit_events_per_minute(monkeypatch, "2/min")
+
+    async def scenario() -> None:
+        client = AsyncClient()
+        for _ in range(3):
+            response = await client.get(events_url(table.lobby.pk))
+            assert (response.status_code, response.json()) == (403, {"code": "not_authenticated"})
+
+    run(scenario)
+    assert not ThrottleHistory.objects.filter(key__startswith="throttle_lobby_events_").exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_default_events_rate_is_30_per_minute(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = FakeClock(1_800_000_000.0)
+    monkeypatch.setattr(ScopedRateThrottle, "timer", clock)
+    missing = uuid.uuid4()
+
+    async def scenario() -> None:
+        client = await logged_in(table.ana)
+        for _ in range(30):
+            response = await client.get(events_url(missing))
+            assert response.status_code == 404
+
+        refused = await client.get(events_url(missing))
+
+        assert refused.status_code == 429
+        assert refused.json() == {"code": "throttled"}
+        assert refused.headers["Retry-After"] == "60"
+
+    run(scenario)
