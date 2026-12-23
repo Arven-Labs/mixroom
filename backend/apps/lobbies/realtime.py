@@ -220,7 +220,7 @@ class Hub:
 
     async def messages(self, subscriber: Subscriber) -> AsyncIterator[bytes]:
         loop = asyncio.get_running_loop()
-        deadline = subscriber.deadline
+        deadline = loop.time() + 10**9
         try:
             while True:
                 remaining = deadline - loop.time()
