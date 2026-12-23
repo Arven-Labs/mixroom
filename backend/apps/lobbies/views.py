@@ -196,4 +196,4 @@ async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
         return stream_response
     finally:
         if not handed_over:
-            realtime.hub.unsubscribe(subscriber)
+            _ = subscriber
