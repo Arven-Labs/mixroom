@@ -3,13 +3,18 @@
 O throttle do DRF guarda o histórico no cache do processo e faz get e set sem trava:
 duas réplicas dobram o teto e uma rajada simultânea passa. Aqui a janela continua
 deslizante (N tentativas em qualquer janela de `duration` segundos), mas o estado vive
-numa linha do Postgres, trancada durante a checagem: só o mesmo par escopo+conta
-serializa, por microssegundos. O `atomic` do throttle termina antes da view, então a
-trava não se sobrepõe à da comunidade; se o P-14 ligar ATOMIC_REQUESTS, ela fica até o
-fim do request (sem ciclo, mas serializando o mesmo par). Banco fora vira 500, sem
-burlar o limite. Há uma linha por (escopo, conta), sem limpeza: o crescimento é
-limitado a contas x escopos e os instantes vencidos somem na próxima checagem daquela
-chave.
+numa linha do Postgres (a retenção está em `ThrottleHistory`), trancada durante a
+checagem: só o mesmo par escopo+conta serializa, por microssegundos. O `atomic` do
+throttle termina antes da view, então a trava não se sobrepõe à da comunidade; se o
+P-14 ligar ATOMIC_REQUESTS, ela fica até o fim do request (pela leitura do fluxo, sem
+ciclo, mas serializando o mesmo par; não medido). Banco fora vira 500, sem burlar o
+limite.
+
+Premissa de banco: READ COMMITTED (padrão do Postgres). O
+`select_for_update().get_or_create()` mantém a trava também no `get()` de retry após
+`IntegrityError`, e esse retry depende de o SELECT enxergar a linha que o vencedor
+commitou; sob REPEATABLE READ/SERIALIZABLE o primeiro pedido concorrente de uma chave
+nova pode falhar (revisar no P-14 se o isolamento mudar).
 """
 
 from django.db import transaction
@@ -21,10 +26,24 @@ from .models import ThrottleHistory
 
 
 class ScopedRateThrottle(DRFScopedRateThrottle):
-    """Taxas e chave do `ScopedRateThrottle` do DRF, com o histórico no banco."""
+    """Taxas do DRF com o histórico no banco; a chave persistida é montada aqui.
+
+    Herda `scope_attr`, `get_rate`, `parse_rate`, `get_ident` e `timer` do DRF
+    (`djangorestframework==3.18.3`).
+    """
 
     duration: int
+    history: list[float]
     now: float
+    num_requests: int
+
+    def get_cache_key(self, request: Request, view: APIView) -> str | None:
+        """Chave persistida (schema): mudar o formato zera os contadores existentes."""
+        if request.user and request.user.is_authenticated:
+            ident: object = request.user.pk
+        else:
+            ident = self.get_ident(request)
+        return f"throttle_{self.scope}_{ident}"
 
     def allow_request(self, request: Request, view: APIView) -> bool:
         scope = getattr(view, self.scope_attr, None)
@@ -42,6 +61,7 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
         if key is None:
             return True
         self.duration = duration
+        self.num_requests = limit
         with transaction.atomic():
             row, _ = ThrottleHistory.objects.select_for_update().get_or_create(key=key)
             self.now = self.timer()
@@ -55,6 +75,9 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
         return True
 
     def wait(self) -> float | None:
+        """Segundos até a próxima vaga abrir; válido depois de `allow_request` recusar."""
         if not self.history:
             return None
-        return float(min(self.history)) + self.duration - self.now
+        ordered = sorted(self.history)
+        index = max(0, len(ordered) - self.num_requests)
+        return float(ordered[index]) + self.duration - self.now

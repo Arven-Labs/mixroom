@@ -23,6 +23,8 @@ ClientFor = Callable[[Account], APIClient]
 URL = "/api/communities/"
 BACKEND = Path(__file__).resolve().parent.parent
 
+# O processo filho repete de propósito a preparação de cliente, sessão e CSRF do
+# `client_for` (`tests/conftest.py`): ali é outro processo e outro `APIClient`.
 CHILD = """\
 import json
 import os
@@ -57,6 +59,34 @@ class FakeClock:
 
 def create_invalid(client: APIClient) -> int:
     return int(client.post(URL, {"name": ""}, format="json").status_code)
+
+
+def burst(
+    clients: list[APIClient], names: list[str]
+) -> tuple[list[tuple[int, object]], list[Exception]]:
+    barrier = threading.Barrier(len(clients))
+    answers: list[tuple[int, object]] = []
+    failures: list[Exception] = []
+
+    def attempt(index: int) -> None:
+        try:
+            connection.ensure_connection()
+            barrier.wait(timeout=10)
+            response = clients[index].post(URL, {"name": names[index]}, format="json")
+            answers.append((response.status_code, response.json()))
+        except Exception as error:
+            failures.append(error)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=attempt, args=(i,)) for i in range(len(clients))]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert not any(thread.is_alive() for thread in threads)
+    return answers, failures
 
 
 @pytest.mark.django_db(transaction=True)
@@ -97,29 +127,17 @@ def test_a_simultaneous_burst_cannot_pass_the_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setitem(api_settings.DEFAULT_THROTTLE_RATES, "community_create", "3/min")
-    ana = make_account("ana")
-    clients = [client_for(ana) for _ in range(8)]
-    barrier = threading.Barrier(len(clients))
-    answers: list[tuple[int, object]] = []
+    for round_number in range(20):
+        ana = make_account(f"ana-{round_number}")
+        clients = [client_for(ana) for _ in range(8)]
+        names = [f"Mix {round_number}-{index}" for index in range(len(clients))]
 
-    def attempt(index: int) -> None:
-        try:
-            connection.ensure_connection()
-            barrier.wait(timeout=10)
-            response = clients[index].post(URL, {"name": f"Mix {index}"}, format="json")
-            answers.append((response.status_code, response.json()))
-        finally:
-            connection.close()
+        answers, failures = burst(clients, names)
 
-    threads = [threading.Thread(target=attempt, args=(i,)) for i in range(len(clients))]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=30)
-
-    assert sorted(status for status, _ in answers) == [201, 201, 201] + [429] * 5
-    assert [body for status, body in answers if status == 429] == [{"code": "throttled"}] * 5
-    assert Community.objects.filter(name__startswith="Mix ").count() == 3
+        assert failures == []
+        assert sorted(status for status, _ in answers) == [201, 201, 201] + [429] * 5
+        assert [body for status, body in answers if status == 429] == [{"code": "throttled"}] * 5
+        assert Community.objects.filter(name__startswith=f"Mix {round_number}-").count() == 3
 
 
 def test_the_window_expires_after_its_duration(
@@ -133,12 +151,31 @@ def test_the_window_expires_after_its_duration(
     refused = client.post(URL, {"name": "Mix"}, format="json")
 
     assert (refused.status_code, refused.json()) == (429, {"code": "throttled"})
-    assert "Retry-After" in refused.headers
-    assert 1 <= int(refused.headers["Retry-After"]) <= 60
+    assert refused.headers["Retry-After"] == "60"
     assert not Community.objects.exists()
 
-    clock.now += 61
+    clock.now += 59
+    assert create_invalid(client) == 429
+    clock.now += 1
     assert client.post(URL, {"name": "Mix"}, format="json").status_code == 201
+
+
+def test_retry_after_is_the_time_until_the_oldest_attempt_expires(
+    make_account: MakeAccount, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = FakeClock(1_800_000_000.0)
+    monkeypatch.setattr(ScopedRateThrottle, "timer", clock)
+    client = client_for(make_account("ana"))
+    assert [create_invalid(client) for _ in range(3)] == [400] * 3
+
+    clock.now += 10
+    assert [create_invalid(client) for _ in range(2)] == [400] * 2
+
+    clock.now += 10
+    refused = client.post(URL, {"name": "Mix"}, format="json")
+
+    assert (refused.status_code, refused.json()) == (429, {"code": "throttled"})
+    assert refused.headers["Retry-After"] == "40"
 
 
 def test_a_refused_attempt_does_not_count_in_the_window(
