@@ -70,7 +70,11 @@ def _member(account: Account, community_id: uuid.UUID) -> Membership:
 
 
 def _locked_member(account: Account, community_id: uuid.UUID) -> Membership:
-    """Trava a comunidade e só então lê o pertencimento, em consulta própria."""
+    """Trava a comunidade e só então lê o pertencimento, em consulta própria.
+
+    Quem não é membro cai antes da trava, sem esperar; a leitura de depois decide para membro.
+    """
+    _member(account, community_id)
     try:
         lock_community(community_id)
     except Community.DoesNotExist as error:
