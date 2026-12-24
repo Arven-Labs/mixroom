@@ -1,7 +1,8 @@
 """Escrita: cada função abre a própria transação.
 
 Toda escrita trava a comunidade, e só ela: quem muda um pertencimento com a mesma trava não
-corre contra o lobby. O pertencimento é lido depois da trava.
+corre contra o lobby. O pertencimento é lido depois da trava; antes dela só se confere para
+recusar quem não é membro sem esperar, e a leitura de depois é a que decide.
 
 As exceções são `drop_empty_lobby`, que roda dentro da transação e da trava de quem tirou o
 membro, e `locked_manager`, que outro app chama dentro da própria transação.
@@ -70,7 +71,12 @@ def _member(account: Account, community_id: uuid.UUID) -> Membership:
 
 
 def _locked_member(account: Account, community_id: uuid.UUID) -> Membership:
-    """Trava a comunidade e só então lê o pertencimento, em consulta própria."""
+    """Trava a comunidade e só então lê o pertencimento, em consulta própria.
+
+    Quem não é membro cai antes da trava, sem esperar; a leitura de depois decide para quem era
+    membro.
+    """
+    _member(account, community_id)
     try:
         lock_community(community_id)
     except Community.DoesNotExist as error:

@@ -422,6 +422,28 @@ def test_a_lobby_closed_while_waiting_is_not_found(make_account: MakeAccount) ->
     assert not LobbySeat.objects.exists()
 
 
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("action", ["create", "join", "leave", "ready", "close"])
+def test_a_stranger_does_not_wait_for_the_community_lock(
+    make_account: MakeAccount, action: str
+) -> None:
+    table = Table(make_account)
+    outsider = make_account("fora")
+    # Membro de outra comunidade não pode passar pela pré-checagem por engano.
+    community_of(outsider, name="De fora")
+    calls: dict[str, Callable[[], object]] = {
+        "create": lambda: services.create_lobby(outsider, table.community.pk),
+        "join": lambda: services.join(outsider, table.lobby.pk),
+        "leave": lambda: services.leave(outsider, table.lobby.pk),
+        "ready": lambda: services.set_ready(outsider, table.lobby.pk, True),
+        "close": lambda: services.close(outsider, table.lobby.pk),
+    }
+
+    waited, outcomes = behind_the_community_lock(table.community.pk, calls[action], lambda: None)
+
+    assert (waited, outcomes) == (False, ["LobbyNotFound"])
+
+
 # --- limites de taxa ---
 
 
