@@ -6,6 +6,7 @@ import {
   MEMBRO_1,
   MEMBRO_2,
   UUID_LOBBY,
+  UUID_LOBBY_COM_LETRAS,
   assento,
   criarStreamSse,
   eventoSse,
@@ -71,10 +72,12 @@ describe("rotas", () => {
     const fetchFalso = prepararFetch();
     fetchFalso.mockResolvedValueOnce(stream.resposta);
 
-    abrirNaRota(`/lobbies/${UUID_LOBBY.toUpperCase()}`);
+    abrirNaRota(`/lobbies/${UUID_LOBBY_COM_LETRAS.toUpperCase()}`);
     await avancar();
 
-    expect(fetchFalso.mock.calls[0]?.[0]).toBe(`/api/lobbies/${UUID_LOBBY}/events/`);
+    expect(fetchFalso.mock.calls[0]?.[0]).toBe(
+      `/api/lobbies/${UUID_LOBBY_COM_LETRAS}/events/`,
+    );
   });
 });
 

@@ -8,7 +8,7 @@ import {
   type EstadoDoLobby,
   type Evento,
 } from "./regras";
-import { MAX_JOGADORES_NO_LOBBY } from "./tipos";
+
 
 function estado(sobrescritas: Partial<EstadoDoLobby> = {}): EstadoDoLobby {
   return { ...ESTADO_INICIAL, ...sobrescritas };
@@ -36,10 +36,10 @@ describe("interpretarEventoDoLobby", () => {
       Array.from({ length: quantidade }, (_, i) => assento(`membro-${i}`));
 
     const dez = interpretarEventoDoLobby(
-      JSON.stringify({ lobby: { ...base, seats: assentos(MAX_JOGADORES_NO_LOBBY) } }),
+      JSON.stringify({ lobby: { ...base, seats: assentos(10) } }),
     );
     const onze = interpretarEventoDoLobby(
-      JSON.stringify({ lobby: { ...base, seats: assentos(MAX_JOGADORES_NO_LOBBY + 1) } }),
+      JSON.stringify({ lobby: { ...base, seats: assentos(11) } }),
     );
 
     expect(dez?.tipo).toBe("snapshot");

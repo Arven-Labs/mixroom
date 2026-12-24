@@ -1,6 +1,7 @@
 import type { AssentoDoLobby, Lobby } from "../features/lobby/tipos";
 
 export const UUID_LOBBY = "11111111-2222-4333-8444-555555555555";
+export const UUID_LOBBY_COM_LETRAS = "a1b2c3d4-e5f6-47a8-9b0c-1d2e3f4a5b6c";
 export const UUID_COMUNIDADE = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 export const MEMBRO_1 = "aaaaaaaa-0000-4000-8000-000000000001";
 export const MEMBRO_2 = "aaaaaaaa-0000-4000-8000-000000000002";
