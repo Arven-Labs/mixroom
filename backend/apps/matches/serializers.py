@@ -51,5 +51,5 @@ class MatchSerializer(serializers.ModelSerializer):
 
     def get_players(self, match: Match) -> list[Any]:
         # Ordenado aqui, e não na consulta, para aproveitar o que a lista já trouxe.
-        players = sorted(match.players.all(), key=lambda p: (p.team, str(p.member_id)))
+        players = sorted(match.players.all(), key=lambda p: (p.team, str(p.account_id)))
         return list(PlayerSerializer(players, many=True).data)
