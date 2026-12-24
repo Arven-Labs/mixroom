@@ -51,30 +51,30 @@ class CommunitySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Membership
-        fields = ["id", "name", "role"]
+        fields = ["id", "name", "role", "member_id"]
 
 
 class BanSerializer(serializers.ModelSerializer):
-    account_id = serializers.UUIDField()
+    member_id = serializers.UUIDField()
 
     class Meta:
         model = FormerMember
-        fields = ["account_id", "banned_at"]
+        fields = ["member_id", "banned_at"]
 
 
 class FormerMemberSerializer(serializers.ModelSerializer):
-    account_id = serializers.UUIDField()
+    member_id = serializers.UUIDField()
     # O FK do modelo é `invite`; declarado para ler `invite_id` (nulo se o convite foi apagado).
     invite_id = serializers.UUIDField(allow_null=True)
 
     class Meta:
         model = FormerMember
-        fields = ["account_id", "left_at", "invite_id"]
+        fields = ["member_id", "left_at", "invite_id"]
 
 
 class MemberSerializer(serializers.ModelSerializer):
-    account_id = serializers.UUIDField()
+    member_id = serializers.UUIDField()
 
     class Meta:
         model = Membership
-        fields = ["account_id", "role", "joined_at"]
+        fields = ["member_id", "role", "joined_at"]

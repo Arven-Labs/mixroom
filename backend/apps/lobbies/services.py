@@ -192,13 +192,13 @@ def shuffle_teams(account: Account, lobby_id: uuid.UUID) -> Lobby:
 
 
 def set_team(
-    account: Account, lobby_id: uuid.UUID, account_id: uuid.UUID, team: int | None
+    account: Account, lobby_id: uuid.UUID, member_id: uuid.UUID, team: int | None
 ) -> Lobby:
     """Põe, move ou tira (`None`) quem está sentado."""
     with transaction.atomic():
         lobby, _ = locked_manager(account, lobby_id)
         seats = LobbySeat.objects.filter(lobby=lobby)
-        seat = seats.filter(membership__account_id=account_id).first()
+        seat = seats.filter(membership__member_id=member_id).first()
         if seat is None:
             raise SeatNotFound
         # Quem já está no time não ocupa outro lugar nele.

@@ -147,10 +147,10 @@ class LeaveView(MembershipChangeView):
 
 
 class MemberDetailView(MembershipChangeView):
-    def delete(self, request: Request, community_id: uuid.UUID, account_id: uuid.UUID) -> Response:
+    def delete(self, request: Request, community_id: uuid.UUID, member_id: uuid.UUID) -> Response:
         _membership(request, community_id)
         with _refusals():
-            services.remove_member(cast(Account, request.user), community_id, account_id)
+            services.remove_member(cast(Account, request.user), community_id, member_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -169,16 +169,16 @@ class FormerMemberListView(APIView):
 
 
 class BanDetailView(MembershipChangeView):
-    def put(self, request: Request, community_id: uuid.UUID, account_id: uuid.UUID) -> Response:
+    def put(self, request: Request, community_id: uuid.UUID, member_id: uuid.UUID) -> Response:
         _membership(request, community_id)
         with _refusals():
-            services.ban(cast(Account, request.user), community_id, account_id)
+            services.ban(cast(Account, request.user), community_id, member_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    def delete(self, request: Request, community_id: uuid.UUID, account_id: uuid.UUID) -> Response:
+    def delete(self, request: Request, community_id: uuid.UUID, member_id: uuid.UUID) -> Response:
         _membership(request, community_id)
         with _refusals():
-            services.unban(cast(Account, request.user), community_id, account_id)
+            services.unban(cast(Account, request.user), community_id, member_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

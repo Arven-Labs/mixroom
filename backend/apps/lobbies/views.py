@@ -105,14 +105,14 @@ class ShuffleView(LobbyActionView):
 
 
 class TeamView(LobbyActionView):
-    def put(self, request: Request, lobby_id: uuid.UUID, account_id: uuid.UUID) -> Response:
+    def put(self, request: Request, lobby_id: uuid.UUID, member_id: uuid.UUID) -> Response:
         serializer = TeamSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         with _refusals():
             lobby = services.set_team(
                 cast(Account, request.user),
                 lobby_id,
-                account_id,
+                member_id,
                 serializer.validated_data["team"],
             )
         return Response(LobbySerializer(lobby).data)

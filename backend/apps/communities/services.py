@@ -183,33 +183,33 @@ def leave(account: Account, community_id: uuid.UUID) -> None:
         _end_membership(locked_member(account, community_id))
 
 
-def remove_member(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
+def remove_member(actor: Account, community_id: uuid.UUID, member_id: uuid.UUID) -> None:
     with transaction.atomic():
         _locked_owner(actor, community_id)
-        target = Membership.objects.filter(community_id=community_id, account_id=account_id).first()
+        target = Membership.objects.filter(community_id=community_id, member_id=member_id).first()
         if target is None:
             raise MemberNotFound
         _end_membership(target)
 
 
-def ban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
+def ban(actor: Account, community_id: uuid.UUID, member_id: uuid.UUID) -> None:
     """Quem ainda é membro sai junto. Banir de novo mantém a data do primeiro banimento."""
     with transaction.atomic():
         _locked_owner(actor, community_id)
-        target = Membership.objects.filter(community_id=community_id, account_id=account_id).first()
+        target = Membership.objects.filter(community_id=community_id, member_id=member_id).first()
         if target is not None:
             _end_membership(target)
-        former = FormerMember.objects.filter(community_id=community_id, account_id=account_id)
+        former = FormerMember.objects.filter(community_id=community_id, member_id=member_id)
         if not former.exists():
             raise MemberNotFound
         former.filter(banned_at__isnull=True).update(banned_at=timezone.now())
 
 
-def unban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> None:
+def unban(actor: Account, community_id: uuid.UUID, member_id: uuid.UUID) -> None:
     """Desfazer o que não existe não é erro. A pessoa só volta com um convite."""
     with transaction.atomic():
         _locked_owner(actor, community_id)
-        FormerMember.objects.filter(community_id=community_id, account_id=account_id).update(
+        FormerMember.objects.filter(community_id=community_id, member_id=member_id).update(
             banned_at=None
         )
 
@@ -217,7 +217,8 @@ def unban(actor: Account, community_id: uuid.UUID, account_id: uuid.UUID) -> Non
 def redeem_invite(account: Account, code: str) -> Membership:
     """Entra na comunidade do convite. Quem já é membro não gasta uso, com o convite vivo ou não.
 
-    Quem já saiu e volta também não gasta, mas precisa de um convite vivo.
+    Quem já saiu e volta também não gasta, mas precisa de um convite vivo. O `member_id` é o
+    mesmo de quando saiu (ADR 0009).
     """
     with transaction.atomic():
         Account.objects.select_for_update(no_key=True).get(pk=account.pk)
@@ -228,10 +229,8 @@ def redeem_invite(account: Account, code: str) -> Membership:
         membership = selectors.membership_in(account, community.pk)
         if membership is not None:
             return membership
-        banned = FormerMember.objects.filter(
-            community=community, account=account, banned_at__isnull=False
-        )
-        if banned.exists():
+        former = FormerMember.objects.filter(community=community, account=account).first()
+        if former is not None and former.banned_at is not None:
             raise Banned
         if rules.is_revoked(invite.revoked_at):
             raise InviteRevoked
@@ -248,10 +247,10 @@ def redeem_invite(account: Account, code: str) -> Membership:
             account=account,
             role=Role.MEMBER,
             invite=invite,
-            member_id=uuid.uuid4(),
+            member_id=former.member_id if former is not None else uuid.uuid4(),
         )
         # O uso conta pessoas: quem já passou por aqui não gasta de novo.
-        if not FormerMember.objects.filter(community=community, account=account).exists():
+        if former is None:
             invite.uses += 1
             invite.save(update_fields=["uses"])
     return membership
