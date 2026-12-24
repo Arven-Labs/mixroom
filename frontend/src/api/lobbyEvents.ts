@@ -5,7 +5,7 @@ import { SseParser } from "../sse/parser";
 
 export type ResultadoAbertura = { tipo: "aberto"; resposta: Response } | Falha;
 
-const MAX_RETRY_AFTER_SEGUNDOS = 60;
+const MAX_RETRY_AFTER_SEGUNDOS = 1_000_000;
 
 export function classificarRecusa(
   status: number,
