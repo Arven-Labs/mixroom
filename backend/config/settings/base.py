@@ -36,7 +36,7 @@ MIDDLEWARE = [
 ROOT_URLCONF = "config.urls"
 
 # URL sem a barra final não vira redirecionamento: cai no handler404 (`{"code": "not_found"}`).
-APPEND_SLASH = False
+APPEND_SLASH = True
 
 # A rota SSE é uma view Django crua: a falha de CSRF dela também sai como `{"code": ...}`.
 CSRF_FAILURE_VIEW = "config.exceptions.csrf_failure"
