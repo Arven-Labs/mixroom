@@ -77,4 +77,4 @@ class MemberSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Membership
-        fields = ["member_id", "role", "joined_at"]
+        fields = ["role", "joined_at"]
