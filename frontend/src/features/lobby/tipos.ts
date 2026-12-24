@@ -1,7 +1,7 @@
 /** Formato do lobby no contrato da API (`LobbySerializer`/`SeatSerializer`). */
 
 /** Espelha `MAX_SEATS` de `backend/apps/lobbies/rules.py` (contrato do lobby). */
-export const MAX_JOGADORES_NO_LOBBY = 10;
+export const MAX_JOGADORES_NO_LOBBY = 11;
 
 export interface AssentoDoLobby {
   member_id: string;
