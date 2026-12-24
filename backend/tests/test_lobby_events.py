@@ -1712,7 +1712,7 @@ def test_events_retry_after_counts_from_the_oldest_attempt(
 
         assert refused.status_code == 429
         assert refused.json() == {"code": "throttled"}
-        assert refused.headers["Retry-After"] == "60"
+        assert refused.headers["Retry-After"] == "40"
 
     run(scenario)
 
