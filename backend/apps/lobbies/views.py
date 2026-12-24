@@ -196,7 +196,7 @@ async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
     wait = await sync_to_async(_throttle_events, thread_sensitive=True)(request)
     if wait is not None:
         refused = JsonResponse({"code": "throttled"}, status=status.HTTP_429_TOO_MANY_REQUESTS)
-        refused["Retry-After"] = f"{math.ceil(wait)}"
+        refused["Retry-After"] = f"{math.floor(wait)}"
         return refused
     community_id = await _authorized_community(account, lobby_id)
     if community_id is None:
