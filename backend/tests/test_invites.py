@@ -685,6 +685,10 @@ def redeeming(account: Account, code: str) -> Callable[[], object]:
     return lambda: services.redeem_invite(account, code)
 
 
+def creating_community(account: Account) -> Callable[[], object]:
+    return lambda: services.create_community(account, "Criada agora")
+
+
 def creating(membership: Membership) -> Callable[[], object]:
     return lambda: services.create_invite(membership, 10, 7)
 
@@ -739,7 +743,7 @@ def test_the_same_account_redeeming_twice_at_once_joins_once(make_account: MakeA
 
 @pytest.mark.django_db(transaction=True)
 def test_one_account_with_two_invites_at_once_joins_once(make_account: MakeAccount) -> None:
-    """A conta é travada primeiro: dois convites ao mesmo tempo serializam e ela entra uma vez."""
+    """Dois convites da mesma comunidade serializam pela trava da comunidade e ela entra uma vez."""
     for n in range(10):
         membership = owned(make_account(f"dona-{n}"))
         first = services.create_invite(membership, 10, 7)[1]
@@ -768,6 +772,46 @@ def test_two_redeems_at_once_by_one_account_never_pass_the_limit(
 
         assert outcomes == ["CommunityLimitReached", "ok"]
         assert Membership.objects.filter(account=ana).count() == 20
+
+
+@pytest.mark.django_db(transaction=True)
+def test_creating_and_redeeming_at_once_by_one_account_never_pass_the_limit(
+    make_account: MakeAccount,
+) -> None:
+    for n in range(10):
+        ana = make_account(f"ana-{n}")
+        join_directly(ana, 19)
+        dona = make_account(f"dona-{n}")
+        invite_owner = owned(dona, "Da dona")
+        code = services.create_invite(invite_owner, 10, 7)[1]
+
+        outcomes = run_together(
+            creating_community(ana),
+            redeeming(ana, code),
+        )
+
+        assert outcomes == ["CommunityLimitReached", "ok"]
+        assert Membership.objects.filter(account=ana).count() == 20
+
+
+@pytest.mark.django_db(transaction=True)
+def test_redeeming_while_a_member_is_removed_does_not_deadlock_on_the_account(
+    make_account: MakeAccount,
+) -> None:
+    dona = make_account("dona")
+    owner = owned(dona, "Comunidade")
+    _, code = services.create_invite(owner, 10, 7)
+    bia = make_account("bia")
+    Membership.objects.create(community=owner.community, account=bia, role=Role.MEMBER)
+
+    waited, outcomes = concurrency.behind_the_community_lock(
+        owner.community_id,
+        lambda: services.redeem_invite(bia, code),
+        lambda: services.remove_member(dona, owner.community_id, bia.pk),
+    )
+
+    assert (waited, outcomes) == (True, ["ok"])
+    assert is_member(bia, owner.community)
 
 
 @pytest.mark.django_db(transaction=True)

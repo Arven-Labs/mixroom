@@ -51,18 +51,19 @@ def cursor_token(text: str) -> str:
 
 
 def joins(
-    account: Account, count: int, *, start: int = 0, joined_at: datetime | None = None
+    account: Account, count: int, *, start: int = 0, base: datetime | None = None
 ) -> list[Membership]:
     """Pertencimentos direto no banco, com `joined_at` crescente e controlado."""
-    base = joined_at if joined_at is not None else timezone.now() - timedelta(days=1)
+    origin = base if base is not None else timezone.now() - timedelta(days=1)
     memberships: list[Membership] = []
     for n in range(count):
         community = Community.objects.create(name=f"Comunidade {start + n}")
         membership = Membership.objects.create(
             community=community, account=account, role=Role.MEMBER
         )
-        moment = base if joined_at is not None else base + timedelta(minutes=start + n)
-        Membership.objects.filter(pk=membership.pk).update(joined_at=moment)
+        Membership.objects.filter(pk=membership.pk).update(
+            joined_at=origin + timedelta(minutes=start + n)
+        )
         memberships.append(membership)
     return memberships
 
@@ -315,7 +316,7 @@ def test_the_sixth_community_of_an_owner_is_refused(
     assert Community.objects.count() == 5
 
 
-def test_being_a_member_elsewhere_does_not_count_towards_the_limit(
+def test_being_a_member_elsewhere_does_not_count_towards_the_owner_limit(
     make_account: MakeAccount, client_for: ClientFor
 ) -> None:
     ana, bia = make_account("ana"), make_account("bia")
@@ -361,17 +362,21 @@ def test_simultaneous_creations_never_pass_the_limit(make_account: MakeAccount) 
         assert Membership.objects.filter(account=ana, role=Role.OWNER).count() == 5
 
 
-def test_an_account_at_the_total_limit_cannot_create_a_community(
+def test_the_twentieth_community_can_be_created_and_the_twenty_first_is_refused(
     make_account: MakeAccount, client_for: ClientFor
 ) -> None:
     ana = make_account("ana")
-    joins(ana, 20)
+    joins(ana, 19)
+    client = client_for(ana)
 
-    response = client_for(ana).post(URL, {"name": "A vigésima primeira"}, format="json")
+    accepted = client.post(URL, {"name": "A vigésima"}, format="json")
+    refused = client.post(URL, {"name": "A vigésima primeira"}, format="json")
 
-    assert response.status_code == 409
-    assert response.json() == {"code": "community_limit_reached"}
+    assert accepted.status_code == 201
+    assert (refused.status_code, refused.json()) == (409, {"code": "community_limit_reached"})
+    assert Membership.objects.filter(account=ana).count() == 20
     assert Community.objects.count() == 20
+    assert Community.objects.filter(name="A vigésima").exists()
 
 
 # --- paginação da lista ---
@@ -428,18 +433,20 @@ def test_a_new_membership_between_pages_does_not_shift_the_next_page(
     make_account: MakeAccount, client_for: ClientFor
 ) -> None:
     ana = make_account("ana")
-    joined = joins(ana, 15)
+    base = timezone.now() - timedelta(days=1)
+    joined = joins(ana, 15, base=base)
     client = client_for(ana)
     first, cursor = communities_page(client)
     assert cursor is not None
-    newer = joins(ana, 1, start=100)
+    intercalated = Community.objects.create(name="Nova no meio")
+    newcomer = Membership.objects.create(community=intercalated, account=ana, role=Role.MEMBER)
+    Membership.objects.filter(pk=newcomer.pk).update(joined_at=base + timedelta(minutes=5))
 
     rest, end = communities_page(client, cursor)
 
     assert [row["id"] for row in first][-1] == str(joined[9].community_id)
     assert [row["id"] for row in rest] == [
-        *(str(membership.community_id) for membership in joined[10:]),
-        str(newer[0].community_id),
+        str(membership.community_id) for membership in joined[10:]
     ]
     assert end is None
 
@@ -485,6 +492,32 @@ def test_a_tie_in_joined_at_is_broken_by_insertion_order_and_the_cursor_walks_it
         assert len(pages) < 10
 
     assert pages == [str(membership.community_id) for membership in joined]
+
+
+def test_the_list_follows_joined_at_and_the_cursor_cuts_by_joined_at_not_just_pk(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    base = timezone.now() - timedelta(days=1)
+    joined = joins(ana, 15)
+    for index, membership in enumerate(joined):
+        Membership.objects.filter(pk=membership.pk).update(
+            joined_at=base + timedelta(minutes=15 - index)
+        )
+    expected = [membership for membership in reversed(joined)]
+    client = client_for(ana)
+
+    first, cursor = communities_page(client)
+    assert cursor is not None
+    rest, end = communities_page(client, cursor)
+
+    assert [row["id"] for row in first] == [
+        str(membership.community_id) for membership in expected[:10]
+    ]
+    assert [row["id"] for row in rest] == [
+        str(membership.community_id) for membership in expected[10:]
+    ]
+    assert end is None
 
 
 def test_a_cursor_after_every_community_returns_an_empty_page(
@@ -576,30 +609,29 @@ def test_a_cursor_from_another_account_only_walks_this_accounts_list(
 ) -> None:
     ana, bia = make_account("ana"), make_account("bia")
     base = timezone.now() - timedelta(days=1)
-    ana_joined = joins(ana, 3, joined_at=base)
-    base_bia = base + timedelta(minutes=1)
-    bia_joined = joins(bia, 3, joined_at=base_bia)
+    joins(ana, 2, base=base)
+    bia_joined = joins(bia, 2, base=base)
+    Membership.objects.filter(pk=bia_joined[0].pk).update(joined_at=base - timedelta(minutes=5))
+    Membership.objects.filter(pk=bia_joined[1].pk).update(joined_at=base + timedelta(minutes=30))
     monkeypatch.setattr(rules, "COMMUNITY_PAGE_SIZE", 1)
     _, cursor = communities_page(client_for(ana))
     assert cursor is not None
 
-    page, _ = communities_page(client_for(bia), cursor)
+    page, end = communities_page(client_for(bia), cursor)
 
-    ids = {str(row["id"]) for row in page}
-    assert ids
-    assert ids <= {str(membership.community_id) for membership in bia_joined}
-    assert not ids & {str(membership.community_id) for membership in ana_joined}
+    assert [row["id"] for row in page] == [str(bia_joined[1].community_id)]
+    assert end is None
 
 
 def test_a_cursor_page_asks_the_same_number_of_queries(
-    make_account: MakeAccount, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+    make_account: MakeAccount, client_for: ClientFor
 ) -> None:
     ana = make_account("ana")
-    joins(ana, 2)
-    monkeypatch.setattr(rules, "COMMUNITY_PAGE_SIZE", 1)
+    joins(ana, 15)
     client = client_for(ana)
     with CaptureQueriesContext(connection) as first:
-        _, cursor = communities_page(client)
+        page, cursor = communities_page(client)
+    assert len(page) == 10
     assert cursor is not None
     with CaptureQueriesContext(connection) as rest:
         communities_page(client, cursor)
