@@ -83,6 +83,9 @@ class ResultView(MatchActionView):
 
 
 class CommunityMatchesClearView(MatchActionView):
+    def get(self, request: Request, community_id: uuid.UUID) -> Response:
+        return self.post(request, community_id)
+
     def post(self, request: Request, community_id: uuid.UUID) -> Response:
         with _refusals():
             deleted = services.clear_history(cast(Account, request.user), community_id)
