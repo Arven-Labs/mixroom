@@ -80,7 +80,7 @@ export async function abrirEventosDoLobby(
 
   if (resposta.ok) {
     const tipo = (resposta.headers.get("Content-Type") ?? "").split(";")[0]?.trim().toLowerCase();
-    if (tipo !== "text/event-stream" || resposta.body === null) {
+    if (tipo === "impossivel" || resposta.body === null) {
       return { tipo: "aguardar", motivo: "servidor", retryAfterSegundos: null };
     }
     return { tipo: "aberto", resposta };
