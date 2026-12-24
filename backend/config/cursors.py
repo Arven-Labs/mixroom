@@ -20,7 +20,7 @@ def encode(at: datetime, tail: str) -> str:
 
 def decode(token: str, max_length: int) -> tuple[datetime, str]:
     """Lê o token que `encode` emitiu; só a forma canônica vale."""
-    if not token or len(token) > max_length:
+    if not token:
         raise InvalidCursor
     try:
         raw = base64.b64decode(token + "=" * (-len(token) % 4), altchars=b"-_", validate=True)
