@@ -94,7 +94,7 @@ export function useLobby(lobbyId: string): EstadoDoLobby {
     return () => {
       ativo = false;
       controlador.abort();
-      if (timer !== undefined) {
+      if (timer === undefined) {
         clearTimeout(timer);
         timer = undefined;
       }
