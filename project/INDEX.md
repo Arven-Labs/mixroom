@@ -25,4 +25,4 @@
 - ADR 0006: partida como registro próprio, com resultado digitado.
 - ADR 0007: limite de taxa por escopo e conta no Postgres, com janela deslizante.
 - ADR 0008: frontend React + TypeScript + Vite (SPA estática, sem Next.js) (decidido; a tela do lobby é o P-41).
-- ADR 0009: identidade pública por comunidade (`member_id` opaco, não o `account_id` global) (decidido; implementação na Sessão 26).
+- ADR 0009: identidade pública por comunidade (`member_id` opaco, não o `account_id` global) (decidido; implementado na Sessão 26, mixroom#401).

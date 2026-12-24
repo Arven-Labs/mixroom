@@ -1,6 +1,6 @@
 # 0009: Identidade pública por comunidade (`member_id`), não o `account_id` global
 
-**Data:** 2026-12-24. **Status:** decisão do dono (opção B do P-45, 2026-12-24); implementação na Sessão 26.
+**Data:** 2026-12-24. **Status:** decisão do dono (opção B do P-45, 2026-12-24); implementado na Sessão 26 (mixroom#401).
 
 ## Contexto
 - O único identificador de pessoa exposto pela API é o `Account.id` local, um UUID4 aleatório (`backend/apps/accounts/models.py`), **não** o `sub`/`account_id` externo do arven (ADR 0001 item 3: `iss`/`sub` não saem na API).

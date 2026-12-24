@@ -125,7 +125,9 @@ def create_lobby(account: Account, community_id: uuid.UUID) -> Lobby:
         membership = _locked_member(account, community_id)
         if Lobby.objects.filter(community_id=community_id).exists():
             raise LobbyAlreadyOpen
-        lobby = Lobby.objects.create(community_id=community_id, created_by=account)
+        lobby = Lobby.objects.create(
+            community_id=community_id, created_by=account, created_by_member_id=membership.member_id
+        )
         LobbySeat.objects.create(lobby=lobby, membership=membership)
     return lobby
 
@@ -165,18 +167,18 @@ def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
     return lobby
 
 
-def locked_manager(account: Account, lobby_id: uuid.UUID) -> Lobby:
+def locked_manager(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
     """Manda no lobby quem o abriu, mesmo já fora dele, ou o dono da comunidade."""
     lobby, membership = _locked(account, lobby_id)
     if lobby.created_by_id != account.pk and membership.role != Role.OWNER:
         raise NotAllowed
-    return lobby
+    return lobby, membership
 
 
 def shuffle_teams(account: Account, lobby_id: uuid.UUID) -> Lobby:
     """Refaz os dois times com todos os sentados."""
     with transaction.atomic():
-        lobby = locked_manager(account, lobby_id)
+        lobby, _ = locked_manager(account, lobby_id)
         # A ordem não é regra: só deixa o resultado previsível quando o teste troca o `shuffle`.
         seats = list(LobbySeat.objects.filter(lobby=lobby).order_by("joined_at", "pk"))
         if len(seats) < rules.MIN_TO_SHUFFLE:
@@ -190,13 +192,13 @@ def shuffle_teams(account: Account, lobby_id: uuid.UUID) -> Lobby:
 
 
 def set_team(
-    account: Account, lobby_id: uuid.UUID, account_id: uuid.UUID, team: int | None
+    account: Account, lobby_id: uuid.UUID, member_id: uuid.UUID, team: int | None
 ) -> Lobby:
     """Põe, move ou tira (`None`) quem está sentado."""
     with transaction.atomic():
-        lobby = locked_manager(account, lobby_id)
+        lobby, _ = locked_manager(account, lobby_id)
         seats = LobbySeat.objects.filter(lobby=lobby)
-        seat = seats.filter(membership__account_id=account_id).first()
+        seat = seats.filter(membership__member_id=member_id).first()
         if seat is None:
             raise SeatNotFound
         # Quem já está no time não ocupa outro lugar nele.
@@ -211,7 +213,7 @@ def set_team(
 
 def close(account: Account, lobby_id: uuid.UUID) -> None:
     with transaction.atomic():
-        lobby = locked_manager(account, lobby_id)
+        lobby, _ = locked_manager(account, lobby_id)
         lobby_id = lobby.pk
         lobby.delete()
         realtime.notify_lobby(lobby_id)

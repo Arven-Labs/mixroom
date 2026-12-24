@@ -15,16 +15,16 @@ class ResultSerializer(serializers.Serializer):
 
 
 class PlayerSerializer(serializers.ModelSerializer):
-    account_id = serializers.UUIDField()
+    member_id = serializers.UUIDField()
 
     class Meta:
         model = MatchPlayer
-        fields = ["account_id", "team"]
+        fields = ["member_id", "team"]
 
 
 class MatchSerializer(serializers.ModelSerializer):
     community_id = serializers.UUIDField()
-    started_by = serializers.UUIDField(source="started_by_id")
+    started_by = serializers.UUIDField(source="started_by_member_id")
     map = serializers.CharField(source="map_name")
     # O nome é o da resposta; `Field` já tem um atributo `source`, e o mypy reclama da troca.
     source = serializers.SerializerMethodField()  # type: ignore[assignment]
@@ -51,5 +51,5 @@ class MatchSerializer(serializers.ModelSerializer):
 
     def get_players(self, match: Match) -> list[Any]:
         # Ordenado aqui, e não na consulta, para aproveitar o que a lista já trouxe.
-        players = sorted(match.players.all(), key=lambda p: (p.team, str(p.account_id)))
+        players = sorted(match.players.all(), key=lambda p: (p.team, str(p.member_id)))
         return list(PlayerSerializer(players, many=True).data)

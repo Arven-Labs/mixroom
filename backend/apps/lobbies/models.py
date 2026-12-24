@@ -18,6 +18,8 @@ class Lobby(models.Model):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
+    # Identidade pública de quem abriu, copiada do pertencimento (ADR 0009).
+    created_by_member_id = models.UUIDField(editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -73,7 +73,7 @@ def joins(
     for n in range(count):
         community = Community.objects.create(name=f"Comunidade {start + n}")
         membership = Membership.objects.create(
-            community=community, account=account, role=Role.MEMBER
+            community=community, account=account, role=Role.MEMBER, member_id=uuid.uuid4()
         )
         Membership.objects.filter(pk=membership.pk).update(
             joined_at=origin + timedelta(minutes=start + n)
@@ -94,17 +94,39 @@ def test_whoever_creates_a_community_is_its_owner(
 
     assert response.status_code == 201
     community_id = response.json()["id"]
-    assert response.json() == {"id": community_id, "name": "Mix de Quinta", "role": "owner"}
     membership = Membership.objects.get()
+    assert response.json() == {
+        "id": community_id,
+        "name": "Mix de Quinta",
+        "role": "owner",
+        "member_id": str(membership.member_id),
+    }
     assert (str(membership.community_id), membership.account_id, membership.role) == (
         community_id,
         ana.pk,
         Role.OWNER,
     )
+    assert membership.member_id != ana.pk
+
+
+def test_each_community_has_its_own_member_id_for_the_same_account(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    client = client_for(ana)
+
+    first = client.post(URL, {"name": "Mix de Quinta"}, format="json").json()
+    second = client.post(URL, {"name": "Aquecimento"}, format="json").json()
+
+    assert first["member_id"] != second["member_id"]
+    assert {first["member_id"], second["member_id"]} != {str(ana.pk)}
+    rows = list(Membership.objects.filter(account=ana).values_list("member_id", flat=True))
+    assert {str(row) for row in rows} == {first["member_id"], second["member_id"]}
 
 
 def test_the_list_has_only_my_communities(make_account: MakeAccount, client_for: ClientFor) -> None:
-    ana, bia = client_for(make_account("ana")), client_for(make_account("bia"))
+    ana_account, bia_account = make_account("ana"), make_account("bia")
+    ana, bia = client_for(ana_account), client_for(bia_account)
     first = create(ana, "Mix de Quinta")
     create(bia, "Só da Bia")
     second = create(ana, "Aquecimento")
@@ -112,10 +134,22 @@ def test_the_list_has_only_my_communities(make_account: MakeAccount, client_for:
     response = ana.get(URL)
 
     assert response.status_code == 200
+    first_member = Membership.objects.get(community_id=first, account=ana_account)
+    second_member = Membership.objects.get(community_id=second, account=ana_account)
     assert response.json() == {
         "communities": [
-            {"id": first, "name": "Mix de Quinta", "role": "owner"},
-            {"id": second, "name": "Aquecimento", "role": "owner"},
+            {
+                "id": first,
+                "name": "Mix de Quinta",
+                "role": "owner",
+                "member_id": str(first_member.member_id),
+            },
+            {
+                "id": second,
+                "name": "Aquecimento",
+                "role": "owner",
+                "member_id": str(second_member.member_id),
+            },
         ],
         "next_cursor": None,
     }
@@ -126,25 +160,34 @@ def test_a_member_sees_the_community_and_its_members_without_external_identity(
 ) -> None:
     ana, bia = make_account("sub-externo-da-ana"), make_account("sub-externo-da-bia")
     community_id = create(client_for(ana), "Mix de Quinta")
-    Membership.objects.create(community_id=community_id, account=bia, role=Role.MEMBER)
+    Membership.objects.create(
+        community_id=community_id, account=bia, role=Role.MEMBER, member_id=uuid.uuid4()
+    )
     create(client_for(make_account("carla")), "De outra pessoa")
 
     response = client_for(bia).get(detail(community_id))
 
     assert response.status_code == 200
     body = response.json()
-    assert {k: body[k] for k in ("id", "name", "role")} == {
+    ana_membership = Membership.objects.get(community_id=community_id, account=ana)
+    bia_membership = Membership.objects.get(community_id=community_id, account=bia)
+    assert {k: body[k] for k in ("id", "name", "role", "member_id")} == {
         "id": community_id,
         "name": "Mix de Quinta",
         "role": "member",
+        "member_id": str(bia_membership.member_id),
     }
-    assert set(body) == {"id", "name", "role", "members"}
-    assert [set(m) for m in body["members"]] == [{"account_id", "role", "joined_at"}] * 2
-    assert [(m["account_id"], m["role"]) for m in body["members"]] == [
-        (str(ana.pk), "owner"),
-        (str(bia.pk), "member"),
+    assert set(body) == {"id", "name", "role", "member_id", "members"}
+    assert [set(m) for m in body["members"]] == [{"member_id", "role", "joined_at"}] * 2
+    assert [(m["member_id"], m["role"]) for m in body["members"]] == [
+        (str(ana_membership.member_id), "owner"),
+        (str(bia_membership.member_id), "member"),
     ]
-    assert "sub-externo" not in response.content.decode()
+    assert ana_membership.member_id != bia_membership.member_id
+    text = response.content.decode()
+    assert "sub-externo" not in text
+    assert str(ana.pk) not in text
+    assert str(bia.pk) not in text
 
 
 def test_who_is_not_a_member_gets_the_same_answer_as_for_a_community_that_does_not_exist(
@@ -336,7 +379,9 @@ def test_being_a_member_elsewhere_does_not_count_towards_the_owner_limit(
     ana, bia = make_account("ana"), make_account("bia")
     for n in range(5):
         theirs = services.create_community(bia, f"Da Bia {n}").community
-        Membership.objects.create(community=theirs, account=ana, role=Role.MEMBER)
+        Membership.objects.create(
+            community=theirs, account=ana, role=Role.MEMBER, member_id=uuid.uuid4()
+        )
 
     create(client_for(ana), "Minha primeira")
 
@@ -453,7 +498,9 @@ def test_a_new_membership_between_pages_does_not_shift_the_next_page(
     first, cursor = communities_page(client)
     assert cursor is not None
     intercalated = Community.objects.create(name="Nova no meio")
-    newcomer = Membership.objects.create(community=intercalated, account=ana, role=Role.MEMBER)
+    newcomer = Membership.objects.create(
+        community=intercalated, account=ana, role=Role.MEMBER, member_id=uuid.uuid4()
+    )
     Membership.objects.filter(pk=newcomer.pk).update(joined_at=base + timedelta(minutes=5))
 
     rest, end = communities_page(client, cursor)
@@ -771,11 +818,15 @@ def test_the_database_refuses_an_impossible_membership(
 ) -> None:
     ana = make_account("ana")
     community = Community.objects.create(name="Mix")
-    Membership.objects.create(community=community, account=ana, role=Role.OWNER)
+    Membership.objects.create(
+        community=community, account=ana, role=Role.OWNER, member_id=uuid.uuid4()
+    )
     account = ana if same_account else make_account("bia")
 
     with pytest.raises(IntegrityError), transaction.atomic():
-        Membership.objects.create(community=community, account=account, role=role)
+        Membership.objects.create(
+            community=community, account=account, role=role, member_id=uuid.uuid4()
+        )
 
 
 def test_the_database_refuses_an_empty_name() -> None:

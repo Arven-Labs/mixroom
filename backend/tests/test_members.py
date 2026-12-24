@@ -28,16 +28,16 @@ def leave_url(community_id: object) -> str:
     return f"/api/communities/{community_id}/leave/"
 
 
-def member_url(community_id: object, account_id: object) -> str:
-    return f"/api/communities/{community_id}/members/{account_id}/"
+def member_url(community_id: object, member_id: object) -> str:
+    return f"/api/communities/{community_id}/members/{member_id}/"
 
 
 def bans_url(community_id: object) -> str:
     return f"/api/communities/{community_id}/bans/"
 
 
-def ban_url(community_id: object, account_id: object) -> str:
-    return f"/api/communities/{community_id}/bans/{account_id}/"
+def ban_url(community_id: object, member_id: object) -> str:
+    return f"/api/communities/{community_id}/bans/{member_id}/"
 
 
 def former_members_url(community_id: object) -> str:
@@ -58,8 +58,20 @@ def invite_to(community: Community, max_uses: int = 10) -> tuple[Invite, str]:
     return services.create_invite(owner, max_uses, 7)
 
 
+def handle(community: Community, account: Account) -> uuid.UUID:
+    """O `member_id` público da conta nesta comunidade (atual ou de ex-membro)."""
+    membership = Membership.objects.filter(community=community, account=account).first()
+    if membership is not None:
+        return membership.member_id
+    return FormerMember.objects.get(community=community, account=account).member_id
+
+
 def add(community: Community, account: Account) -> None:
-    Membership.objects.create(community=community, account=account, role=Role.MEMBER)
+    former = FormerMember.objects.filter(community=community, account=account).first()
+    member_id = former.member_id if former is not None else uuid.uuid4()
+    Membership.objects.create(
+        community=community, account=account, role=Role.MEMBER, member_id=member_id
+    )
 
 
 def members(community: Community) -> set[uuid.UUID]:
@@ -120,7 +132,7 @@ def test_the_owner_cannot_leave(house: House, client_for: ClientFor) -> None:
 
 def test_the_owner_removes_a_member_who_may_come_back(house: House, client_for: ClientFor) -> None:
     owner = client_for(house.ana)
-    url = member_url(house.community.pk, house.bia.pk)
+    url = member_url(house.community.pk, handle(house.community, house.bia))
 
     response = owner.delete(url)
 
@@ -141,7 +153,8 @@ def test_only_a_member_of_this_community_can_be_removed(
     owner = client_for(house.ana)
 
     responses = [
-        answer(owner.delete(member_url(house.community.pk, who))) for who in (dani.pk, uuid.uuid4())
+        answer(owner.delete(member_url(house.community.pk, who)))
+        for who in (handle(other, dani), uuid.uuid4())
     ]
 
     assert responses == [NOT_FOUND, NOT_FOUND]
@@ -153,8 +166,8 @@ def test_the_owner_cannot_remove_or_ban_herself(house: House, client_for: Client
     owner = client_for(house.ana)
     refused = (409, {"code": "owner_cannot_leave"})
 
-    removed = owner.delete(member_url(house.community.pk, house.ana.pk))
-    banned = owner.put(ban_url(house.community.pk, house.ana.pk))
+    removed = owner.delete(member_url(house.community.pk, handle(house.community, house.ana)))
+    banned = owner.put(ban_url(house.community.pk, handle(house.community, house.ana)))
 
     assert (answer(removed), answer(banned)) == (refused, refused)
     assert members(house.community) == house.everyone
@@ -170,7 +183,7 @@ def test_removing_frees_a_place_in_a_full_community(
     newcomer = client_for(make_account("dani"))
     assert redeem(newcomer, code) == (409, {"code": "community_full"})
 
-    client_for(house.ana).delete(member_url(house.community.pk, house.bia.pk))
+    client_for(house.ana).delete(member_url(house.community.pk, handle(house.community, house.bia)))
 
     assert redeem(newcomer, code)[0] == 200
 
@@ -181,21 +194,25 @@ def test_removing_frees_a_place_in_a_full_community(
 def test_the_owner_bans_a_member(house: House, client_for: ClientFor) -> None:
     owner = client_for(house.ana)
 
-    response = owner.put(ban_url(house.community.pk, house.bia.pk))
+    response = owner.put(ban_url(house.community.pk, handle(house.community, house.bia)))
 
     assert response.status_code == 204
     assert members(house.community) == {house.ana.pk, house.caio.pk}
     assert former(house.community, house.bia) == [(None, True)]
     listed = owner.get(bans_url(house.community.pk))
     assert listed.status_code == 200
-    assert [set(item) for item in listed.json()] == [{"account_id", "banned_at"}]
-    assert [item["account_id"] for item in listed.json()] == [str(house.bia.pk)]
+    assert [set(item) for item in listed.json()] == [{"member_id", "banned_at"}]
+    assert [item["member_id"] for item in listed.json()] == [
+        str(handle(house.community, house.bia))
+    ]
 
 
 def test_someone_who_already_left_can_be_banned(house: House, client_for: ClientFor) -> None:
     services.leave(house.bia, house.community.pk)
 
-    response = client_for(house.ana).put(ban_url(house.community.pk, house.bia.pk))
+    response = client_for(house.ana).put(
+        ban_url(house.community.pk, handle(house.community, house.bia))
+    )
 
     assert response.status_code == 204
     assert former(house.community, house.bia) == [(None, True)]
@@ -213,7 +230,7 @@ def test_someone_who_was_never_a_member_cannot_be_banned(
 
     responses = [
         answer(owner.put(ban_url(house.community.pk, who)))
-        for who in (dani.pk, eva.pk, uuid.uuid4())
+        for who in (handle(other, dani), handle(other, eva), uuid.uuid4())
     ]
 
     assert responses == [NOT_FOUND] * 3
@@ -226,7 +243,7 @@ def test_the_list_of_bans_is_only_of_this_community(
     dani, eva = make_account("dani"), make_account("eva")
     other = services.create_community(dani, "Do Dani").community
     add(other, eva)
-    services.ban(dani, other.pk, eva.pk)
+    services.ban(dani, other.pk, handle(other, eva))
     services.leave(house.caio, house.community.pk)
 
     listed = client_for(house.ana).get(bans_url(house.community.pk))
@@ -239,7 +256,7 @@ def test_a_banned_person_cannot_use_any_invite(
 ) -> None:
     first, first_code = invite_to(house.community)
     second, second_code = invite_to(house.community)
-    services.ban(house.ana, house.community.pk, house.bia.pk)
+    services.ban(house.ana, house.community.pk, handle(house.community, house.bia))
     banned = client_for(house.bia)
     refused = (409, {"code": "banned"})
 
@@ -264,19 +281,19 @@ def test_a_ban_and_its_lifting_touch_one_person_in_one_community(
     dani = make_account("dani")
     other = services.create_community(dani, "Do Dani").community
     add(other, house.bia)
-    services.ban(dani, other.pk, house.bia.pk)
+    services.ban(dani, other.pk, handle(other, house.bia))
     services.leave(house.caio, house.community.pk)
     services.leave(house.bia, house.community.pk)
     owner = client_for(house.ana)
 
-    owner.put(ban_url(house.community.pk, house.bia.pk))
+    owner.put(ban_url(house.community.pk, handle(house.community, house.bia)))
 
     assert former(house.community, house.caio) == [(None, False)]
     # Haver ex-membro não torna banível quem nunca foi daqui.
     assert answer(owner.put(ban_url(house.community.pk, uuid.uuid4()))) == NOT_FOUND
 
-    owner.put(ban_url(house.community.pk, house.caio.pk))
-    owner.delete(ban_url(house.community.pk, house.bia.pk))
+    owner.put(ban_url(house.community.pk, handle(house.community, house.caio)))
+    owner.delete(ban_url(house.community.pk, handle(house.community, house.bia)))
 
     assert former(house.community, house.bia) == [(None, False)]
     assert former(house.community, house.caio) == [(None, True)]
@@ -286,22 +303,25 @@ def test_a_ban_and_its_lifting_touch_one_person_in_one_community(
 def test_the_list_of_bans_comes_in_the_order_they_happened(
     house: House, client_for: ClientFor
 ) -> None:
-    services.ban(house.ana, house.community.pk, house.caio.pk)
-    services.ban(house.ana, house.community.pk, house.bia.pk)
+    services.ban(house.ana, house.community.pk, handle(house.community, house.caio))
+    services.ban(house.ana, house.community.pk, handle(house.community, house.bia))
     # A data contraria a ordem de gravação: só ordenar por ela dá esta lista.
     earlier = timezone.now() - timedelta(days=1)
     FormerMember.objects.filter(account=house.bia).update(banned_at=earlier)
 
     listed = client_for(house.ana).get(bans_url(house.community.pk)).json()
 
-    assert [item["account_id"] for item in listed] == [str(house.bia.pk), str(house.caio.pk)]
+    assert [item["member_id"] for item in listed] == [
+        str(handle(house.community, house.bia)),
+        str(handle(house.community, house.caio)),
+    ]
     dates = [datetime.fromisoformat(item["banned_at"]) for item in listed]
     assert dates == [earlier, banned_at(house.community, house.caio)]
 
 
 def test_banning_again_keeps_the_first_date(house: House, client_for: ClientFor) -> None:
     owner = client_for(house.ana)
-    url = ban_url(house.community.pk, house.bia.pk)
+    url = ban_url(house.community.pk, handle(house.community, house.bia))
     assert owner.put(url).status_code == 204
     first = banned_at(house.community, house.bia)
 
@@ -315,9 +335,9 @@ def test_lifting_a_ban_lets_an_invite_work_again(
     house: House, make_account: MakeAccount, client_for: ClientFor
 ) -> None:
     _, code = invite_to(house.community)
-    services.ban(house.ana, house.community.pk, house.bia.pk)
+    services.ban(house.ana, house.community.pk, handle(house.community, house.bia))
     owner = client_for(house.ana)
-    url = ban_url(house.community.pk, house.bia.pk)
+    url = ban_url(house.community.pk, handle(house.community, house.bia))
 
     statuses = [owner.delete(url).status_code for _ in range(2)]
 
@@ -331,14 +351,61 @@ def test_lifting_a_ban_lets_an_invite_work_again(
 
 def test_ban_lift_rejoin_and_ban_again(house: House, client_for: ClientFor) -> None:
     _, code = invite_to(house.community)
-    services.ban(house.ana, house.community.pk, house.bia.pk)
-    services.unban(house.ana, house.community.pk, house.bia.pk)
+    services.ban(house.ana, house.community.pk, handle(house.community, house.bia))
+    services.unban(house.ana, house.community.pk, handle(house.community, house.bia))
     assert redeem(client_for(house.bia), code)[0] == 200
 
-    services.ban(house.ana, house.community.pk, house.bia.pk)
+    services.ban(house.ana, house.community.pk, handle(house.community, house.bia))
 
     assert house.bia.pk not in members(house.community)
     assert [banned for _, banned in former(house.community, house.bia)] == [True]
+
+
+def test_the_account_uuid_is_not_a_member_id(house: House, client_for: ClientFor) -> None:
+    owner = client_for(house.ana)
+
+    removed = owner.delete(member_url(house.community.pk, house.bia.pk))
+    banned = owner.put(ban_url(house.community.pk, house.bia.pk))
+
+    assert [answer(removed), answer(banned)] == [NOT_FOUND, NOT_FOUND]
+    assert members(house.community) == house.everyone
+    assert not FormerMember.objects.exists()
+
+
+def test_the_account_uuid_does_not_unban_or_ban(house: House, client_for: ClientFor) -> None:
+    owner = client_for(house.ana)
+    services.ban(house.ana, house.community.pk, handle(house.community, house.bia))
+    first_ban = banned_at(house.community, house.bia)
+    assert first_ban is not None
+
+    unban = owner.delete(ban_url(house.community.pk, house.bia.pk))
+    ban_again = owner.put(ban_url(house.community.pk, house.bia.pk))
+
+    assert unban.status_code == 204  # handle desconhecido: o UPDATE de zero linhas é mudo
+    assert answer(ban_again) == NOT_FOUND
+    assert banned_at(house.community, house.bia) == first_ban
+    proper = owner.delete(ban_url(house.community.pk, handle(house.community, house.bia)))
+    assert proper.status_code == 204
+    assert banned_at(house.community, house.bia) is None
+
+
+def test_leaving_and_coming_back_keeps_the_member_id_in_every_response(
+    house: House, client_for: ClientFor
+) -> None:
+    owner = client_for(house.ana)
+    original = handle(house.community, house.bia)
+    services.leave(house.bia, house.community.pk)
+
+    listed = owner.get(former_members_url(house.community.pk)).json()
+    assert [item["member_id"] for item in listed] == [str(original)]
+
+    _, code = invite_to(house.community)
+    assert redeem(client_for(house.bia), code)[0] == 200
+
+    assert handle(house.community, house.bia) == original
+    detail = client_for(house.bia).get(f"/api/communities/{house.community.pk}/").json()
+    assert detail["member_id"] == str(original)
+    assert (str(original), "member") in [(m["member_id"], m["role"]) for m in detail["members"]]
 
 
 # --- ex-membros (P-29) ---
@@ -365,14 +432,14 @@ def test_the_owner_sees_who_left_and_which_invite_brought_them(
     listed = response.json()
     assert len(listed) == 1
     item = listed[0]
-    assert set(item) == {"account_id", "left_at", "invite_id"}
-    assert item["account_id"] == str(dani.pk)
+    assert set(item) == {"member_id", "left_at", "invite_id"}
+    assert item["member_id"] == str(handle(house.community, dani))
     assert item["invite_id"] == str(invite.pk)
     assert datetime.fromisoformat(item["left_at"]) == row.left_at
 
 
 def test_a_removed_member_appears_in_the_list(house: House, client_for: ClientFor) -> None:
-    services.remove_member(house.ana, house.community.pk, house.bia.pk)
+    services.remove_member(house.ana, house.community.pk, handle(house.community, house.bia))
     row = FormerMember.objects.get(community=house.community, account=house.bia)
 
     response = client_for(house.ana).get(former_members_url(house.community.pk))
@@ -380,7 +447,7 @@ def test_a_removed_member_appears_in_the_list(house: House, client_for: ClientFo
     assert response.status_code == 200
     listed = response.json()
     assert len(listed) == 1
-    assert listed[0]["account_id"] == str(house.bia.pk)
+    assert listed[0]["member_id"] == str(handle(house.community, house.bia))
     assert listed[0]["invite_id"] is None
     assert datetime.fromisoformat(listed[0]["left_at"]) == row.left_at
 
@@ -391,19 +458,21 @@ def test_a_banned_former_member_is_not_listed_and_returns_when_unbanned(
     owner = client_for(house.ana)
     url = former_members_url(house.community.pk)
     assert answer(owner.get(url)) == (200, [])
-    owner.put(ban_url(house.community.pk, house.bia.pk))
+    owner.put(ban_url(house.community.pk, handle(house.community, house.bia)))
 
     assert answer(owner.get(url)) == (200, [])
-    owner.delete(ban_url(house.community.pk, house.bia.pk))
+    owner.delete(ban_url(house.community.pk, handle(house.community, house.bia)))
     listed = owner.get(url)
     assert listed.status_code == 200
-    assert [item["account_id"] for item in listed.json()] == [str(house.bia.pk)]
+    assert [item["member_id"] for item in listed.json()] == [
+        str(handle(house.community, house.bia))
+    ]
 
 
 def test_a_member_who_came_back_is_not_listed(
     house: House, make_account: MakeAccount, client_for: ClientFor
 ) -> None:
-    services.remove_member(house.ana, house.community.pk, house.bia.pk)
+    services.remove_member(house.ana, house.community.pk, handle(house.community, house.bia))
     _, code = invite_to(house.community)
     assert redeem(client_for(house.bia), code)[0] == 200
     assert FormerMember.objects.filter(community=house.community, account=house.bia).exists()
@@ -425,7 +494,7 @@ def test_who_left_twice_appears_once_with_the_last_exit(
 
     listed = client_for(house.ana).get(former_members_url(house.community.pk)).json()
 
-    assert [item["account_id"] for item in listed] == [str(house.bia.pk)]
+    assert [item["member_id"] for item in listed] == [str(handle(house.community, house.bia))]
     assert listed[0]["invite_id"] == str(second_invite.pk)
     assert datetime.fromisoformat(listed[0]["left_at"]) > first_left
 
@@ -442,7 +511,9 @@ def test_the_list_of_former_members_is_only_of_this_community(
     response = client_for(house.ana).get(former_members_url(house.community.pk))
 
     assert response.status_code == 200
-    assert [item["account_id"] for item in response.json()] == [str(house.bia.pk)]
+    assert [item["member_id"] for item in response.json()] == [
+        str(handle(house.community, house.bia))
+    ]
 
 
 def test_a_member_of_another_community_is_still_a_former_member_here(
@@ -455,7 +526,7 @@ def test_a_member_of_another_community_is_still_a_former_member_here(
 
     listed = client_for(house.ana).get(former_members_url(house.community.pk)).json()
 
-    assert [item["account_id"] for item in listed] == [str(house.bia.pk)]
+    assert [item["member_id"] for item in listed] == [str(handle(house.community, house.bia))]
 
 
 def test_former_members_come_in_the_order_they_left(house: House, client_for: ClientFor) -> None:
@@ -467,7 +538,10 @@ def test_former_members_come_in_the_order_they_left(house: House, client_for: Cl
 
     listed = client_for(house.ana).get(former_members_url(house.community.pk)).json()
 
-    assert [item["account_id"] for item in listed] == [str(house.bia.pk), str(house.caio.pk)]
+    assert [item["member_id"] for item in listed] == [
+        str(handle(house.community, house.bia)),
+        str(handle(house.community, house.caio)),
+    ]
     dates = [datetime.fromisoformat(item["left_at"]) for item in listed]
     assert dates == [earlier, FormerMember.objects.get(account=house.caio).left_at]
 
@@ -483,7 +557,9 @@ def test_a_tie_in_the_exit_date_breaks_by_insertion_order(
 
     listed = client_for(house.ana).get(former_members_url(house.community.pk)).json()
 
-    assert [item["account_id"] for item in listed] == [str(row.account_id) for row in rows]
+    assert [item["member_id"] for item in listed] == [
+        str(handle(house.community, row.account)) for row in rows
+    ]
 
 
 def test_a_member_cannot_see_former_members(house: House, client_for: ClientFor) -> None:
@@ -569,10 +645,10 @@ def test_who_was_put_out_comes_back_without_spending_but_not_by_a_dead_invite(
     owner = Membership.objects.get(community=house.community, role=Role.OWNER)
     services.revoke_invite(owner, dead.pk)
     if how == "removed":
-        services.remove_member(house.ana, house.community.pk, house.bia.pk)
+        services.remove_member(house.ana, house.community.pk, handle(house.community, house.bia))
     else:
-        services.ban(house.ana, house.community.pk, house.bia.pk)
-        services.unban(house.ana, house.community.pk, house.bia.pk)
+        services.ban(house.ana, house.community.pk, handle(house.community, house.bia))
+        services.unban(house.ana, house.community.pk, handle(house.community, house.bia))
     client = client_for(house.bia)
 
     assert redeem(client, dead_code) == (409, {"code": "invite_revoked"})
@@ -599,15 +675,16 @@ def test_having_passed_through_another_community_still_spends_a_use(
 
 
 def test_a_member_cannot_remove_ban_or_see_bans(house: House, client_for: ClientFor) -> None:
-    services.ban(house.ana, house.community.pk, house.bia.pk)
+    services.ban(house.ana, house.community.pk, handle(house.community, house.bia))
     add(house.community, house.bia)
     client = client_for(house.caio)
     community = house.community.pk
+    target = handle(house.community, house.bia)
 
     responses = [
-        client.delete(member_url(community, house.bia.pk)),
-        client.put(ban_url(community, house.bia.pk)),
-        client.delete(ban_url(community, house.bia.pk)),
+        client.delete(member_url(community, target)),
+        client.put(ban_url(community, target)),
+        client.delete(ban_url(community, target)),
         client.get(bans_url(community)),
     ]
 
@@ -635,7 +712,9 @@ def test_who_is_not_a_member_finds_nothing(
     if who == "owner of another":
         services.create_community(outro, "Do outro")
 
-    responses = ask_everything(client_for(outro), house.community.pk, house.bia.pk)
+    responses = ask_everything(
+        client_for(outro), house.community.pk, handle(house.community, house.bia)
+    )
 
     assert {k: answer(r) for k, r in responses.items()} == {k: NOT_FOUND for k in responses}
     assert members(house.community) == house.everyone
@@ -648,7 +727,7 @@ def test_anonymous_and_missing_csrf_are_refused(house: House) -> None:
     no_token.force_login(house.ana)
 
     for client, code in ((anonymous, "not_authenticated"), (no_token, "permission_denied")):
-        responses = ask_everything(client, house.community.pk, house.bia.pk)
+        responses = ask_everything(client, house.community.pk, handle(house.community, house.bia))
         if client is no_token:
             responses.pop("listar")
             responses.pop("ex-membros")
@@ -670,30 +749,42 @@ def test_the_lobby_left_with_nobody_is_deleted(
     dani = make_account("dani")
     other = services.create_community(dani, "Do Dani").community
     # Sem vaga nenhuma, direto no banco: só o filtro por comunidade o poupa.
-    elsewhere = Lobby.objects.create(community=other, created_by=dani)
+    elsewhere = Lobby.objects.create(
+        community=other, created_by=dani, created_by_member_id=uuid.uuid4()
+    )
     lobbies.create_lobby(house.bia, house.community.pk)
 
     out = {
         "leave": lambda: services.leave(house.bia, house.community.pk),
-        "remove": lambda: services.remove_member(house.ana, house.community.pk, house.bia.pk),
-        "ban": lambda: services.ban(house.ana, house.community.pk, house.bia.pk),
+        "remove": lambda: services.remove_member(
+            house.ana, house.community.pk, handle(house.community, house.bia)
+        ),
+        "ban": lambda: services.ban(
+            house.ana, house.community.pk, handle(house.community, house.bia)
+        ),
     }
     out[how]()
 
     assert [lobby.pk for lobby in Lobby.objects.all()] == [elsewhere.pk]
 
 
-def test_the_lobby_with_someone_left_stays(house: House) -> None:
+def test_the_lobby_with_someone_left_stays(house: House, client_for: ClientFor) -> None:
+    original = handle(house.community, house.bia)
     lobby = lobbies.create_lobby(house.bia, house.community.pk)
     lobbies.join(house.caio, lobby.pk)
 
-    services.remove_member(house.ana, house.community.pk, house.bia.pk)
+    services.remove_member(house.ana, house.community.pk, original)
 
     assert Lobby.objects.filter(pk=lobby.pk).exists()
     seats = LobbySeat.objects.filter(lobby=lobby)
     assert [seat.membership.account_id for seat in seats] == [house.caio.pk]
     with pytest.raises(lobbies.LobbyNotFound):
         lobbies.set_ready(house.bia, lobby.pk, True)
+    listed = client_for(house.caio).get(f"/api/communities/{house.community.pk}/lobbies/").json()
+    assert [item["created_by"] for item in listed] == [str(original)]
+    assert [s["member_id"] for s in listed[0]["seats"]] == [
+        str(handle(house.community, house.caio))
+    ]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -709,7 +800,7 @@ def test_nothing_is_undone_halfway_if_the_lobby_fails(
     monkeypatch.setattr(lobbies, "drop_empty_lobby", broken)
 
     with pytest.raises(RuntimeError):
-        services.remove_member(house.ana, house.community.pk, house.bia.pk)
+        services.remove_member(house.ana, house.community.pk, handle(house.community, house.bia))
 
     assert members(house.community) == house.everyone
     assert not FormerMember.objects.exists()
@@ -730,9 +821,9 @@ def test_the_changes_share_thirty_a_minute(house: House, client_for: ClientFor) 
 
     refused = [
         owner.post(leave_url(community)),
-        owner.delete(member_url(community, house.bia.pk)),
-        owner.put(ban_url(community, house.bia.pk)),
-        owner.delete(ban_url(community, house.bia.pk)),
+        owner.delete(member_url(community, handle(house.community, house.bia))),
+        owner.put(ban_url(community, handle(house.community, house.bia))),
+        owner.delete(ban_url(community, handle(house.community, house.bia))),
     ]
 
     assert [answer(r) for r in refused] == [(429, {"code": "throttled"})] * 4
@@ -758,11 +849,13 @@ def leaving(account: Account, house: House) -> Callable[[], object]:
 
 
 def removing(house: House, target: Account) -> Callable[[], object]:
-    return lambda: services.remove_member(house.ana, house.community.pk, target.pk)
+    member_id = handle(house.community, target)
+    return lambda: services.remove_member(house.ana, house.community.pk, member_id)
 
 
 def banning(house: House, target: Account) -> Callable[[], object]:
-    return lambda: services.ban(house.ana, house.community.pk, target.pk)
+    member_id = handle(house.community, target)
+    return lambda: services.ban(house.ana, house.community.pk, member_id)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -833,11 +926,12 @@ def test_what_changes_while_waiting_is_read_again(
 ) -> None:
     house = House(make_account)
     community = house.community.pk
+    target = handle(house.community, house.bia)
     calls: dict[str, Callable[[], object]] = {
         "leave": lambda: services.leave(house.bia, community),
-        "remove": lambda: services.remove_member(house.ana, community, house.bia.pk),
-        "ban": lambda: services.ban(house.ana, community, house.bia.pk),
-        "unban": lambda: services.unban(house.ana, community, house.bia.pk),
+        "remove": lambda: services.remove_member(house.ana, community, target),
+        "ban": lambda: services.ban(house.ana, community, target),
+        "unban": lambda: services.unban(house.ana, community, target),
     }
     changes = {"gone": drop(house.bia), "demoted": demote(house)}
 
@@ -876,7 +970,13 @@ def test_a_ban_made_while_redeeming_waits_is_seen(make_account: MakeAccount) -> 
         lambda: FormerMember.objects.update_or_create(
             community=house.community,
             account=house.bia,
-            defaults={"left_at": timezone.now(), "banned_at": timezone.now()},
+            defaults={
+                "member_id": FormerMember.objects.get(
+                    community=house.community, account=house.bia
+                ).member_id,
+                "left_at": timezone.now(),
+                "banned_at": timezone.now(),
+            },
         ),
     )
 
@@ -892,5 +992,8 @@ def test_the_database_keeps_one_former_member_per_account(house: House) -> None:
 
     with pytest.raises(IntegrityError), transaction.atomic():
         FormerMember.objects.create(
-            community=house.community, account=house.bia, left_at=timezone.now()
+            community=house.community,
+            account=house.bia,
+            left_at=timezone.now(),
+            member_id=uuid.uuid4(),
         )

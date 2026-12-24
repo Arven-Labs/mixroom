@@ -107,7 +107,7 @@ async def mark_ready(state: State, host: str, seat: dict[str, str], value: bool)
         return
     state.put_times.append(time.monotonic() - started)
     state.ok.append(bench_id)
-    state.final[seat["account"]] = value
+    state.final[seat["member"]] = value
 
 
 def percentile(values: list[float], fraction: float) -> float | None:
@@ -125,11 +125,11 @@ def stale(state: State, seats: list[dict[str, str]]) -> int:
     """Telas que terminaram com um estado velho (ou sem mensagem nenhuma) de quem marcou."""
     changed: dict[str, list[str]] = {}
     for seat in seats:
-        if seat["account"] in state.final:
-            changed.setdefault(seat["lobby"], []).append(seat["account"])
+        if seat["member"] in state.final:
+            changed.setdefault(seat["lobby"], []).append(seat["member"])
     wrong = 0
     for index, seat in enumerate(seats):
-        ready = {s["account_id"]: s["ready"] for s in state.last.get(index, {}).get("seats", [])}
+        ready = {s["member_id"]: s["ready"] for s in state.last.get(index, {}).get("seats", [])}
         if any(ready.get(a) != state.final[a] for a in changed.get(seat["lobby"], [])):
             wrong += 1
     return wrong

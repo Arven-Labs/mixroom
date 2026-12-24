@@ -17,16 +17,16 @@ class TeamSerializer(serializers.Serializer):
 
 
 class SeatSerializer(serializers.ModelSerializer):
-    account_id = serializers.UUIDField(source="membership.account_id")
+    member_id = serializers.UUIDField(source="membership.member_id")
 
     class Meta:
         model = LobbySeat
-        fields = ["account_id", "ready", "team", "joined_at"]
+        fields = ["member_id", "ready", "team", "joined_at"]
 
 
 class LobbySerializer(serializers.ModelSerializer):
     community_id = serializers.UUIDField()
-    created_by = serializers.UUIDField(source="created_by_id")
+    created_by = serializers.UUIDField(source="created_by_member_id")
     seats = serializers.SerializerMethodField()
 
     class Meta:

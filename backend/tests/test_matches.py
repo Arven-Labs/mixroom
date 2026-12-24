@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import Account
 from apps.communities import services as communities
-from apps.communities.models import Membership, Role
+from apps.communities.models import FormerMember, Membership, Role
 from apps.lobbies import services as lobbies
 from apps.lobbies.models import Lobby, LobbySeat
 from apps.matches import rules, services
@@ -43,6 +43,19 @@ FIELDS = {
     "players",
 }
 SCORE = {"score1": 13, "score2": 9, "map": "Mirage"}
+
+
+def handle(community_id: uuid.UUID, account: Account) -> uuid.UUID:
+    """O `member_id` público da conta nesta comunidade (ADR 0009).
+
+    Para conta que nunca foi membro, devolve um UUID novo: só os cenários de vínculo
+    (`PROTECT`) criam partida com conta de fora.
+    """
+    membership = Membership.objects.filter(community_id=community_id, account=account).first()
+    if membership is not None:
+        return membership.member_id
+    former = FormerMember.objects.filter(community_id=community_id, account=account).first()
+    return former.member_id if former is not None else uuid.uuid4()
 
 
 def start_url(lobby_id: object) -> str:
@@ -105,14 +118,27 @@ def stored(
     """Direto no banco: a Bia no time 1 e o Caio (ou `second`) no 2."""
     now = timezone.now()
     result = {"ended_at": now, "score1": 13, "score2": 9, "map_name": "Mirage"}
+    starter_account = starter or table.bia
+    second_account = second or table.caio
     match = Match.objects.create(
         community=table.community,
-        started_by=starter or table.bia,
+        started_by=starter_account,
+        started_by_member_id=handle(table.community.pk, starter_account),
         **(result if finished else {}),
     )
     # O time 2 entra primeiro: a resposta tem de ordenar, e não repetir a ordem do banco.
-    MatchPlayer.objects.create(match=match, account=second or table.caio, team=2)
-    MatchPlayer.objects.create(match=match, account=table.bia, team=1)
+    MatchPlayer.objects.create(
+        match=match,
+        account=second_account,
+        team=2,
+        member_id=handle(table.community.pk, second_account),
+    )
+    MatchPlayer.objects.create(
+        match=match,
+        account=table.bia,
+        team=1,
+        member_id=handle(table.community.pk, table.bia),
+    )
     if age:
         Match.objects.filter(pk=match.pk).update(started_at=now - timedelta(minutes=age))
     return match
@@ -172,11 +198,14 @@ def token_with_junk(text: str) -> str:
 
 def lineup(match: dict[str, object]) -> set[tuple[str, int]]:
     players: list[dict[str, object]] = match["players"]  # type: ignore[assignment]
-    return {(str(p["account_id"]), int(str(p["team"]))) for p in players}
+    return {(str(p["member_id"]), int(str(p["team"]))) for p in players}
 
 
 def expected_lineup(table: Table) -> set[tuple[str, int]]:
-    return {(str(table.bia.pk), 1), (str(table.caio.pk), 2)}
+    return {
+        (str(handle(table.community.pk, table.bia)), 1),
+        (str(handle(table.community.pk, table.caio)), 2),
+    }
 
 
 # --- iniciar ---
@@ -191,10 +220,13 @@ def test_starting_copies_the_two_teams(table: Table, client_for: ClientFor, who:
     assert response.status_code == 201
     body = response.json()
     assert set(body) == FIELDS
-    assert (body["community_id"], body["started_by"]) == (str(table.community.pk), str(starter.pk))
+    assert (body["community_id"], body["started_by"]) == (
+        str(table.community.pk),
+        str(handle(table.community.pk, starter)),
+    )
     assert (body["ended_at"], body["map"], body["score1"], body["score2"]) == (None, "", None, None)
     assert body["source"] == "manual"
-    assert [set(p) for p in body["players"]] == [{"account_id", "team"}] * 2
+    assert [set(p) for p in body["players"]] == [{"member_id", "team"}] * 2
     assert lineup(body) == expected_lineup(table)
     assert str(Match.objects.get().pk) == body["id"]
     # O lobby continua como estava.
@@ -252,7 +284,10 @@ def test_an_open_match_does_not_hold_another_community(
     response = client_for(dani).post(start_url(lobby.pk))
 
     assert response.status_code == 201
-    assert lineup(response.json()) == {(str(dani.pk), 1), (str(eva.pk), 2)}
+    assert lineup(response.json()) == {
+        (str(handle(community.pk, dani)), 1),
+        (str(handle(community.pk, eva)), 2),
+    }
 
 
 def test_another_member_cannot_start(table: Table, client_for: ClientFor) -> None:
@@ -272,7 +307,14 @@ def test_who_is_not_a_member_finds_nothing(
     if who == "owner of another":
         own = communities.create_community(outro, "Do outro").community
         # A menor chave possível: é a que uma busca sem o filtro da partida acharia.
-        matches.append(Match.objects.create(pk=uuid.UUID(int=1), community=own, started_by=outro))
+        matches.append(
+            Match.objects.create(
+                pk=uuid.UUID(int=1),
+                community=own,
+                started_by=outro,
+                started_by_member_id=uuid.uuid4(),
+            )
+        )
     client = client_for(outro)
 
     for community_id, lobby_id, match_id in (
@@ -320,7 +362,9 @@ def test_every_member_sees_the_history_newest_first(
     old = stored(table, finished=True, second=table.ana, age=10)
     new = stored(table)
     late = make_account("tarde")
-    Membership.objects.create(community=table.community, account=late, role=Role.MEMBER)
+    Membership.objects.create(
+        community=table.community, account=late, role=Role.MEMBER, member_id=uuid.uuid4()
+    )
 
     matches = history(client_for(late), table)
 
@@ -332,9 +376,15 @@ def test_every_member_sees_the_history_newest_first(
     ]
     assert matches[1]["ended_at"] is not None
     # Cada partida com os seus jogadores, o time 1 primeiro.
-    assert [[(p["account_id"], p["team"]) for p in m["players"]] for m in matches] == [  # type: ignore[attr-defined]
-        [(str(table.bia.pk), 1), (str(table.caio.pk), 2)],
-        [(str(table.bia.pk), 1), (str(table.ana.pk), 2)],
+    assert [[(p["member_id"], p["team"]) for p in m["players"]] for m in matches] == [  # type: ignore[attr-defined]
+        [
+            (str(handle(table.community.pk, table.bia)), 1),
+            (str(handle(table.community.pk, table.caio)), 2),
+        ],
+        [
+            (str(handle(table.community.pk, table.bia)), 1),
+            (str(handle(table.community.pk, table.ana)), 2),
+        ],
     ]
 
 
@@ -344,7 +394,7 @@ def test_the_history_is_only_of_this_community(
     mine = stored(table)
     dani = make_account("dani")
     community = community_of(dani, name="Do Dani")
-    Match.objects.create(community=community, started_by=dani)
+    Match.objects.create(community=community, started_by=dani, started_by_member_id=uuid.uuid4())
 
     assert [m["id"] for m in history(client_for(table.bia), table)] == [str(mine.pk)]
 
@@ -401,12 +451,69 @@ def test_the_history_does_not_change_with_what_happens_later(
     elif change == "closed":
         lobbies.close(table.bia, table.lobby.pk)
     elif change == "removed":
-        communities.remove_member(table.ana, table.community.pk, table.caio.pk)
+        communities.remove_member(
+            table.ana, table.community.pk, handle(table.community.pk, table.caio)
+        )
     else:
-        communities.ban(table.ana, table.community.pk, table.caio.pk)
+        communities.ban(table.ana, table.community.pk, handle(table.community.pk, table.caio))
 
     [match] = history(client_for(table.bia), table)
     assert lineup(match) == expected_lineup(table)
+    assert match["started_by"] == str(handle(table.community.pk, table.bia))
+
+
+def test_players_in_the_same_team_come_in_member_id_order(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    first, second = make_account("um"), make_account("dois")
+    by_account = sorted((first, second), key=lambda account: str(account.pk))
+    # O menor account_id recebe o maior member_id: as duas ordens divergem.
+    small, large = uuid.UUID(int=1), uuid.UUID(int=2)
+    Membership.objects.create(
+        community=table.community, account=by_account[0], role=Role.MEMBER, member_id=large
+    )
+    Membership.objects.create(
+        community=table.community, account=by_account[1], role=Role.MEMBER, member_id=small
+    )
+    match = Match.objects.create(
+        community=table.community,
+        started_by=table.bia,
+        started_by_member_id=handle(table.community.pk, table.bia),
+    )
+    MatchPlayer.objects.create(match=match, account=by_account[0], member_id=large, team=1)
+    MatchPlayer.objects.create(match=match, account=by_account[1], member_id=small, team=1)
+
+    response = client_for(table.bia).get(history_url(table.community.pk))
+
+    [listed] = response.json()["matches"]
+    assert [(p["member_id"], p["team"]) for p in listed["players"]] == [
+        (str(small), 1),
+        (str(large), 1),
+    ]
+
+
+def test_a_member_who_left_and_came_back_keeps_the_same_history_handle(
+    table: Table, client_for: ClientFor
+) -> None:
+    original = handle(table.community.pk, table.bia)
+    started = client_for(table.bia).post(start_url(table.lobby.pk))
+    assert started.status_code == 201
+    match_id = str(started.json()["id"])
+    assert client_for(table.bia).put(result_url(match_id), SCORE, format="json").status_code == 200
+    communities.remove_member(table.ana, table.community.pk, original)
+    owner = Membership.objects.get(community=table.community, role=Role.OWNER)
+    _, code = communities.create_invite(owner, 10, 7)
+    communities.redeem_invite(table.bia, code)
+
+    body: dict[str, list[dict[str, object]]] = (
+        client_for(table.bia).get(history_url(table.community.pk)).json()
+    )
+    [match] = body["matches"]
+    players: list[dict[str, object]] = match["players"]  # type: ignore[assignment]
+
+    assert match["started_by"] == str(original)
+    assert str(original) in {p["member_id"] for p in players}
+    assert handle(table.community.pk, table.bia) == original
 
 
 def test_an_empty_history_has_no_cursor(table: Table, client_for: ClientFor) -> None:
@@ -566,6 +673,7 @@ def test_a_cursor_from_another_community_only_walks_this_community(
         score1=1,
         score2=0,
         map_name="Nuke",
+        started_by_member_id=uuid.uuid4(),
     )
     Match.objects.filter(pk=far.pk).update(started_at=timezone.now() - timedelta(minutes=2))
 
@@ -835,7 +943,9 @@ def test_who_started_or_owns_cancels_an_open_match(
 ) -> None:
     outro = make_account("outro")
     far_community = communities.create_community(outro, "Do outro").community
-    far = Match.objects.create(community=far_community, started_by=outro)
+    far = Match.objects.create(
+        community=far_community, started_by=outro, started_by_member_id=uuid.uuid4()
+    )
     other = stored(table, finished=True, age=5)
     match = stored(table)
     client = client_for(getattr(table, who))
@@ -873,6 +983,7 @@ def test_the_owner_deletes_a_finished_match(
         score1=1,
         score2=0,
         map_name="Nuke",
+        started_by_member_id=uuid.uuid4(),
     )
     neighbor = finished_neighbor(table)
     doomed = stored(table, finished=True)
@@ -1143,9 +1254,11 @@ def test_a_former_member_with_the_match_id_does_not_wait(
     table = Table(make_account)
     match = stored(table, starter=table.bia, finished=action == "delete")
     if how == "removed":
-        communities.remove_member(table.ana, table.community.pk, table.bia.pk)
+        communities.remove_member(
+            table.ana, table.community.pk, handle(table.community.pk, table.bia)
+        )
     else:
-        communities.ban(table.ana, table.community.pk, table.bia.pk)
+        communities.ban(table.ana, table.community.pk, handle(table.community.pk, table.bia))
     assert not Membership.objects.filter(community=table.community, account=table.bia).exists()
     calls: dict[str, Callable[[], object]] = {
         "record": lambda: services.set_result(table.bia, match.pk, 13, 9, "Mirage"),
@@ -1176,7 +1289,9 @@ def test_the_database_keeps_one_open_match_per_community(table: Table) -> None:
     stored(table)
 
     with pytest.raises(IntegrityError), transaction.atomic():
-        Match.objects.create(community=table.community, started_by=table.bia)
+        Match.objects.create(
+            community=table.community, started_by=table.bia, started_by_member_id=uuid.uuid4()
+        )
 
 
 def test_the_database_keeps_a_result_whole(table: Table) -> None:
@@ -1228,7 +1343,7 @@ def test_the_database_keeps_one_place_and_two_teams(table: Table) -> None:
 
     wrong = {
         "a mesma conta duas vezes": lambda: MatchPlayer.objects.create(
-            match=match, account=table.bia, team=2
+            match=match, account=table.bia, team=2, member_id=uuid.uuid4()
         ),
         "time 0": lambda: player.update(team=0),
         "time 3": lambda: player.update(team=3),
@@ -1253,6 +1368,7 @@ def test_the_history_cap_is_five_hundred_finished_matches(
                 score1=13,
                 score2=9,
                 map_name="Mirage",
+                started_by_member_id=uuid.uuid4(),
             )
             for _ in range(500)
         ]
@@ -1331,6 +1447,7 @@ def test_a_tie_in_started_at_is_broken_by_id_when_pruning(
             score1=13,
             score2=9,
             map_name="Mirage",
+            started_by_member_id=uuid.uuid4(),
         )
     Match.objects.filter(pk__in=[low, high]).update(started_at=tie)
     match = stored(table)
@@ -1361,6 +1478,7 @@ def test_pruning_does_not_touch_another_community(
             score1=13,
             score2=9,
             map_name="Mirage",
+            started_by_member_id=uuid.uuid4(),
         )
         Match.objects.filter(pk=match.pk).update(started_at=now - timedelta(minutes=minutes))
         far.append(match)
@@ -1487,9 +1605,10 @@ def test_the_owner_clears_the_finished_history_of_the_community(
         score1=13,
         score2=9,
         map_name="Mirage",
+        started_by_member_id=uuid.uuid4(),
     )
-    MatchPlayer.objects.create(match=far, account=outro, team=1)
-    MatchPlayer.objects.create(match=far, account=outro_b, team=2)
+    MatchPlayer.objects.create(match=far, account=outro, team=1, member_id=uuid.uuid4())
+    MatchPlayer.objects.create(match=far, account=outro_b, team=2, member_id=uuid.uuid4())
     finished = [stored(table, finished=True, age=age) for age in (30, 20, 10)]
     running = stored(table)
     client = client_for(table.ana)

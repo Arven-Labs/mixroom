@@ -8,7 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import Account
 from apps.communities import services as communities
-from apps.communities.models import Membership, Role
+from apps.communities.models import Community, Membership, Role
 from apps.lobbies import rules, services
 from apps.lobbies.models import Lobby, LobbySeat
 from tests import concurrency
@@ -34,8 +34,13 @@ def shuffle_url(lobby_id: object) -> str:
     return f"/api/lobbies/{lobby_id}/teams/shuffle/"
 
 
-def team_url(lobby_id: object, account_id: object) -> str:
-    return f"/api/lobbies/{lobby_id}/seats/{account_id}/team/"
+def team_url(lobby_id: object, member_id: object) -> str:
+    return f"/api/lobbies/{lobby_id}/seats/{member_id}/team/"
+
+
+def handle(community: Community, account: Account) -> uuid.UUID:
+    """O `member_id` público desta conta nesta comunidade (ADR 0009)."""
+    return Membership.objects.get(community=community, account=account).member_id
 
 
 def answer(response: object) -> tuple[int, object]:
@@ -45,7 +50,7 @@ def answer(response: object) -> tuple[int, object]:
 
 def teams(lobby_id: uuid.UUID) -> dict[uuid.UUID, int | None]:
     seats = LobbySeat.objects.filter(lobby_id=lobby_id).select_related("membership")
-    return {seat.membership.account_id: seat.team for seat in seats}
+    return {seat.membership.member_id: seat.team for seat in seats}
 
 
 def put_in(lobby_id: uuid.UUID, team: int | None, *accounts: Account) -> None:
@@ -87,7 +92,7 @@ def test_shuffling_splits_everyone_seated(
 
     assert response.status_code == 200
     assert sizes(table.lobby.pk) == (*expected, 0)
-    shown = {s["account_id"]: s["team"] for s in response.json()["seats"]}
+    shown = {s["member_id"]: s["team"] for s in response.json()["seats"]}
     assert shown == {str(account): team for account, team in teams(table.lobby.pk).items()}
 
 
@@ -101,7 +106,11 @@ def test_the_teams_follow_the_shuffled_order_and_replace_the_old_ones(
     services.shuffle_teams(table.bia, table.lobby.pk)
 
     # Ana, Caio, Bia: 1, 2, 1.
-    assert teams(table.lobby.pk) == {table.ana.pk: 1, table.caio.pk: 2, table.bia.pk: 1}
+    assert teams(table.lobby.pk) == {
+        handle(table.community, table.ana): 1,
+        handle(table.community, table.caio): 2,
+        handle(table.community, table.bia): 1,
+    }
 
 
 def test_the_shuffle_is_really_random(table: Table, make_account: MakeAccount) -> None:
@@ -121,7 +130,7 @@ def test_one_person_is_not_enough_to_shuffle(table: Table, client_for: ClientFor
     response = client_for(table.bia).post(shuffle_url(table.lobby.pk))
 
     assert answer(response) == (409, {"code": "not_enough_players"})
-    assert teams(table.lobby.pk) == {table.bia.pk: None}
+    assert teams(table.lobby.pk) == {handle(table.community, table.bia): None}
 
 
 def test_shuffling_leaves_who_is_ready_alone(table: Table) -> None:
@@ -142,7 +151,7 @@ def test_a_person_is_put_moved_and_taken_out(table: Table, client_for: ClientFor
     seat_three(table)
     services.set_ready(table.caio, table.lobby.pk, True)
     owner = client_for(table.ana)
-    url = team_url(table.lobby.pk, table.caio.pk)
+    url = team_url(table.lobby.pk, handle(table.community, table.caio))
     ready = LobbySeat.objects.filter(ready=True).values_list("membership__account_id", flat=True)
 
     for team in (2, 1, None):
@@ -150,12 +159,12 @@ def test_a_person_is_put_moved_and_taken_out(table: Table, client_for: ClientFor
 
         assert response.status_code == 200
         assert teams(table.lobby.pk) == {
-            table.bia.pk: None,
-            table.ana.pk: None,
-            table.caio.pk: team,
+            handle(table.community, table.bia): None,
+            handle(table.community, table.ana): None,
+            handle(table.community, table.caio): team,
         }
-        shown = {s["account_id"]: s["team"] for s in response.json()["seats"]}
-        assert shown[str(table.caio.pk)] == team
+        shown = {s["member_id"]: s["team"] for s in response.json()["seats"]}
+        assert shown[str(handle(table.community, table.caio))] == team
         assert list(ready.all()) == [table.caio.pk]
 
 
@@ -167,14 +176,18 @@ def test_the_teams_of_one_community_ignore_the_others(
     other = services.create_lobby(dani, community.pk)
     five = [make_account(f"dani-{n}") for n in range(5)]
     for account in five:
-        Membership.objects.create(community=community, account=account, role=Role.MEMBER)
+        Membership.objects.create(
+            community=community, account=account, role=Role.MEMBER, member_id=uuid.uuid4()
+        )
         services.join(account, other.pk)
     put_in(other.pk, 1, *five)
     before = teams(other.pk)
     seat_three(table)
     client = client_for(table.bia)
 
-    moved = client.put(team_url(table.lobby.pk, table.bia.pk), {"team": 1}, format="json")
+    moved = client.put(
+        team_url(table.lobby.pk, handle(table.community, table.bia)), {"team": 1}, format="json"
+    )
     shuffled = client.post(shuffle_url(table.lobby.pk))
 
     assert (moved.status_code, shuffled.status_code) == (200, 200)
@@ -189,7 +202,9 @@ def test_taking_someone_out_does_not_count_who_has_no_team(
     put_in(table.lobby.pk, 1, table.bia)
 
     response = client_for(table.bia).put(
-        team_url(table.lobby.pk, table.bia.pk), {"team": None}, format="json"
+        team_url(table.lobby.pk, handle(table.community, table.bia)),
+        {"team": None},
+        format="json",
     )
 
     assert response.status_code == 200
@@ -206,15 +221,15 @@ def test_a_team_takes_five(
     people = [seat.membership.account for seat in seats]
     put_in(table.lobby.pk, full, *people[:5])
     client = client_for(table.bia)
-    sixth = team_url(table.lobby.pk, people[5].pk)
+    sixth = team_url(table.lobby.pk, handle(table.community, people[5]))
 
     refused = client.put(sixth, {"team": full}, format="json")
 
     assert answer(refused) == (409, {"code": "team_full"})
-    assert teams(table.lobby.pk)[people[5].pk] is None
+    assert teams(table.lobby.pk)[handle(table.community, people[5])] is None
     # O outro time tem vaga, e quem já está no cheio pode ser "movido" para ele mesmo.
     assert client.put(sixth, {"team": other_team}, format="json").status_code == 200
-    stays = team_url(table.lobby.pk, people[0].pk)
+    stays = team_url(table.lobby.pk, handle(table.community, people[0]))
     assert client.put(stays, {"team": full}, format="json").status_code == 200
     assert sizes(table.lobby.pk) == ((5, 1, 1) if full == 1 else (1, 5, 1))
 
@@ -226,11 +241,26 @@ def test_only_one_two_or_nothing_is_a_team(
     put_in(table.lobby.pk, 2, table.bia)
 
     response = client_for(table.bia).put(
-        team_url(table.lobby.pk, table.bia.pk), body, format="json"
+        team_url(table.lobby.pk, handle(table.community, table.bia)), body, format="json"
     )
 
     assert answer(response) == (400, {"code": "invalid_request"})
-    assert teams(table.lobby.pk) == {table.bia.pk: 2}
+    assert teams(table.lobby.pk) == {handle(table.community, table.bia): 2}
+
+
+def test_the_account_uuid_is_not_accepted_in_the_team_route(
+    table: Table, client_for: ClientFor
+) -> None:
+    seat_three(table)
+    client = client_for(table.ana)
+    bia = handle(table.community, table.bia)
+
+    raw = client.put(team_url(table.lobby.pk, table.caio.pk), {"team": 1}, format="json")
+    proper = client.put(team_url(table.lobby.pk, bia), {"team": 1}, format="json")
+
+    assert answer(raw) == NOT_FOUND
+    assert proper.status_code == 200
+    assert teams(table.lobby.pk)[bia] == 1
 
 
 def test_only_who_is_seated_in_this_lobby_can_be_put_in_a_team(
@@ -243,12 +273,16 @@ def test_only_who_is_seated_in_this_lobby_can_be_put_in_a_team(
 
     responses = [
         answer(client.put(team_url(table.lobby.pk, who), {"team": 1}, format="json"))
-        for who in (table.caio.pk, dani.pk, uuid.uuid4())
+        for who in (
+            handle(table.community, table.caio),
+            handle(other, dani),
+            uuid.uuid4(),
+        )
     ]
 
     assert responses == [NOT_FOUND] * 3
-    assert teams(elsewhere.pk) == {dani.pk: None}
-    assert teams(table.lobby.pk) == {table.bia.pk: None}
+    assert teams(elsewhere.pk) == {handle(other, dani): None}
+    assert teams(table.lobby.pk) == {handle(table.community, table.bia): None}
 
 
 def test_entering_and_leaving_keep_the_teams(table: Table) -> None:
@@ -257,10 +291,17 @@ def test_entering_and_leaving_keep_the_teams(table: Table) -> None:
     put_in(table.lobby.pk, 2, table.ana, table.caio)
 
     services.leave(table.caio, table.lobby.pk)
-    assert teams(table.lobby.pk) == {table.bia.pk: 1, table.ana.pk: 2}
+    assert teams(table.lobby.pk) == {
+        handle(table.community, table.bia): 1,
+        handle(table.community, table.ana): 2,
+    }
 
     services.join(table.caio, table.lobby.pk)
-    assert teams(table.lobby.pk) == {table.bia.pk: 1, table.ana.pk: 2, table.caio.pk: None}
+    assert teams(table.lobby.pk) == {
+        handle(table.community, table.bia): 1,
+        handle(table.community, table.ana): 2,
+        handle(table.community, table.caio): None,
+    }
 
 
 # --- quem pode ---
@@ -285,16 +326,16 @@ def test_who_opened_and_the_owner_manage_the_teams(
         services.leave(table.ana, table.lobby.pk)
     target = table.caio
 
-    answers = manage(client_for(actor), table.lobby.pk, target.pk)
+    answers = manage(client_for(actor), table.lobby.pk, handle(table.community, target))
 
     assert {k: status for k, (status, _) in answers.items()} == {"sortear": 200, "mover": 200}
-    assert teams(table.lobby.pk)[target.pk] == 1
+    assert teams(table.lobby.pk)[handle(table.community, target)] == 1
 
 
 def test_another_member_cannot_manage_the_teams(table: Table, client_for: ClientFor) -> None:
     seat_three(table)
 
-    answers = manage(client_for(table.caio), table.lobby.pk, table.caio.pk)
+    answers = manage(client_for(table.caio), table.lobby.pk, handle(table.community, table.caio))
 
     assert answers == {"sortear": FORBIDDEN, "mover": FORBIDDEN}
     assert sizes(table.lobby.pk) == (0, 0, 3)
@@ -311,8 +352,9 @@ def test_who_is_not_a_member_finds_no_lobby(
     client = client_for(outro)
 
     nothing = {"sortear": NOT_FOUND, "mover": NOT_FOUND}
-    assert manage(client, table.lobby.pk, table.bia.pk) == nothing
-    assert manage(client, uuid.uuid4(), table.bia.pk) == nothing
+    bia = handle(table.community, table.bia)
+    assert manage(client, table.lobby.pk, bia) == nothing
+    assert manage(client, uuid.uuid4(), bia) == nothing
     assert sizes(table.lobby.pk) == (0, 0, 3)
 
 
@@ -323,7 +365,7 @@ def test_anonymous_and_missing_csrf_change_no_team(table: Table) -> None:
     no_token.force_login(table.bia)
 
     for client, code in ((anonymous, "not_authenticated"), (no_token, "permission_denied")):
-        answers = manage(client, table.lobby.pk, table.bia.pk)
+        answers = manage(client, table.lobby.pk, handle(table.community, table.bia))
 
         assert answers == {k: (403, {"code": code}) for k in ("sortear", "mover")}
 
@@ -337,11 +379,11 @@ def test_managing_teams_counts_in_the_sixty_actions_a_minute(
     ready = action_url(table.lobby.pk, "ready")
     for _ in range(58):
         assert client.put(ready, {"ready": True}, format="json").status_code == 200
-    target = team_url(table.lobby.pk, table.bia.pk)
+    target = team_url(table.lobby.pk, handle(table.community, table.bia))
     assert client.put(target, {"team": 1}, format="json").status_code == 200
     assert client.post(shuffle_url(table.lobby.pk)).status_code == 409
 
-    refused = manage(client, table.lobby.pk, table.bia.pk)
+    refused = manage(client, table.lobby.pk, handle(table.community, table.bia))
 
     throttled = (429, {"code": "throttled"})
     assert refused == {"sortear": throttled, "mover": throttled}
@@ -358,7 +400,9 @@ def test_two_people_do_not_both_get_the_fifth_place(make_account: MakeAccount) -
     people = [seat.membership.account for seat in seats]
 
     def moving(target: Account) -> Callable[[], object]:
-        return lambda: services.set_team(table.bia, table.lobby.pk, target.pk, 1)
+        return lambda: services.set_team(
+            table.bia, table.lobby.pk, handle(table.community, target), 1
+        )
 
     for _ in range(20):
         LobbySeat.objects.update(team=None)
@@ -389,7 +433,9 @@ def test_what_changes_while_managing_waits_is_read_again(
     seat_three(table)
     calls: dict[str, Callable[[], object]] = {
         "shuffle": lambda: services.shuffle_teams(table.ana, table.lobby.pk),
-        "move": lambda: services.set_team(table.ana, table.lobby.pk, table.caio.pk, 1),
+        "move": lambda: services.set_team(
+            table.ana, table.lobby.pk, handle(table.community, table.caio), 1
+        ),
     }
     changes: dict[str, Callable[[], object]] = {
         "demoted": lambda: demote(table.ana),
@@ -409,7 +455,9 @@ def test_a_target_who_left_while_the_move_waited_is_not_found(make_account: Make
 
     waited, outcomes = behind_the_community_lock(
         table.community.pk,
-        lambda: services.set_team(table.bia, table.lobby.pk, table.caio.pk, 1),
+        lambda: services.set_team(
+            table.bia, table.lobby.pk, handle(table.community, table.caio), 1
+        ),
         lambda: LobbySeat.objects.filter(membership__account=table.caio).delete(),
     )
 
@@ -422,7 +470,10 @@ def test_a_shuffle_that_waited_splits_who_is_seated_now(make_account: MakeAccoun
     seat_three(table)
     late = [
         Membership.objects.create(
-            community=table.community, account=make_account(name), role=Role.MEMBER
+            community=table.community,
+            account=make_account(name),
+            role=Role.MEMBER,
+            member_id=uuid.uuid4(),
         )
         for name in ("dani", "eva")
     ]

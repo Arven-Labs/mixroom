@@ -12,7 +12,7 @@ urlpatterns = [
     ),
     path("communities/<uuid:community_id>/leave/", views.LeaveView.as_view()),
     path(
-        "communities/<uuid:community_id>/members/<uuid:account_id>/",
+        "communities/<uuid:community_id>/members/<uuid:member_id>/",
         views.MemberDetailView.as_view(),
     ),
     path("communities/<uuid:community_id>/bans/", views.BanListView.as_view()),
@@ -21,7 +21,7 @@ urlpatterns = [
         views.FormerMemberListView.as_view(),
     ),
     path(
-        "communities/<uuid:community_id>/bans/<uuid:account_id>/",
+        "communities/<uuid:community_id>/bans/<uuid:member_id>/",
         views.BanDetailView.as_view(),
     ),
     path("invites/redeem/", views.RedeemView.as_view()),

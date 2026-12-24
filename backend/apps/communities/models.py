@@ -60,6 +60,8 @@ class Membership(models.Model):
     account = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="memberships"
     )
+    # Identidade pública nesta comunidade (ADR 0009): opaca e imutável; quem gera é o serviço.
+    member_id = models.UUIDField(unique=True, editable=False)
     role = models.CharField(max_length=16, choices=Role.choices)
     # Por qual convite entrou. A dona não entra por convite.
     invite = models.ForeignKey(
@@ -96,6 +98,8 @@ class FormerMember(models.Model):
     account = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
+    # A mesma identidade pública da Membership, copiada na saída e reusada na volta (ADR 0009).
+    member_id = models.UUIDField(unique=True, editable=False)
     invite = models.ForeignKey(
         Invite, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )

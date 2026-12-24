@@ -67,7 +67,7 @@ def note_snapshot(state: State, index: int, lobby: dict) -> None:
     state.last_at[index] = now
     lobby_id = lobby["id"]
     for seat in lobby.get("seats", []):
-        write_id = state.latest.get((lobby_id, seat["account_id"]))
+        write_id = state.latest.get((lobby_id, seat["member_id"]))
         if write_id is None:
             continue
         write = state.writes[write_id]
@@ -150,14 +150,14 @@ def _confirm(state: State, write_id: int) -> None:
 
 async def mark_ready(state: State, host: str, seat: dict[str, str], value: bool) -> None:
     name, port = host.split(":")
-    key = (seat["lobby"], seat["account"])
+    key = (seat["lobby"], seat["member"])
     if state.seat_values.get(key, False) == value:
         count(state.put_errors, "valor_repetido")
         return
     state.next_write_id += 1
     write_id = state.next_write_id
     started = time.monotonic()
-    write = Write(write_id, seat["lobby"], seat["account"], value, started)
+    write = Write(write_id, seat["lobby"], seat["member"], value, started)
     state.writes[write_id] = write
     state.latest[key] = write_id
     body = json.dumps({"ready": value})
@@ -196,7 +196,7 @@ async def mark_ready(state: State, host: str, seat: dict[str, str], value: bool)
     )
     state.put_times.append(time.monotonic() - started)
     state.ok.append(write_id)
-    state.final[seat["account"]] = value
+    state.final[seat["member"]] = value
 
 
 def percentile(values: list[float], fraction: float) -> float | None:
@@ -214,12 +214,12 @@ def stale(state: State, seats: list[dict[str, str]]) -> int:
     """Telas sem o estado final ou sem snapshot depois do envio da última escrita do lobby."""
     changed: dict[str, list[str]] = {}
     for seat in seats:
-        if seat["account"] in state.final:
-            changed.setdefault(seat["lobby"], []).append(seat["account"])
+        if seat["member"] in state.final:
+            changed.setdefault(seat["lobby"], []).append(seat["member"])
     wrong = 0
     for index, seat in enumerate(seats):
         last = state.last.get(index)
-        ready = {s["account_id"]: s["ready"] for s in last.get("seats", [])} if last else {}
+        ready = {s["member_id"]: s["ready"] for s in last.get("seats", [])} if last else {}
         last_write = state.lobby_last_write_at.get(seat["lobby"])
         missing_fresh = last_write is not None and state.last_at.get(index, 0.0) < last_write
         wrong_state = any(ready.get(a) != state.final[a] for a in changed.get(seat["lobby"], []))
