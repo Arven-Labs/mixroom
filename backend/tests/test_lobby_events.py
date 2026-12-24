@@ -1914,3 +1914,5 @@ def test_a_rate_without_attempts_is_a_configuration_error(
 
     with pytest.raises(ImproperlyConfigured):
         ScopedRateThrottle().allow_for(request, "lobby_events")
+
+    assert not ThrottleHistory.objects.filter(key__startswith="throttle_lobby_events_").exists()
