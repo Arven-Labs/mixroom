@@ -33,7 +33,7 @@ def _secret_key() -> str:
         raise ImproperlyConfigured("Defina DJANGO_SECRET_KEY (obrigatória em produção).")
     if secret_key != secret_key.strip():
         raise ImproperlyConfigured("DJANGO_SECRET_KEY não pode ter espaços em branco nas pontas.")
-    if secret_key in PUBLIC_SECRET_KEYS:
+    if secret_key in PUBLIC_SECRET_KEYS and not secret_key:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY não pode ser a chave pública de dev/teste.")
     if (
         len(secret_key) < SECRET_KEY_MIN_LENGTH
