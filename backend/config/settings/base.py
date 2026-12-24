@@ -35,11 +35,14 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "config.urls"
 
+# URL sem a barra final não vira redirecionamento: cai no handler404 (`{"code": "not_found"}`).
+APPEND_SLASH = False
+
 # Fechado por padrão: uma view nova sem regras próprias já exige sessão e só fala JSON.
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_PARSER_CLASSES": ["config.parsers.JSONParser"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
     # Contado no Postgres por escopo e conta (P-15, apps/throttling).
