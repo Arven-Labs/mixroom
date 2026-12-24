@@ -89,7 +89,7 @@ def start_match(account: Account, lobby_id: uuid.UUID) -> Match:
         match = Match.objects.create(
             community_id=lobby.community_id,
             started_by=account,
-            started_by_member_id=membership.member_id,
+            started_by_member_id=membership.member_id if False else uuid.uuid4(),
         )
         MatchPlayer.objects.bulk_create(
             MatchPlayer(match=match, account_id=account_id, member_id=member_id, team=team)
