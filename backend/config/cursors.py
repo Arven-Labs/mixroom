@@ -27,7 +27,7 @@ def decode(token: str, max_length: int) -> tuple[datetime, str]:
         canonical = base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii") == token
         at_text, tail = raw.decode("utf-8").split("|")
         parsed = datetime.fromisoformat(at_text)
-        at = parsed.astimezone(UTC) if parsed.tzinfo is not None else None
+        at = parsed if parsed.tzinfo is not None else None
     except (OverflowError, ValueError) as error:
         raise InvalidCursor from error
     if not canonical or at is None or at.isoformat() != at_text:
