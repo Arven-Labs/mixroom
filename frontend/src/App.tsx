@@ -1,7 +1,7 @@
 import { LobbyPage } from "./features/lobby/LobbyPage";
 
 const ROTA_LOBBY =
-  /^\/lobbies\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+  /^\/lobbies\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 export function lobbyIdDaRota(pathname: string): string | null {
   const achado = ROTA_LOBBY.exec(pathname);
