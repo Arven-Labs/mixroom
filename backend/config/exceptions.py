@@ -71,4 +71,4 @@ def csrf_failure(request: HttpRequest, reason: str = "") -> JsonResponse:
 
 def server_error(request: HttpRequest) -> JsonResponse:
     """Erro não tratado por nenhuma view (`handler500`)."""
-    return _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "internal_error")
+    return _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "error")
