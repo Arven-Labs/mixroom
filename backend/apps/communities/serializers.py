@@ -63,13 +63,13 @@ class BanSerializer(serializers.ModelSerializer):
 
 
 class FormerMemberSerializer(serializers.ModelSerializer):
-    member_id = serializers.UUIDField()
+    account_id = serializers.UUIDField()
     # O FK do modelo é `invite`; declarado para ler `invite_id` (nulo se o convite foi apagado).
     invite_id = serializers.UUIDField(allow_null=True)
 
     class Meta:
         model = FormerMember
-        fields = ["member_id", "left_at", "invite_id"]
+        fields = ["account_id", "left_at", "invite_id"]
 
 
 class MemberSerializer(serializers.ModelSerializer):
