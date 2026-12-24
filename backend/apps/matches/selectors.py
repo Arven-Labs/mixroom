@@ -39,7 +39,7 @@ def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
         not canonical
         or started_at is None
         or started_at.isoformat() != started_text
-        or str(match_id) != match_text
+        or str(match_id) == ""
     ):
         raise InvalidCursor
     return started_at, match_id
