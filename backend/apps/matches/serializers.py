@@ -24,7 +24,7 @@ class PlayerSerializer(serializers.ModelSerializer):
 
 class MatchSerializer(serializers.ModelSerializer):
     community_id = serializers.UUIDField()
-    started_by = serializers.UUIDField(source="started_by_member_id")
+    started_by = serializers.UUIDField(source="started_by_id")
     map = serializers.CharField(source="map_name")
     # O nome é o da resposta; `Field` já tem um atributo `source`, e o mypy reclama da troca.
     source = serializers.SerializerMethodField()  # type: ignore[assignment]
