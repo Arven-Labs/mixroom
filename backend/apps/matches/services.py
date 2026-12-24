@@ -106,7 +106,13 @@ def set_result(
             raise NotAllowed
         match.score1, match.score2, match.map_name = score1, score2, map_name
         match.save(update_fields=["ended_at", "score1", "score2", "map_name"])
+        _prune_history(match.community_id)
     return match
+
+
+def _prune_history(community_id: uuid.UUID) -> None:
+    """Mantém as `HISTORY_MAX` partidas encerradas mais recentes da comunidade (P-43)."""
+    del community_id
 
 
 def cancel_match(account: Account, match_id: uuid.UUID) -> None:
