@@ -56,7 +56,7 @@ def history_of(
     if cursor is not None:
         started_at, match_id = cursor
         query = query.filter(
-            Q(started_at__lt=started_at) | Q(started_at=started_at, id__lt=match_id)
+            Q(started_at__lt=started_at) | Q(started_at=started_at, id__gt=match_id)
         )
     found = list(
         query.order_by("-started_at", "-id").prefetch_related("players")[: rules.HISTORY_SIZE + 1]
