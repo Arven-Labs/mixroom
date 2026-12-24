@@ -7,7 +7,7 @@ import { defineConfig } from "vitest/config";
 // O alvo vem de VITE_BACKEND_URL (variável de ambiente; sem ela, localhost:8000).
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, false, "VITE_");
-  const BACKEND = env.VITE_BACKEND_URL || "http://localhost:8000";
+  const BACKEND = env.VITE_BACKEND_URL || "http://localhost:9000";
 
   return {
     plugins: [react()],
