@@ -21,7 +21,7 @@ export function classificarRecusa(
       return { tipo: "aguardar", motivo: "throttled", retryAfterSegundos };
     }
     if (codigo === "too_many_streams") {
-      return { tipo: "aguardar", motivo: "cota", retryAfterSegundos: null };
+      return { tipo: "aguardar", motivo: "outro", retryAfterSegundos: null };
     }
     return { tipo: "aguardar", motivo: "outro", retryAfterSegundos: null };
   }
