@@ -81,4 +81,4 @@ SECURE_HSTS_PRELOAD = True
 # Fica None até haver proxy que sempre sobrescreva X-Forwarded-Proto (P-40): atrás de TLS que
 # termina no proxy, sem isso, SECURE_SSL_REDIRECT redireciona em laço. O teto de corpo fica no
 # proxy (P-40). `ATOMIC_REQUESTS` e `isolation_level` seguem os padrões (P-15/ADR 0007).
-SECURE_PROXY_SSL_HEADER = None
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
