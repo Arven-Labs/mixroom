@@ -69,7 +69,7 @@ class FormerMemberSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = FormerMember
-        fields = ["account_id", "left_at", "invite_id"]
+        fields = ["account_id", "left_at"]
 
 
 class MemberSerializer(serializers.ModelSerializer):
