@@ -1,0 +1,29 @@
+# 0008: Frontend em React com Vite (SPA estática), sem Next.js
+
+**Data:** 2026-12-24. **Status:** decisão do dono (opção A da Etapa B do P-07, 2026-12-24). Substitui o item 4 do ADR 0002 ("Next.js só se houver motivo") fixando o veículo: Vite.
+
+## Contexto
+- O ADR 0002 item 4 fixou React e deixou Next.js como opcional "só se houver motivo"; o planejamento original (`PLANEJAMENTO.md` §5.2) citava Next.js.
+- O backend é uma API JSON fechada e same-origin: `SessionAuthentication`, `IsAuthenticated`, só JSON e CSRF do Django (`backend/config/settings/base.py`, `REST_FRAMEWORK`); não há CORS configurado. O SSE do lobby (`GET /api/lobbies/<uuid>/events/`, `backend/apps/lobbies/views.py`) é consumido pelo navegador (`EventSource` ou `fetch` com stream).
+- Comunidades são privadas por padrão (`PLANEJAMENTO.md` §4); não há requisito de página pública indexável nem de SSR.
+- O login será OIDC, cliente do arven, sem senha nem tela de login próprias (ADR 0001); nada implementado ainda (P-01).
+- Privacidade do dia a dia: uma VM no Proxmox, memória disputada (P-05); proxy/TLS e deploy ainda abertos (P-14/P-40).
+- Precedente no workspace: `bahazar/frontend` é React + TypeScript + Vite, com `vite.config.ts` fazendo proxy de `/api` para o Django em desenvolvimento e build estático.
+
+## Decisão
+1. **Frontend = React + TypeScript + Vite (SPA)**, em `frontend/` quando a tela existir (P-41). Em desenvolvimento, o proxy do Vite encaminha `/api` ao Django (uma origem no navegador, cookies e CSRF sem CORS). Em produção, `vite build` gera estáticos servidos na mesma origem do `/api` pelo proxy reverso/Tunnel (P-40/P-14), **sem processo Node de aplicação**.
+2. **Sessão, CSRF e login continuam no Django.** O frontend não guarda sessão nem implementa login; o fluxo OIDC do arven (P-01) é conduzido pelo backend e a SPA só consome a API.
+3. **SSE consumido direto no cliente** (`EventSource` ou `fetch` com stream e backoff). Os limites do `EventSource` nativo (não expor `429`/`Retry-After` de `throttled`/`too_many_streams`) valem em qualquer framework e ficam com o P-41.
+4. Testes na linha do bahazar: Vitest + Testing Library para componentes e lógica; E2E em navegador (Playwright) depois, se necessário; job próprio no CI, sem acoplar ao job Python.
+
+## Alternativas descartadas
+- **Next.js:** exigiria processo Node em produção e convenções de servidor (RSC, route handlers, rewrites). Só paga o custo com páginas públicas indexáveis/SSR ou streaming de páginas no servidor, nada disso no escopo atual; e tentaria a colocar sessão/autenticação no servidor do front, duplicando o contrato do arven (ADR 0001). Se um dia houver páginas públicas com SEO, a decisão é outra fatia/ADR (área pública separada), não migração cega do app privado.
+- **Templates Django + HTMX:** reabriria o ADR 0002 (React decidido); o lobby com assentos, times e estado ao vivo pede estado no cliente.
+- **Autenticação no frontend (ex.: Auth.js/BFF):** segunda camada de sessão/login, contra o ADR 0001.
+
+## Consequências
+- **Reverter:** baixo hoje (nada existe). Com o app pronto, migrar para Next é médio (componentes React e chamadas de API reaproveitam; mudam roteamento, entrypoint e busca de dados), e o backend não muda enquanto a API continuar a mesma.
+- O P-41 constrói a tela do lobby sobre esta escolha; o P-07 fecha e o P-41 segue aberto.
+- Comportamento de SSE através do proxy/Tunnel e TLS continua não medido (P-40); o build estático na mesma origem depende do proxy reverso (P-14/P-40).
+- **O que muda esta decisão:** requisito real de páginas públicas indexáveis/SSR ou decisão de produto de servir HTML renderizado a usuários anônimos.
+- **Não verificado:** nada executado (não há frontend); versões atuais de Vite/React não fixadas aqui (entram no PR de dependências do P-41, conforme `padrao/dependencias-novas.md`); servidor de estáticos/proxy de produção fica junto do P-14/P-40.
