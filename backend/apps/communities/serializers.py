@@ -55,11 +55,11 @@ class CommunitySerializer(serializers.ModelSerializer):
 
 
 class BanSerializer(serializers.ModelSerializer):
-    member_id = serializers.UUIDField()
+    account_id = serializers.UUIDField()
 
     class Meta:
         model = FormerMember
-        fields = ["member_id", "banned_at"]
+        fields = ["account_id", "banned_at"]
 
 
 class FormerMemberSerializer(serializers.ModelSerializer):
