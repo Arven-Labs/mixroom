@@ -14,7 +14,7 @@ class InvalidCursor(ValueError):
 
 def encode(at: datetime, tail: str) -> str:
     """Recebe um instante com fuso e grava em UTC canônico, a única forma que `decode` aceita."""
-    raw = f"{at.astimezone(UTC).isoformat()}|{tail}".encode()
+    raw = f"{at.isoformat()}|{tail}".encode()
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
 
