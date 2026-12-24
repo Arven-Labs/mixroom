@@ -68,7 +68,7 @@ CSRF_COOKIE_SECURE = True
 # evita adiar a cada requisição; login e qualquer escrita na sessão reancoram, e logout faz flush
 # (encerra a sessão). Um teto absoluto desde o login, se for preciso, entra com o login real (P-01):
 # hoje nenhuma view escreve na sessão.
-SESSION_COOKIE_AGE = 60 * 60 * 24
+SESSION_COOKIE_AGE = 60 * 60 * 12
 SESSION_SAVE_EVERY_REQUEST = False
 
 SECURE_SSL_REDIRECT = True
