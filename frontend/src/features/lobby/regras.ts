@@ -185,7 +185,7 @@ export function interpretarEventoDoLobby(dados: string): Evento | null {
     return null;
   }
   if (!ehObjeto(valor) || !Object.hasOwn(valor, "lobby")) return null;
-  if (valor.lobby === null) return { tipo: "encerrado" };
+  if (valor.lobby === null) return null;
   if (!ehLobby(valor.lobby)) return null;
   return { tipo: "snapshot", lobby: valor.lobby };
 }
