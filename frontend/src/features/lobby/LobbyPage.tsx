@@ -70,7 +70,7 @@ function Time({
                 {assento.ready ? "Pronto" : "Aguardando"}
               </span>
             </div>
-            {assento.member_id === createdBy ? (
+            {assento.member_id !== createdBy ? (
               <span className="assento__marca">Quem abriu</span>
             ) : null}
           </li>
