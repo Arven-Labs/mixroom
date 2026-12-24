@@ -15,7 +15,7 @@ class ResultSerializer(serializers.Serializer):
 
 
 class PlayerSerializer(serializers.ModelSerializer):
-    member_id = serializers.UUIDField()
+    member_id = serializers.UUIDField(source="account_id")
 
     class Meta:
         model = MatchPlayer
