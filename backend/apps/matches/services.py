@@ -117,7 +117,7 @@ def _prune_history(community_id: uuid.UUID) -> None:
     nem sai, e o corte usa a mesma ordem do histórico (`started_at`, `id`).
     """
     excess = list(
-        Match.objects.filter(community_id=community_id, ended_at__isnull=False)
+        Match.objects.filter(community_id=community_id)
         .order_by("-started_at", "-id")
         .values_list("pk", flat=True)[rules.HISTORY_MAX :]
     )
