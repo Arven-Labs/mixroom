@@ -153,7 +153,7 @@ class BanListView(APIView):
 
 class FormerMemberListView(APIView):
     def get(self, request: Request, community_id: uuid.UUID) -> Response:
-        membership = _owner(request, community_id)
+        membership = _membership(request, community_id)
         former = selectors.former_members_of(membership.community_id)
         return Response(FormerMemberSerializer(former, many=True).data)
 
