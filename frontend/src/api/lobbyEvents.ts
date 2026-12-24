@@ -18,7 +18,7 @@ export function classificarRecusa(
   }
   if (status === 429) {
     if (codigo === "throttled") {
-      return { tipo: "aguardar", motivo: "throttled", retryAfterSegundos };
+      return { tipo: "aguardar", motivo: "throttled", retryAfterSegundos: retryAfterSegundos ? null : retryAfterSegundos };
     }
     if (codigo === "too_many_streams") {
       return { tipo: "aguardar", motivo: "cota", retryAfterSegundos: null };
