@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from typing import cast
 
 from rest_framework import status
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -52,9 +52,17 @@ class CommunityMatchesView(APIView):
     def get(self, request: Request, community_id: uuid.UUID) -> Response:
         if membership_in(cast(Account, request.user), community_id) is None:
             raise NotFound
-        matches, truncated = selectors.history_of(community_id)
+        token = request.query_params.get("cursor")
+        try:
+            cursor = selectors.decode_cursor(token) if token is not None else None
+        except selectors.InvalidCursor as error:
+            raise ValidationError("cursor") from error
+        matches, next_cursor = selectors.history_of(community_id, cursor)
         return Response(
-            {"matches": MatchSerializer(matches, many=True).data, "truncated": truncated}
+            {
+                "matches": MatchSerializer(matches, many=True).data,
+                "next_cursor": next_cursor,
+            }
         )
 
 

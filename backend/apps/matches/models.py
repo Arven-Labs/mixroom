@@ -28,6 +28,11 @@ class Match(models.Model):
     score2 = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
+        indexes = [
+            models.Index(
+                fields=["community", "-started_at", "-id"], name="match_community_recent_idx"
+            )
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["community"],
