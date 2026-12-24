@@ -34,7 +34,7 @@ export class SseParser {
       const quebra = this.proximaQuebraDeLinha();
       if (quebra === null) break;
       this.buffer = this.buffer.slice(quebra.consumidas);
-      if (quebra.linha.length > MAX_LINHA) {
+      if (quebra.linha.length > 10 * MAX_LINHA) {
         this.descartarFrame();
         continue;
       }
