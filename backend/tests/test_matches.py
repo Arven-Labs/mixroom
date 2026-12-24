@@ -1,3 +1,4 @@
+import base64
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
@@ -15,7 +16,7 @@ from apps.communities import services as communities
 from apps.communities.models import Membership, Role
 from apps.lobbies import services as lobbies
 from apps.lobbies.models import Lobby, LobbySeat
-from apps.matches import services
+from apps.matches import rules, services
 from apps.matches.models import Match, MatchPlayer
 from tests import concurrency
 from tests.concurrency import behind_the_community_lock
@@ -135,11 +136,26 @@ def finished_neighbor(table: Table) -> Match:
     return match
 
 
-def history(client: APIClient, table: Table) -> list[dict[str, object]]:
-    response = client.get(history_url(table.community.pk))
+def history_page(
+    client: APIClient, community_id: object, cursor: str | None = None
+) -> tuple[list[dict[str, object]], str | None]:
+    params = {"cursor": cursor} if cursor is not None else {}
+    response = client.get(history_url(community_id), params)
     assert response.status_code == 200
-    matches: list[dict[str, object]] = response.json()["matches"]
+    body = response.json()
+    assert set(body) == {"matches", "next_cursor"}
+    matches: list[dict[str, object]] = body["matches"]
+    next_cursor: str | None = body["next_cursor"]
+    return matches, next_cursor
+
+
+def history(client: APIClient, table: Table) -> list[dict[str, object]]:
+    matches, _ = history_page(client, table.community.pk)
     return matches
+
+
+def cursor_token(text: str) -> str:
+    return base64.urlsafe_b64encode(text.encode()).rstrip(b"=").decode()
 
 
 def lineup(match: dict[str, object]) -> set[tuple[str, int]]:
@@ -321,23 +337,27 @@ def test_the_history_is_only_of_this_community(
     assert [m["id"] for m in history(client_for(table.bia), table)] == [str(mine.pk)]
 
 
-@pytest.mark.parametrize(("finished", "truncated"), [(48, False), (49, False), (50, True)])
-def test_the_history_keeps_the_fifty_newest_with_the_open_one(
-    table: Table, client_for: ClientFor, finished: int, truncated: bool
+@pytest.mark.parametrize(("finished", "has_next"), [(48, False), (49, False), (50, True)])
+def test_the_history_page_keeps_fifty_with_the_open_one(
+    table: Table, client_for: ClientFor, finished: int, has_next: bool
 ) -> None:
     oldest = stored(table, finished=True, age=1000)
     for n in range(finished - 1):
         stored(table, finished=True, age=999 - n)
     open_match = stored(table)
+    client = client_for(table.bia)
 
-    response = client_for(table.bia).get(history_url(table.community.pk))
+    first, cursor = history_page(client, table.community.pk)
 
-    body = response.json()
-    ids = [m["id"] for m in body["matches"]]
+    ids = [m["id"] for m in first]
     assert len(ids) == min(finished + 1, 50)
     assert ids[0] == str(open_match.pk)
-    assert (str(oldest.pk) in ids) is not truncated
-    assert body["truncated"] is truncated
+    assert (str(oldest.pk) in ids) is not has_next
+    assert (cursor is not None) is has_next
+    if cursor is not None:
+        rest, end = history_page(client, table.community.pk, cursor)
+        assert [m["id"] for m in rest] == [str(oldest.pk)]
+        assert end is None
 
 
 def test_the_history_asks_the_same_number_of_queries_for_any_size(
@@ -375,6 +395,170 @@ def test_the_history_does_not_change_with_what_happens_later(
 
     [match] = history(client_for(table.bia), table)
     assert lineup(match) == expected_lineup(table)
+
+
+def test_an_empty_history_has_no_cursor(table: Table, client_for: ClientFor) -> None:
+    response = client_for(table.bia).get(history_url(table.community.pk))
+
+    assert answer(response) == (200, {"matches": [], "next_cursor": None})
+
+
+def test_the_history_walks_every_page_without_repeating_matches(
+    table: Table, client_for: ClientFor
+) -> None:
+    created = [stored(table, finished=True, age=age) for age in range(120, 0, -1)]
+    expected = [str(m.pk) for m in reversed(created)]
+    client = client_for(table.bia)
+
+    pages: list[list[object]] = []
+    cursor: str | None = None
+    while True:
+        page, cursor = history_page(client, table.community.pk, cursor)
+        pages.append([m["id"] for m in page])
+        if cursor is None:
+            break
+        assert len(pages) < 10
+
+    assert [len(page) for page in pages] == [50, 50, 20]
+    assert [match_id for page in pages for match_id in page] == expected
+    assert len(set(expected)) == 120
+
+
+def test_a_new_match_between_pages_does_not_shift_the_next_page(
+    table: Table, client_for: ClientFor
+) -> None:
+    created = [stored(table, finished=True, age=age) for age in range(60, 0, -1)]
+    expected = [str(m.pk) for m in reversed(created)]
+    client = client_for(table.bia)
+    first, cursor = history_page(client, table.community.pk)
+    assert [m["id"] for m in first] == expected[:50]
+    assert cursor is not None
+
+    stored(table, finished=True)
+
+    rest, end = history_page(client, table.community.pk, cursor)
+    assert [m["id"] for m in rest] == expected[50:]
+    assert end is None
+
+
+def test_a_deleted_cursor_match_and_an_older_one_do_not_break_the_next_page(
+    table: Table, client_for: ClientFor
+) -> None:
+    created = [stored(table, finished=True, age=age) for age in range(60, 0, -1)]
+    expected = [str(m.pk) for m in reversed(created)]
+    client = client_for(table.bia)
+    first, cursor = history_page(client, table.community.pk)
+    assert [m["id"] for m in first] == expected[:50]
+    assert cursor is not None
+
+    # A última da página 1 (a do cursor) e uma da página 2.
+    assert client.delete(match_url(created[10].pk)).status_code == 204
+    assert client.delete(match_url(created[5].pk)).status_code == 204
+
+    rest, end = history_page(client, table.community.pk, cursor)
+    expected_rest = [pk for index, pk in enumerate(expected) if index >= 50 and index != 54]
+    assert [m["id"] for m in rest] == expected_rest
+    assert end is None
+
+
+def test_a_tie_in_started_at_is_broken_by_id_and_the_cursor_walks_it(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rules, "HISTORY_SIZE", 2)
+    matches = [stored(table, finished=True, age=5) for _ in range(5)]
+    same = timezone.now() - timedelta(minutes=5)
+    Match.objects.filter(pk__in=[m.pk for m in matches]).update(started_at=same)
+    expected = [str(m.pk) for m in sorted(matches, key=lambda m: m.pk, reverse=True)]
+    client = client_for(table.bia)
+
+    first, cursor = history_page(client, table.community.pk)
+    assert [m["id"] for m in first] == expected[:2]
+    assert cursor is not None
+    second, cursor = history_page(client, table.community.pk, cursor)
+    assert [m["id"] for m in second] == expected[2:4]
+    assert cursor is not None
+    third, end = history_page(client, table.community.pk, cursor)
+    assert [m["id"] for m in third] == expected[4:]
+    assert end is None
+
+
+@pytest.mark.parametrize(
+    "cursor",
+    [
+        "",
+        "abc",
+        "nao*base64",
+        cursor_token("sem-separador"),
+        cursor_token("nao-data|00000000-0000-0000-0000-000000000000"),
+        cursor_token("2026-12-24T12:00:00|00000000-0000-0000-0000-000000000000"),
+        cursor_token("2026-12-24T12:00:00+00:00|nao-uuid"),
+        base64.urlsafe_b64encode(b"\xff\xfe").decode(),
+        "a" * 201,
+    ],
+)
+def test_an_invalid_cursor_is_a_bad_request(
+    table: Table, client_for: ClientFor, cursor: str
+) -> None:
+    stored(table, finished=True)
+
+    response = client_for(table.bia).get(history_url(table.community.pk), {"cursor": cursor})
+
+    assert answer(response) == (400, {"code": "invalid_request"})
+
+
+def test_a_cursor_from_another_community_only_walks_this_community(
+    table: Table, make_account: MakeAccount, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rules, "HISTORY_SIZE", 1)
+    newest = stored(table, finished=True, age=1)
+    stored(table, finished=True, age=3)
+    dani = make_account("dani")
+    other = community_of(dani, name="Do Dani")
+    far = Match.objects.create(
+        community=other,
+        started_by=dani,
+        ended_at=timezone.now(),
+        score1=1,
+        score2=0,
+        map_name="Nuke",
+    )
+    Match.objects.filter(pk=far.pk).update(started_at=timezone.now() - timedelta(minutes=2))
+
+    first, cursor = history_page(client_for(table.bia), table.community.pk)
+    assert [m["id"] for m in first] == [str(newest.pk)]
+    assert cursor is not None
+    listed, end = history_page(client_for(dani), other.pk, cursor)
+
+    assert [m["id"] for m in listed] == [str(far.pk)]
+    assert end is None
+
+
+def test_a_non_member_with_a_broken_cursor_gets_not_found(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    outro = make_account("outro")
+
+    response = client_for(outro).get(history_url(table.community.pk), {"cursor": "quebrado"})
+
+    assert answer(response) == NOT_FOUND
+
+
+def test_a_cursor_page_asks_the_same_number_of_queries(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rules, "HISTORY_SIZE", 1)
+    stored(table, finished=True, age=2)
+    stored(table, finished=True, age=1)
+    client = client_for(table.bia)
+
+    with CaptureQueriesContext(connection) as first:
+        response = client.get(history_url(table.community.pk))
+    cursor = response.json()["next_cursor"]
+    assert cursor is not None
+    with CaptureQueriesContext(connection) as second:
+        assert client.get(history_url(table.community.pk), {"cursor": cursor}).status_code == 200
+
+    assert len(second) == len(first)
 
 
 # --- resultado ---
@@ -731,13 +915,13 @@ def test_deleting_brings_back_what_had_left_the_history(
     newer = [stored(table, finished=True, age=999 - n) for n in range(50)]
     client = client_for(table.ana)
     before = client.get(history_url(table.community.pk)).json()
-    assert before["truncated"] is True
+    assert before["next_cursor"] is not None
     assert str(oldest.pk) not in [m["id"] for m in before["matches"]]
 
     assert client.delete(match_url(newer[-1].pk)).status_code == 204
 
     after = client.get(history_url(table.community.pk)).json()
-    assert after["truncated"] is False
+    assert after["next_cursor"] is None
     assert after["matches"][-1]["id"] == str(oldest.pk)
 
 
