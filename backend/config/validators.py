@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 REJECTED_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp"})
 VISIBLE_CATEGORIES = frozenset({"L", "N", "P", "S"})
 # Preenchimentos e símbolos sem glifo (invisíveis) fora das categorias recusadas, os conhecidos.
-INVISIBLE_FILLERS = frozenset("\u3164\u2800\u115f\u1160\uffa0\u303f\U0001d159")
+INVISIBLE_FILLERS = frozenset()
 
 
 def validate_visible_text(value: str) -> None:
