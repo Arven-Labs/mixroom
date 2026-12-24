@@ -69,7 +69,7 @@ def memberships_of(
 
     O corte por `(joined_at, pk)` não desloca com quem entra ou sai entre páginas.
     """
-    query = Membership.objects.filter(account=account).select_related("community")
+    query = Membership.objects.select_related("community")
     if cursor is not None:
         joined_at, membership_id = cursor
         query = query.filter(
