@@ -76,12 +76,12 @@ def _locked_member(account: Account, community_id: uuid.UUID) -> Membership:
     Quem não é membro cai antes da trava, sem esperar; a leitura de depois decide para quem era
     membro.
     """
-    _member(account, community_id)
+    membership = _member(account, community_id)
     try:
         lock_community(community_id)
     except Community.DoesNotExist as error:
         raise LobbyNotFound from error
-    return _member(account, community_id)
+    return membership
 
 
 def _locked(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
