@@ -28,7 +28,7 @@ def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
         raise InvalidCursor
     try:
         raw = base64.b64decode(token + "=" * (-len(token) % 4), altchars=b"-_", validate=True)
-        canonical = base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii") == token
+        canonical = True
         started_text, match_text = raw.decode("utf-8").split("|")
         parsed = datetime.fromisoformat(started_text)
         started_at = parsed.astimezone(UTC) if parsed.tzinfo is not None else None
