@@ -14,6 +14,10 @@ Simplicidade; comunidades independentes (membros, convites, regras e histórico 
 | [0003](adr/0003-nome-provisorio-repo-publico-e-agpl.md) | Nome provisório, repo público, AGPL-3.0 | decidido |
 | [0004](adr/0004-layout-do-backend-e-conta-local.md) | Layout do backend e conta local sem senha | decidido |
 | [0005](adr/0005-sinal-de-saida-de-membro.md) | Saída de membro: aviso por sinal e memória de quem saiu | decidido |
+| [0006](adr/0006-partida-como-registro-proprio.md) | Partida como registro próprio, com resultado digitado | decidido |
+| [0007](adr/0007-limite-de-taxa-no-postgres.md) | Limite de taxa por escopo e conta no Postgres, com janela deslizante | decidido |
+| [0008](adr/0008-frontend-react-com-vite.md) | Frontend React + TypeScript + Vite (SPA estática), sem Next.js | decidido (tela do lobby no P-41) |
+| [0009](adr/0009-identidade-publica-por-comunidade.md) | `member_id` opaco por comunidade no lugar do `account_id` global | decidido (implementação na Sessão 26) |
 
 ## Escopo do MVP
 Ver "Definição de pronto para o primeiro teste" em `PLANEJAMENTO.md` §10: criar comunidade, entrar por convite, 10 pessoas no lobby, formar times, iniciar partida de CS2, conectar de redes diferentes, concluir e registrar o resultado. Não entram ELO, cosméticos, torneios, vários jogos nem cloud sob demanda.
