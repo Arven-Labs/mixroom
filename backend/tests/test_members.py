@@ -445,6 +445,19 @@ def test_the_list_of_former_members_is_only_of_this_community(
     assert [item["account_id"] for item in response.json()] == [str(house.bia.pk)]
 
 
+def test_a_member_of_another_community_is_still_a_former_member_here(
+    house: House, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    dani = make_account("dani")
+    other = services.create_community(dani, "Do Dani").community
+    services.leave(house.bia, house.community.pk)
+    add(other, house.bia)
+
+    listed = client_for(house.ana).get(former_members_url(house.community.pk)).json()
+
+    assert [item["account_id"] for item in listed] == [str(house.bia.pk)]
+
+
 def test_former_members_come_in_the_order_they_left(house: House, client_for: ClientFor) -> None:
     services.leave(house.caio, house.community.pk)
     services.leave(house.bia, house.community.pk)
@@ -457,6 +470,20 @@ def test_former_members_come_in_the_order_they_left(house: House, client_for: Cl
     assert [item["account_id"] for item in listed] == [str(house.bia.pk), str(house.caio.pk)]
     dates = [datetime.fromisoformat(item["left_at"]) for item in listed]
     assert dates == [earlier, FormerMember.objects.get(account=house.caio).left_at]
+
+
+def test_a_tie_in_the_exit_date_breaks_by_insertion_order(
+    house: House, client_for: ClientFor
+) -> None:
+    services.leave(house.caio, house.community.pk)
+    services.leave(house.bia, house.community.pk)
+    same = timezone.now() - timedelta(days=1)
+    FormerMember.objects.filter(community=house.community).update(left_at=same)
+    rows = list(FormerMember.objects.filter(community=house.community).order_by("pk"))
+
+    listed = client_for(house.ana).get(former_members_url(house.community.pk)).json()
+
+    assert [item["account_id"] for item in listed] == [str(row.account_id) for row in rows]
 
 
 def test_a_member_cannot_see_former_members(house: House, client_for: ClientFor) -> None:
