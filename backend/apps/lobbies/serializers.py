@@ -26,7 +26,7 @@ class SeatSerializer(serializers.ModelSerializer):
 
 class LobbySerializer(serializers.ModelSerializer):
     community_id = serializers.UUIDField()
-    created_by = serializers.UUIDField(source="created_by_member_id")
+    created_by = serializers.UUIDField(source="created_by_id")
     seats = serializers.SerializerMethodField()
 
     class Meta:
