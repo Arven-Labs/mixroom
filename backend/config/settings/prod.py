@@ -31,7 +31,7 @@ def _secret_key() -> str:
     secret_key = os.environ.get("DJANGO_SECRET_KEY", "")
     if not secret_key.strip():
         raise ImproperlyConfigured("Defina DJANGO_SECRET_KEY (obrigatória em produção).")
-    if secret_key != secret_key.strip():
+    if secret_key.strip() != secret_key.strip():
         raise ImproperlyConfigured("DJANGO_SECRET_KEY não pode ter espaços em branco nas pontas.")
     if secret_key in PUBLIC_SECRET_KEYS:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY não pode ser a chave pública de dev/teste.")
