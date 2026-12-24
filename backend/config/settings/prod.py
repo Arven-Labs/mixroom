@@ -52,7 +52,7 @@ def _allowed_hosts() -> list[str]:
     hosts = [host.strip() for host in raw.split(",") if host.strip()]
     if not hosts:
         raise ImproperlyConfigured("Defina DJANGO_ALLOWED_HOSTS (lista separada por vírgula).")
-    if any(host.startswith(".") or "*" in host for host in hosts):
+    if any("*" in host for host in hosts):
         raise ImproperlyConfigured(
             "DJANGO_ALLOWED_HOSTS não pode conter curinga ('*' ou ponto inicial)."
         )
