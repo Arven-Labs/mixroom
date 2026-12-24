@@ -881,6 +881,52 @@ def test_who_started_does_not_overwrite_a_result_recorded_while_waiting(
     assert state(match) == (True, "Mirage", 13, 9)
 
 
+# --- quem não é membro não espera a trava ---
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("action", ["record", "cancel", "delete"])
+def test_a_stranger_does_not_wait_for_the_match_lock(
+    make_account: MakeAccount, action: str
+) -> None:
+    table = Table(make_account)
+    stranger = make_account("fora")
+    match = stored(table, finished=action == "delete")
+    calls: dict[str, Callable[[], object]] = {
+        "record": lambda: services.set_result(stranger, match.pk, 13, 9, "Mirage"),
+        "cancel": lambda: services.cancel_match(stranger, match.pk),
+        "delete": lambda: services.delete_match(stranger, match.pk),
+    }
+
+    waited, outcomes = behind_the_community_lock(table.community.pk, calls[action], lambda: None)
+
+    assert (waited, outcomes) == (False, ["MatchNotFound"])
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("how", ["removed", "banned"])
+@pytest.mark.parametrize("action", ["record", "cancel", "delete"])
+def test_a_former_member_with_the_match_id_does_not_wait(
+    make_account: MakeAccount, how: str, action: str
+) -> None:
+    table = Table(make_account)
+    match = stored(table, starter=table.bia, finished=action == "delete")
+    if how == "removed":
+        communities.remove_member(table.ana, table.community.pk, table.bia.pk)
+    else:
+        communities.ban(table.ana, table.community.pk, table.bia.pk)
+    assert not Membership.objects.filter(community=table.community, account=table.bia).exists()
+    calls: dict[str, Callable[[], object]] = {
+        "record": lambda: services.set_result(table.bia, match.pk, 13, 9, "Mirage"),
+        "cancel": lambda: services.cancel_match(table.bia, match.pk),
+        "delete": lambda: services.delete_match(table.bia, match.pk),
+    }
+
+    waited, outcomes = behind_the_community_lock(table.community.pk, calls[action], lambda: None)
+
+    assert (waited, outcomes) == (False, ["MatchNotFound"])
+
+
 # --- o que o banco garante ---
 
 
