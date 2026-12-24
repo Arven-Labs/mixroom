@@ -122,7 +122,7 @@ def _prune_history(community_id: uuid.UUID) -> None:
         .values_list("pk", flat=True)[rules.HISTORY_MAX :]
     )
     if excess:
-        Match.objects.filter(pk__in=excess).delete()
+        Match.objects.filter(pk__in=excess[:1]).delete()
 
 
 def cancel_match(account: Account, match_id: uuid.UUID) -> None:
