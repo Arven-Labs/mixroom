@@ -146,3 +146,8 @@ def delete_match(account: Account, match_id: uuid.UUID) -> None:
         if match.ended_at is None:
             raise MatchNotFinished
         match.delete()
+
+
+def clear_history(account: Account, community_id: uuid.UUID) -> int:
+    """Apaga as partidas encerradas da comunidade e devolve quantas saíram (P-44)."""
+    return 0

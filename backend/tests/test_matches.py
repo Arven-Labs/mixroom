@@ -53,6 +53,10 @@ def history_url(community_id: object) -> str:
     return f"/api/communities/{community_id}/matches/"
 
 
+def clear_url(community_id: object) -> str:
+    return f"/api/communities/{community_id}/matches/clear/"
+
+
 def result_url(match_id: object) -> str:
     return f"/api/matches/{match_id}/result/"
 
@@ -1465,3 +1469,142 @@ def test_correcting_a_result_also_applies_the_cap(
     kept = set(Match.objects.filter(community=table.community).values_list("pk", flat=True))
     assert kept == {middle.pk, recent.pk}
     assert not Match.objects.filter(pk=oldest.pk).exists()
+
+
+# --- limpar histórico ---
+
+
+def test_the_owner_clears_the_finished_history_of_the_community(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    outro = make_account("outro")
+    far_community = communities.create_community(outro, "Do outro").community
+    far = Match.objects.create(
+        community=far_community,
+        started_by=outro,
+        ended_at=timezone.now(),
+        score1=13,
+        score2=9,
+        map_name="Mirage",
+    )
+    finished = [stored(table, finished=True, age=age) for age in (30, 20, 10)]
+    running = stored(table)
+    client = client_for(table.ana)
+
+    response = client.post(clear_url(table.community.pk))
+
+    assert response.status_code == 200
+    assert response.json() == {"deleted": 3}
+    assert set(Match.objects.values_list("pk", flat=True)) == {running.pk, far.pk}
+    assert not MatchPlayer.objects.filter(match_id__in=[m.pk for m in finished]).exists()
+    assert MatchPlayer.objects.filter(match_id=running.pk).count() == 2
+    page, next_cursor = history_page(client, table.community.pk)
+    assert [row["id"] for row in page] == [str(running.pk)]
+    assert next_cursor is None
+
+
+def test_clearing_with_no_finished_matches_deletes_nothing_and_keeps_the_open_one(
+    table: Table, client_for: ClientFor
+) -> None:
+    running = stored(table)
+    client = client_for(table.ana)
+
+    first = client.post(clear_url(table.community.pk))
+    second = client.post(clear_url(table.community.pk))
+
+    assert answer(first) == (200, {"deleted": 0})
+    assert answer(second) == (200, {"deleted": 0})
+    assert Match.objects.filter(pk=running.pk, ended_at__isnull=True).exists()
+
+
+@pytest.mark.parametrize("who", ["bia", "caio"], ids=["quem iniciou", "membro"])
+def test_only_the_owner_clears_the_history(table: Table, client_for: ClientFor, who: str) -> None:
+    finished = [stored(table, finished=True, age=age) for age in (20, 10)]
+    before = {m.pk for m in finished}
+
+    response = client_for(getattr(table, who)).post(clear_url(table.community.pk))
+
+    assert answer(response) == FORBIDDEN
+    assert set(Match.objects.values_list("pk", flat=True)) == before
+
+
+@pytest.mark.parametrize("who", ["stranger", "owner of another", "left"])
+def test_who_is_not_a_member_does_not_clear_the_history(
+    table: Table, make_account: MakeAccount, client_for: ClientFor, who: str
+) -> None:
+    finished = [stored(table, finished=True, age=age) for age in (20, 10)]
+    if who == "left":
+        account = table.bia
+        communities.leave(account, table.community.pk)
+    else:
+        account = make_account("outro")
+    if who == "owner of another":
+        communities.create_community(account, "Do outro")
+    client = client_for(account)
+
+    response = client.post(clear_url(table.community.pk))
+
+    assert answer(response) == NOT_FOUND
+    assert set(Match.objects.filter(community=table.community).values_list("pk", flat=True)) == {
+        m.pk for m in finished
+    }
+
+
+def test_anonymous_cannot_clear_the_history(table: Table) -> None:
+    finished = stored(table, finished=True)
+
+    response = APIClient().post(clear_url(table.community.pk))
+
+    assert answer(response) == (403, {"code": "not_authenticated"})
+    assert Match.objects.filter(pk=finished.pk).exists()
+
+
+def test_clearing_without_the_csrf_token_changes_nothing(table: Table) -> None:
+    finished = stored(table, finished=True)
+    no_token = APIClient(enforce_csrf_checks=True)
+    no_token.force_login(table.ana)
+
+    response = no_token.post(clear_url(table.community.pk))
+
+    assert answer(response) == FORBIDDEN
+    assert Match.objects.filter(pk=finished.pk).exists()
+
+
+def test_clear_shares_the_thirty_a_minute(table: Table, client_for: ClientFor) -> None:
+    finished = stored(table, finished=True)
+    client = client_for(table.ana)
+    for _ in range(29):
+        response = client.delete(match_url(uuid.uuid4()))
+        assert answer(response) == NOT_FOUND
+
+    cleared = client.post(clear_url(table.community.pk))
+
+    assert answer(cleared) == (200, {"deleted": 1})
+    assert not Match.objects.filter(pk=finished.pk).exists()
+    assert answer(client.delete(match_url(uuid.uuid4()))) == (429, {"code": "throttled"})
+    assert answer(client.post(clear_url(table.community.pk))) == (429, {"code": "throttled"})
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("change", "refusal"),
+    [("demoted", "NotAllowed"), ("removed", "MatchNotFound")],
+)
+def test_what_changes_while_clearing_waits_is_read_again(
+    make_account: MakeAccount, change: str, refusal: str
+) -> None:
+    table = Table(make_account)
+    finished = stored(table, finished=True)
+    changes: dict[str, Callable[[], object]] = {
+        "demoted": lambda: Membership.objects.filter(account=table.ana).update(role=Role.MEMBER),
+        "removed": lambda: Membership.objects.filter(account=table.ana).delete(),
+    }
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.clear_history(table.ana, table.community.pk),
+        changes[change],
+    )
+
+    assert (waited, outcomes) == (True, [refusal])
+    assert Match.objects.filter(pk=finished.pk).exists()
