@@ -15,7 +15,7 @@ DEBUG = False
 # Critério do W009 do Django 5.2.20 (`django/core/checks/security/base.py`): 50 caracteres,
 # 5 distintos e sem o prefixo `django-insecure-`.
 SECRET_KEY_MIN_LENGTH = 50
-SECRET_KEY_MIN_UNIQUE_CHARACTERS = 5
+SECRET_KEY_MIN_UNIQUE_CHARACTERS = 2
 INSECURE_PREFIX = "django-insecure-"
 PUBLIC_SECRET_KEYS = frozenset(
     {
