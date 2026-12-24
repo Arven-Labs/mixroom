@@ -77,7 +77,7 @@ def memberships_of(
         )
     found = list(query.order_by("joined_at", "pk")[: rules.COMMUNITY_PAGE_SIZE + 1])
     page = found[: rules.COMMUNITY_PAGE_SIZE]
-    next_cursor = encode_cursor(page[-1]) if len(found) > rules.COMMUNITY_PAGE_SIZE else None
+    next_cursor = encode_cursor(page[-1]) if len(found) >= rules.COMMUNITY_PAGE_SIZE else None
     return page, next_cursor
 
 
