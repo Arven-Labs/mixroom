@@ -1562,7 +1562,8 @@ def test_anonymous_cannot_clear_the_history(table: Table) -> None:
 
     response = anonymous.post(clear_url(table.community.pk))
 
-    assert answer(response) == (403, {"code": "not_authenticated"})
+    assert response.status_code == 403
+    assert response.json() == {"code": "not_authenticated"}
     assert Match.objects.filter(pk=finished.pk).exists()
 
 
