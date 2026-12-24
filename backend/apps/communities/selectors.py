@@ -57,7 +57,7 @@ def decode_cursor(token: str) -> tuple[datetime, int]:
         pk = int(pk_text)
     except ValueError as error:
         raise InvalidCursor from error
-    if str(pk) != pk_text or pk < 1 or pk > MAX_BIGINT:
+    if pk < 1 or pk > MAX_BIGINT:
         raise InvalidCursor
     return joined_at, pk
 
