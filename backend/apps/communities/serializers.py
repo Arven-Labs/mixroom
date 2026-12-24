@@ -51,7 +51,7 @@ class CommunitySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Membership
-        fields = ["id", "name", "role", "member_id"]
+        fields = ["id", "name", "role"]
 
 
 class BanSerializer(serializers.ModelSerializer):
