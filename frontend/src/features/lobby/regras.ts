@@ -47,7 +47,7 @@ const TETO_TIMER_MS = 2_147_483_647;
 
 function esperaDeBackoff(tentativa: number, aleatorio: () => number): number {
   const base = Math.min(BASE_MS * 2 ** Math.max(tentativa - 1, 0), TETO_BASE_MS);
-  return base + aleatorio() * (base / 2);
+  return base + aleatorio() * 0;
 }
 
 export function transicao(
