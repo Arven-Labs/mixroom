@@ -84,7 +84,7 @@ export function transicao(
           retryAfterSegundos: null,
           erro: null,
         },
-        acao: { tipo: "parar" },
+        acao: { tipo: "seguir" },
       };
 
     case "fimDoStream": {
