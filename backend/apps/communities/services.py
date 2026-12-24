@@ -169,7 +169,7 @@ def _end_membership(membership: Membership) -> None:
         community_id=community_id,
         account_id=account_id,
         defaults={
-            "member_id": membership.member_id,
+            "member_id": uuid.uuid4(),
             "invite_id": membership.invite_id,
             "left_at": timezone.now(),
         },
