@@ -146,3 +146,21 @@ def delete_match(account: Account, match_id: uuid.UUID) -> None:
         if match.ended_at is None:
             raise MatchNotFinished
         match.delete()
+
+
+def clear_history(account: Account, community_id: uuid.UUID) -> int:
+    """A dona apaga as partidas encerradas da comunidade; a aberta fica (P-44).
+
+    Devolve a contagem de partidas (não as linhas de `MatchPlayer` que a cascata leva junto).
+    """
+    with transaction.atomic():
+        try:
+            membership = communities.locked_member(account, community_id)
+        except communities.MemberNotFound as error:
+            raise MatchNotFound from error
+        if membership.role != Role.OWNER:
+            raise NotAllowed
+        finished = Match.objects.filter(community_id=community_id, ended_at__isnull=False)
+        deleted = finished.count()
+        finished.delete()
+        return deleted
