@@ -33,7 +33,7 @@ def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
         parsed = datetime.fromisoformat(started_text)
         started_at = parsed.astimezone(UTC) if parsed.tzinfo is not None else None
         match_id = uuid.UUID(match_text)
-    except (OverflowError, ValueError) as error:
+    except ValueError as error:
         raise InvalidCursor from error
     if (
         not canonical
