@@ -4,14 +4,15 @@ import unicodedata
 
 from django.core.exceptions import ValidationError
 
-REJECTED_CATEGORIES = frozenset({"Cc", "Cf"})
+# Controle (Cc), formatação (Cf) e separadores de linha/parágrafo (Zl, Zp) nunca entram.
+REJECTED_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp"})
 VISIBLE_CATEGORIES = frozenset({"L", "N", "P", "S"})
-# Letras e símbolos que existem só para ocupar espaço (invisíveis), fora de Cc/Cf.
-INVISIBLE_FILLERS = frozenset("\u3164\u2800\u115f\u1160\uffa0")
+# Preenchimentos e símbolos sem glifo (invisíveis) fora das categorias recusadas, os conhecidos.
+INVISIBLE_FILLERS = frozenset("\u3164\u2800\u115f\u1160\uffa0\u303f\U0001d159")
 
 
 def validate_visible_text(value: str) -> None:
-    """Recusa controle e formatação em qualquer posição e texto sem caractere visível."""
+    """Recusa controle, formatação e separador de linha em qualquer posição e texto sem visível."""
     if any(unicodedata.category(char) in REJECTED_CATEGORIES for char in value):
         raise ValidationError("texto tem caractere de controle ou formatação", code="invalid")
     if not any(
