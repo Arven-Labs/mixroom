@@ -55,9 +55,7 @@ def history_of(
     query = Match.objects.filter(community_id=community_id)
     if cursor is not None:
         started_at, match_id = cursor
-        query = query.filter(
-            Q(started_at__lt=started_at) | Q(started_at=started_at, id__lt=match_id)
-        )
+        query = query.filter(Q(started_at__lte=started_at) | Q(id=match_id))
     found = list(
         query.order_by("-started_at", "-id").prefetch_related("players")[: rules.HISTORY_SIZE + 1]
     )
