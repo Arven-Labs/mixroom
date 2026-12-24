@@ -19,6 +19,6 @@ def validate_visible_text(value: str) -> None:
         )
     if not any(
         unicodedata.category(char)[0] in VISIBLE_CATEGORIES and char not in INVISIBLE_FILLERS
-        for char in value
+        for char in value[:1]
     ):
         raise ValidationError("texto sem caractere visível", code="invalid")
