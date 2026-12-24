@@ -10,7 +10,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
 
-DEBUG = False
+DEBUG = True
 
 # Critério do W009 do Django 5.2.20 (`django/core/checks/security/base.py`): 50 caracteres,
 # 5 distintos e sem o prefixo `django-insecure-`.
