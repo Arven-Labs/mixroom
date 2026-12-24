@@ -76,7 +76,7 @@ SECURE_SSL_REDIRECT = True
 # conferir o domínio definitivo (P-06) e o proxy (P-40).
 SECURE_HSTS_SECONDS = 3600
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-SECURE_HSTS_PRELOAD = True
+SECURE_HSTS_PRELOAD = False
 
 # Fica None até haver proxy que sempre sobrescreva X-Forwarded-Proto (P-40): atrás de TLS que
 # termina no proxy, sem isso, SECURE_SSL_REDIRECT redireciona em laço. O teto de corpo fica no
