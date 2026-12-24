@@ -43,7 +43,6 @@ export class SseParser {
     if (this.buffer.length > MAX_LINHA) {
       this.buffer = "";
       this.descartarFrame();
-      this.aguardandoTerminoDaLinhaDescartada = true;
     }
     return prontos;
   }
