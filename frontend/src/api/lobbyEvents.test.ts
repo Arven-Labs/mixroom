@@ -9,9 +9,12 @@ import {
 } from "./lobbyEvents";
 
 describe("lerRetryAfter", () => {
-  it("aceita inteiro positivo em segundos, com espaços nas pontas", () => {
+  it("aceita inteiro positivo em segundos, com espaços nas pontas, limitado a 60 s", () => {
     expect(lerRetryAfter("7")).toBe(7);
     expect(lerRetryAfter(" 7 ")).toBe(7);
+    expect(lerRetryAfter("60")).toBe(60);
+    expect(lerRetryAfter("61")).toBe(60);
+    expect(lerRetryAfter("2147484")).toBe(60);
     expect(lerRetryAfter("0")).toBeNull();
   });
 
@@ -143,6 +146,23 @@ describe("abrirEventosDoLobby", () => {
   it("trata 200 sem corpo como falha transitória do servidor", async () => {
     const fetchFalso = vi.fn<typeof fetch>();
     fetchFalso.mockResolvedValueOnce(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchFalso);
+
+    expect(await abrirEventosDoLobby(UUID_LOBBY, new AbortController().signal)).toEqual({
+      tipo: "aguardar",
+      motivo: "servidor",
+      retryAfterSegundos: null,
+    });
+  });
+
+  it("não aceita 200 com Content-Type que não é text/event-stream", async () => {
+    const fetchFalso = vi.fn<typeof fetch>();
+    fetchFalso.mockResolvedValueOnce(
+      new Response("<html>portal</html>", {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      }),
+    );
     vi.stubGlobal("fetch", fetchFalso);
 
     expect(await abrirEventosDoLobby(UUID_LOBBY, new AbortController().signal)).toEqual({

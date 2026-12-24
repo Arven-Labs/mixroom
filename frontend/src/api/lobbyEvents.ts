@@ -5,6 +5,8 @@ import { SseParser } from "../sse/parser";
 
 export type ResultadoAbertura = { tipo: "aberto"; resposta: Response } | Falha;
 
+const MAX_RETRY_AFTER_SEGUNDOS = 60;
+
 export function classificarRecusa(
   status: number,
   codigo: string | null,
@@ -36,7 +38,9 @@ export function lerRetryAfter(valor: string | null): number | null {
   if (!/^\d+$/.test(limpo)) return null;
   const segundos = Number.parseInt(limpo, 10);
   if (!Number.isSafeInteger(segundos) || segundos <= 0) return null;
-  return segundos;
+  // O backend emite até 60 s (`lobby_events: 30/min`); o teto evita esperar horas ou
+  // estourar o temporizador se um proxy mandar um valor fora do contrato.
+  return Math.min(segundos, MAX_RETRY_AFTER_SEGUNDOS);
 }
 
 async function lerCodigo(resposta: Response): Promise<string | null> {
@@ -75,7 +79,8 @@ export async function abrirEventosDoLobby(
   }
 
   if (resposta.ok) {
-    if (resposta.body === null) {
+    const tipo = (resposta.headers.get("Content-Type") ?? "").split(";")[0]?.trim().toLowerCase();
+    if (tipo !== "text/event-stream" || resposta.body === null) {
       return { tipo: "aguardar", motivo: "servidor", retryAfterSegundos: null };
     }
     return { tipo: "aberto", resposta };
@@ -111,12 +116,18 @@ export async function* lerEventos(
       if (done) break;
       if (signal.aborted) return;
       const texto = decodificador.decode(value, { stream: true });
-      for (const frame of parser.push(texto)) yield frame;
+      for (const frame of parser.push(texto)) {
+        if (signal.aborted) return;
+        yield frame;
+      }
     }
     if (!signal.aborted) {
       const resto = decodificador.decode();
       if (resto !== "") {
-        for (const frame of parser.push(resto)) yield frame;
+        for (const frame of parser.push(resto)) {
+          if (signal.aborted) return;
+          yield frame;
+        }
       }
     }
   } finally {

@@ -5,7 +5,7 @@ const ROTA_LOBBY =
 
 export function lobbyIdDaRota(pathname: string): string | null {
   const achado = ROTA_LOBBY.exec(pathname);
-  return achado?.[1] ?? null;
+  return achado?.[1]?.toLowerCase() ?? null;
 }
 
 export default function App() {

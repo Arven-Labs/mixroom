@@ -4,10 +4,19 @@
  * `push` recebe texto novo e devolve o `data` de cada frame completo (terminado por linha em
  * branco). `id`, `retry` e `event` são ignorados de propósito: o servidor não os emite e a
  * reconexão é snapshot completo. Um frame sem `data` não devolve nada.
+ *
+ * Linha acima de 64 KiB ou frame cujos `data` somam mais de 1 MiB é descartado até a próxima
+ * linha em branco: o contrato real manda snapshots pequenos, e um emissor fora do contrato não
+ * pode crescer o buffer sem limite.
  */
+const MAX_LINHA = 65_536;
+const MAX_FRAME = 1_048_576;
+
 export class SseParser {
   private buffer = "";
   private dados: string[] = [];
+  private tamanhoDados = 0;
+  private descartando = false;
 
   push(pedaco: string): string[] {
     this.buffer += pedaco;
@@ -16,9 +25,23 @@ export class SseParser {
       const quebra = this.proximaQuebraDeLinha();
       if (quebra === null) break;
       this.buffer = this.buffer.slice(quebra.consumidas);
+      if (quebra.linha.length > MAX_LINHA) {
+        this.descartarFrame();
+        continue;
+      }
       this.processarLinha(quebra.linha, prontos);
     }
+    if (this.buffer.length > MAX_LINHA) {
+      this.buffer = "";
+      this.descartarFrame();
+    }
     return prontos;
+  }
+
+  private descartarFrame(): void {
+    this.dados = [];
+    this.tamanhoDados = 0;
+    this.descartando = true;
   }
 
   private proximaQuebraDeLinha(): { linha: string; consumidas: number } | null {
@@ -39,16 +62,24 @@ export class SseParser {
 
   private processarLinha(linha: string, prontos: string[]): void {
     if (linha === "") {
-      if (this.dados.length > 0) prontos.push(this.dados.join("\n"));
+      if (!this.descartando && this.dados.length > 0) prontos.push(this.dados.join("\n"));
       this.dados = [];
+      this.tamanhoDados = 0;
+      this.descartando = false;
       return;
     }
+    if (this.descartando) return;
     if (linha.startsWith(":")) return;
     const doisPontos = linha.indexOf(":");
     const campo = doisPontos === -1 ? linha : linha.slice(0, doisPontos);
     if (campo !== "data") return;
     let valor = doisPontos === -1 ? "" : linha.slice(doisPontos + 1);
     if (valor.startsWith(" ")) valor = valor.slice(1);
+    this.tamanhoDados += valor.length;
+    if (this.tamanhoDados > MAX_FRAME) {
+      this.descartarFrame();
+      return;
+    }
     this.dados.push(valor);
   }
 }

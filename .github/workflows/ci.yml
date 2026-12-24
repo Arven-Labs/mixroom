@@ -125,11 +125,12 @@ jobs:
       - name: Types
         run: npm run typecheck
 
-      - name: Audit (dependencies)
-        run: npm audit --audit-level=high
-
       - name: Tests
         run: npm test
 
       - name: Build
         run: npm run build
+
+      # Depois dos testes, como no job Python: aviso novo de dependência não esconde falha deles.
+      - name: Audit (dependencies)
+        run: npm audit --audit-level=high

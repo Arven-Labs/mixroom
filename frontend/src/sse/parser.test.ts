@@ -56,4 +56,20 @@ describe("SseParser", () => {
     expect(parser.push("\n")).toEqual([]);
     expect(parser.push("\n")).toEqual(["sem-fim"]);
   });
+
+  it("descarta linha gigante e retoma no frame seguinte", () => {
+    const parser = new SseParser();
+
+    expect(parser.push(`data: ${"x".repeat(70_000)}\n\n`)).toEqual([]);
+    expect(parser.push("data: ok\n\n")).toEqual(["ok"]);
+  });
+
+  it("descarta frame cujos data passam de 1 MiB e retoma depois da linha em branco", () => {
+    const parser = new SseParser();
+    const linha = `data: ${"x".repeat(65_000)}\n`;
+
+    expect(parser.push(linha.repeat(17))).toEqual([]);
+    expect(parser.push("\n")).toEqual([]);
+    expect(parser.push("data: ok\n\n")).toEqual(["ok"]);
+  });
 });

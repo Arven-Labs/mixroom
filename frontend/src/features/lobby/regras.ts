@@ -1,6 +1,13 @@
 /** Transição pura do estado da tela do lobby: nada de React, DOM nem `fetch` aqui. */
 
-import type { AssentoDoLobby, Falha, Lobby, Motivo } from "./tipos";
+import {
+  MAX_JOGADORES_NO_LOBBY,
+  type AssentoDoLobby,
+  type ErroTerminal,
+  type Falha,
+  type Lobby,
+  type Motivo,
+} from "./tipos";
 
 export type Fase = "conectando" | "aberto" | "reconectando" | "encerrado" | "erro";
 
@@ -9,7 +16,7 @@ export interface EstadoDoLobby {
   lobby: Lobby | null;
   motivo: Motivo | null;
   retryAfterSegundos: number | null;
-  erro: "nao_encontrado" | "sessao" | "generico" | null;
+  erro: ErroTerminal | null;
   tentativa: number;
 }
 
@@ -35,6 +42,8 @@ export const ESTADO_INICIAL: EstadoDoLobby = {
 
 const BASE_MS = 1000;
 const TETO_BASE_MS = 30_000;
+// Atraso máximo aceito por navegadores/Node (temporizador com sinal de 32 bits).
+const TETO_TIMER_MS = 2_147_483_647;
 
 function esperaDeBackoff(tentativa: number, aleatorio: () => number): number {
   const base = Math.min(BASE_MS * 2 ** Math.max(tentativa - 1, 0), TETO_BASE_MS);
@@ -120,7 +129,10 @@ export function transicao(
             erro: null,
             tentativa,
           },
-          acao: { tipo: "aguardar", ms: retryAfterSegundos * 1000 },
+          acao: {
+            tipo: "aguardar",
+            ms: Math.min(retryAfterSegundos * 1000, TETO_TIMER_MS),
+          },
         };
       }
       return {
@@ -160,6 +172,7 @@ function ehLobby(valor: unknown): valor is Lobby {
     typeof valor.created_by === "string" &&
     typeof valor.created_at === "string" &&
     Array.isArray(valor.seats) &&
+    valor.seats.length <= MAX_JOGADORES_NO_LOBBY &&
     valor.seats.every(ehAssento)
   );
 }

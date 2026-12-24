@@ -64,6 +64,18 @@ describe("rotas", () => {
     expect(fetchFalso).toHaveBeenCalledTimes(1);
     expect(fetchFalso.mock.calls[0]?.[0]).toBe(`/api/lobbies/${UUID_LOBBY}/events/`);
   });
+
+  it("normaliza UUID em maiúsculas ao chamar a API", async () => {
+    vi.useFakeTimers();
+    const stream = criarStreamSse();
+    const fetchFalso = prepararFetch();
+    fetchFalso.mockResolvedValueOnce(stream.resposta);
+
+    abrirNaRota(`/lobbies/${UUID_LOBBY.toUpperCase()}`);
+    await avancar();
+
+    expect(fetchFalso.mock.calls[0]?.[0]).toBe(`/api/lobbies/${UUID_LOBBY}/events/`);
+  });
 });
 
 describe("LobbyPage", () => {
@@ -127,6 +139,32 @@ describe("LobbyPage", () => {
     ).toHaveLength(0);
   });
 
+  it("aplica snapshots na ordem com frame partido e comentário ping", async () => {
+    vi.useFakeTimers();
+    const stream = criarStreamSse();
+    const fetchFalso = prepararFetch();
+    fetchFalso.mockResolvedValueOnce(stream.resposta);
+
+    abrirNaRota(`/lobbies/${UUID_LOBBY}`);
+    await avancar();
+
+    const primeiro = eventoSse({ lobby: lobby() });
+    const segundo = eventoSse({
+      lobby: lobby({ seats: [assento(MEMBRO_1, { ready: true, team: 1 })] }),
+    });
+    const corte = segundo.indexOf('"id"');
+    expect(corte).toBeGreaterThan(0);
+    await enviar(stream, `: ping\n\n${primeiro}${segundo.slice(0, corte)}`);
+
+    expect(screen.getByText("1/10 jogadores")).toBeInTheDocument();
+    expect(screen.queryByText("Pronto")).not.toBeInTheDocument();
+
+    await enviar(stream, segundo.slice(corte));
+
+    expect(screen.getByText("Pronto")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Time 1" })).toBeInTheDocument();
+  });
+
   it("fecha a tela com lobby null e não reconecta", async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, "random").mockReturnValue(0);
@@ -143,6 +181,7 @@ describe("LobbyPage", () => {
 
     expect(screen.getByText("Lobby encerrado.")).toBeInTheDocument();
     expect(screen.queryByText("1/10 jogadores")).not.toBeInTheDocument();
+    expect(stream.foiCancelado()).toBe(true);
     await avancar(60_000);
     expect(fetchFalso).toHaveBeenCalledTimes(1);
   });
@@ -352,6 +391,70 @@ describe("LobbyPage", () => {
     expect(fetchFalso).toHaveBeenCalledTimes(2);
   });
 
+  it("erro no meio do stream mantém o snapshot, mostra sem conexão e reconecta", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const primeiro = criarStreamSse();
+    const segundo = criarStreamSse();
+    const fetchFalso = prepararFetch();
+    fetchFalso.mockResolvedValueOnce(primeiro.resposta).mockResolvedValueOnce(segundo.resposta);
+
+    abrirNaRota(`/lobbies/${UUID_LOBBY}`);
+    await avancar();
+    await enviar(
+      primeiro,
+      eventoSse({ lobby: lobby({ seats: [assento(MEMBRO_1, { ready: true, team: 1 })] }) }),
+    );
+    expect(screen.getByText("Pronto")).toBeInTheDocument();
+
+    await act(async () => {
+      primeiro.falhar(new TypeError("stream caiu"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(screen.getByText("Sem conexão com o servidor. Tentando de novo…")).toBeInTheDocument();
+    expect(screen.getByText("Pronto")).toBeInTheDocument();
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    await avancar(999);
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    await avancar(1);
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
+  });
+
+  it("429 sem code conhecido mostra mensagem genérica e reconecta com backoff", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const stream = criarStreamSse();
+    const fetchFalso = prepararFetch();
+    fetchFalso
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      .mockResolvedValueOnce(stream.resposta);
+
+    abrirNaRota(`/lobbies/${UUID_LOBBY}`);
+    await avancar();
+
+    expect(
+      screen.getByText("Não foi possível conectar ao lobby. Tentando de novo…"),
+    ).toBeInTheDocument();
+    await avancar(999);
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    await avancar(1);
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
+  });
+
+  it("outro 4xx mostra erro genérico e para", async () => {
+    vi.useFakeTimers();
+    const fetchFalso = prepararFetch();
+    fetchFalso.mockResolvedValueOnce(respostaJson(400, { code: "invalid_request" }));
+
+    abrirNaRota(`/lobbies/${UUID_LOBBY}`);
+    await avancar();
+
+    expect(screen.getByText("Não foi possível carregar o lobby.")).toBeInTheDocument();
+    await avancar(60_000);
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
   it("desmontar durante um fetch em voo aborta o pedido", async () => {
     vi.useFakeTimers();
     const fetchFalso = prepararFetch();
@@ -374,6 +477,24 @@ describe("LobbyPage", () => {
     await avancar();
 
     expect(sinal?.aborted).toBe(true);
+  });
+
+  it("desmontar com stream aberto cancela a leitura", async () => {
+    vi.useFakeTimers();
+    const stream = criarStreamSse();
+    const fetchFalso = prepararFetch();
+    fetchFalso.mockResolvedValueOnce(stream.resposta);
+
+    const { unmount } = abrirNaRota(`/lobbies/${UUID_LOBBY}`);
+    await avancar();
+    await enviar(stream, eventoSse({ lobby: lobby() }));
+    expect(screen.getByText("1/10 jogadores")).toBeInTheDocument();
+    expect(stream.foiCancelado()).toBe(false);
+
+    unmount();
+    await avancar();
+
+    expect(stream.foiCancelado()).toBe(true);
   });
 
   it("desmontar com reconexão agendada limpa o timer e não faz novo fetch", async () => {

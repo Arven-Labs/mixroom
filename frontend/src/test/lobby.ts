@@ -4,6 +4,7 @@ export const UUID_LOBBY = "11111111-2222-4333-8444-555555555555";
 export const UUID_COMUNIDADE = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 export const MEMBRO_1 = "aaaaaaaa-0000-4000-8000-000000000001";
 export const MEMBRO_2 = "aaaaaaaa-0000-4000-8000-000000000002";
+export const MEMBRO_3 = "aaaaaaaa-0000-4000-8000-000000000003";
 
 export function assento(
   member_id: string,
@@ -34,14 +35,20 @@ export interface StreamSseDeTeste {
   enviar: (texto: string) => void;
   enviarBytes: (bytes: Uint8Array) => void;
   fechar: () => void;
+  falhar: (erro: unknown) => void;
+  foiCancelado: () => boolean;
 }
 
 export function criarStreamSse(): StreamSseDeTeste {
   let controlador: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let cancelou = false;
   const codificador = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     start(ctrl) {
       controlador = ctrl;
+    },
+    cancel() {
+      cancelou = true;
     },
   });
   const resposta = new Response(stream, {
@@ -64,6 +71,12 @@ export function criarStreamSse(): StreamSseDeTeste {
     },
     fechar() {
       comControle().close();
+    },
+    falhar(erro) {
+      comControle().error(erro);
+    },
+    foiCancelado() {
+      return cancelou;
     },
   };
 }

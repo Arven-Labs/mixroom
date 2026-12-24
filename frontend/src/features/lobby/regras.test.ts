@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MEMBRO_1, MEMBRO_2, assento, lobby } from "../../test/lobby";
+import { MEMBRO_1, MEMBRO_2, MEMBRO_3, assento, lobby } from "../../test/lobby";
 import {
   ESTADO_INICIAL,
   interpretarEventoDoLobby,
@@ -8,6 +8,7 @@ import {
   type EstadoDoLobby,
   type Evento,
 } from "./regras";
+import { MAX_JOGADORES_NO_LOBBY } from "./tipos";
 
 function estado(sobrescritas: Partial<EstadoDoLobby> = {}): EstadoDoLobby {
   return { ...ESTADO_INICIAL, ...sobrescritas };
@@ -19,7 +20,7 @@ describe("interpretarEventoDoLobby", () => {
       seats: [
         assento(MEMBRO_1),
         assento(MEMBRO_2, { ready: true, team: 2 }),
-        assento(MEMBRO_1, { team: 1 }),
+        assento(MEMBRO_3, { team: 1 }),
       ],
     });
 
@@ -27,6 +28,22 @@ describe("interpretarEventoDoLobby", () => {
       tipo: "snapshot",
       lobby: valor,
     });
+  });
+
+  it("aceita 10 assentos e recusa 11", () => {
+    const base = lobby();
+    const assentos = (quantidade: number) =>
+      Array.from({ length: quantidade }, (_, i) => assento(`membro-${i}`));
+
+    const dez = interpretarEventoDoLobby(
+      JSON.stringify({ lobby: { ...base, seats: assentos(MAX_JOGADORES_NO_LOBBY) } }),
+    );
+    const onze = interpretarEventoDoLobby(
+      JSON.stringify({ lobby: { ...base, seats: assentos(MAX_JOGADORES_NO_LOBBY + 1) } }),
+    );
+
+    expect(dez?.tipo).toBe("snapshot");
+    expect(onze).toBeNull();
   });
 
   it("lê lobby null como encerramento", () => {
@@ -59,7 +76,13 @@ describe("interpretarEventoDoLobby", () => {
 describe("transicao", () => {
   it("abre a tela e zera a tentativa quando chega um snapshot", () => {
     const valor = lobby();
-    const resultado = transicao(estado(), { tipo: "snapshot", lobby: valor }, () => 0);
+    const antes = estado({
+      fase: "reconectando",
+      motivo: "rede",
+      retryAfterSegundos: 5,
+      tentativa: 3,
+    });
+    const resultado = transicao(antes, { tipo: "snapshot", lobby: valor }, () => 0);
 
     expect(resultado.acao).toEqual({ tipo: "seguir" });
     expect(resultado.estado).toEqual({
@@ -72,7 +95,7 @@ describe("transicao", () => {
     });
   });
 
-  it("o snapshot seguinte substitui o lobby e limpa motivo, espera e erro", () => {
+  it("o snapshot seguinte substitui o lobby e limpa motivo e espera", () => {
     const antigo = lobby();
     const novo = lobby({ created_by: MEMBRO_2, seats: [assento(MEMBRO_2)] });
     const antes = estado({
@@ -195,6 +218,19 @@ describe("transicao", () => {
     expect(resultado.estado.motivo).toBe("throttled");
     expect(resultado.estado.retryAfterSegundos).toBe(7);
     expect(resultado.estado.lobby).toEqual(lobby());
+  });
+
+  it("limita o atraso do Retry-After ao teto do temporizador", () => {
+    const resultado = transicao(
+      estado({ fase: "aberto", lobby: lobby() }),
+      {
+        tipo: "falha",
+        falha: { tipo: "aguardar", motivo: "throttled", retryAfterSegundos: 2_147_484 },
+      },
+      () => 0,
+    );
+
+    expect(resultado.acao).toEqual({ tipo: "aguardar", ms: 2_147_483_647 });
   });
 
   it("throttled sem Retry-After cai no backoff normal", () => {

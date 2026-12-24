@@ -1,6 +1,11 @@
 /** Tela do lobby: só apresentação; o estado vem de `useLobby`. */
 
-import type { AssentoDoLobby, ErroTerminal, Lobby } from "./tipos";
+import {
+  MAX_JOGADORES_NO_LOBBY,
+  type AssentoDoLobby,
+  type ErroTerminal,
+  type Lobby,
+} from "./tipos";
 import type { EstadoDoLobby } from "./regras";
 import { useLobby } from "./useLobby";
 
@@ -86,7 +91,9 @@ function Quadro({ lobby }: { lobby: Lobby }) {
 
   return (
     <>
-      <p className="contagem">{lobby.seats.length}/10 jogadores</p>
+      <p className="contagem">
+        {lobby.seats.length}/{MAX_JOGADORES_NO_LOBBY} jogadores
+      </p>
       <div className="quadro">
         <Time titulo="Sem time" assentos={semTime} createdBy={lobby.created_by} />
         <Time titulo="Time 1" assentos={time1} createdBy={lobby.created_by} />
