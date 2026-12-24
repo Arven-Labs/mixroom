@@ -1,0 +1,33 @@
+/** Formato do lobby no contrato da API (`LobbySerializer`/`SeatSerializer`). */
+
+/** Espelha `MAX_SEATS` de `backend/apps/lobbies/rules.py` (contrato do lobby). */
+export const MAX_JOGADORES_NO_LOBBY = 10;
+
+export interface AssentoDoLobby {
+  member_id: string;
+  ready: boolean;
+  team: 1 | 2 | null;
+  joined_at: string;
+}
+
+export interface Lobby {
+  id: string;
+  community_id: string;
+  created_by: string;
+  created_at: string;
+  seats: AssentoDoLobby[];
+}
+
+export type ErroTerminal = "nao_encontrado" | "sessao" | "generico";
+
+export type Motivo =
+  | "throttled"
+  | "cota"
+  | "indisponivel"
+  | "rede"
+  | "servidor"
+  | "outro";
+
+export type Falha =
+  | { tipo: "terminal"; codigo: ErroTerminal }
+  | { tipo: "aguardar"; motivo: Motivo; retryAfterSegundos: number | null };
