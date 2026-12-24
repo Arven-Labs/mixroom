@@ -15,6 +15,7 @@ from typing import Any, cast
 import pytest
 from asgiref.sync import sync_to_async
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest, HttpResponseBase, StreamingHttpResponse
 from django.test import AsyncClient
@@ -1903,10 +1904,13 @@ def test_default_events_rate_is_30_per_minute(
     run(scenario)
 
 
+@pytest.mark.django_db
 def test_a_rate_without_attempts_is_a_configuration_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setitem(api_settings.DEFAULT_THROTTLE_RATES, "lobby_events", "0/min")
+    request = HttpRequest()
+    request.user = AnonymousUser()
 
     with pytest.raises(ImproperlyConfigured):
-        ScopedRateThrottle().allow_for(HttpRequest(), "lobby_events")
+        ScopedRateThrottle().allow_for(request, "lobby_events")
