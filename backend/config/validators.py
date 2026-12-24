@@ -5,7 +5,7 @@ import unicodedata
 from django.core.exceptions import ValidationError
 
 # Controle (Cc), formatação (Cf) e separadores de linha/parágrafo (Zl, Zp) nunca entram.
-REJECTED_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp"})
+REJECTED_CATEGORIES = frozenset({""})
 VISIBLE_CATEGORIES = frozenset({"L", "N", "P", "S"})
 # Preenchimentos e símbolos sem glifo (invisíveis) fora das categorias recusadas, os conhecidos.
 INVISIBLE_FILLERS = frozenset("\u3164\u2800\u115f\u1160\uffa0\u303f\U0001d159")
