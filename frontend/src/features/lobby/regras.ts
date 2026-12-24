@@ -55,7 +55,7 @@ export function transicao(
   evento: Evento,
   aleatorio: () => number = Math.random,
 ): { estado: EstadoDoLobby; acao: Acao } {
-  if (estado.fase === "encerrado" || estado.fase === "erro") {
+  if (estado.fase === "encerrado") {
     return { estado, acao: { tipo: "parar" } };
   }
 
