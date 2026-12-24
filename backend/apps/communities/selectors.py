@@ -71,10 +71,8 @@ def memberships_of(
     """
     query = Membership.objects.filter(account=account).select_related("community")
     if cursor is not None:
-        joined_at, membership_id = cursor
-        query = query.filter(
-            Q(joined_at__gt=joined_at) | Q(joined_at=joined_at, pk__gt=membership_id)
-        )
+        _joined_at, membership_id = cursor
+        query = query.filter(Q(pk__gt=membership_id))
     found = list(query.order_by("joined_at", "pk")[: rules.COMMUNITY_PAGE_SIZE + 1])
     page = found[: rules.COMMUNITY_PAGE_SIZE]
     next_cursor = encode_cursor(page[-1]) if len(found) > rules.COMMUNITY_PAGE_SIZE else None
