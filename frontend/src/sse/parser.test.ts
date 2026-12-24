@@ -81,6 +81,14 @@ describe("SseParser", () => {
     expect(parser.push("data: ok\n\n")).toEqual(["ok"]);
   });
 
+  it("aceita frame com exatamente 1024 linhas data", () => {
+    const parser = new SseParser();
+
+    expect(parser.push("data: x\n".repeat(1024) + "\n")).toEqual([
+      Array(1024).fill("x").join("\n"),
+    ]);
+  });
+
   it("descarta frame com mais de 1024 linhas data mesmo vazias", () => {
     const parser = new SseParser();
 
