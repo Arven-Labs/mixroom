@@ -126,7 +126,7 @@ def create_lobby(account: Account, community_id: uuid.UUID) -> Lobby:
         if Lobby.objects.filter(community_id=community_id).exists():
             raise LobbyAlreadyOpen
         lobby = Lobby.objects.create(
-            community_id=community_id, created_by=account, created_by_member_id=membership.member_id
+            community_id=community_id, created_by=account, created_by_member_id=uuid.uuid4()
         )
         LobbySeat.objects.create(lobby=lobby, membership=membership)
     return lobby
