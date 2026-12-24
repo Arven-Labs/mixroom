@@ -27,11 +27,13 @@ def _secret_with_distinct_characters(count: int, length: int) -> str:
     return "".join(picked[index % count] for index in range(length))
 
 
-# Chaves geradas em tempo de execução: nenhum literal de chave válida fica no repositório.
+# Chaves geradas em tempo de execução: nenhum literal de chave aceita em produção fica no
+# repositório.
 VALID_SECRET = secrets.token_urlsafe(48)
 TOO_SHORT_SECRET = _secret_with_distinct_characters(count=5, length=49)
 FOUR_DISTINCT_SECRET = _secret_with_distinct_characters(count=4, length=50)
 FIVE_DISTINCT_SECRET = _secret_with_distinct_characters(count=5, length=50)
+# Chave pública antiga do CI/testes, recusada pela denylist do prod.py.
 OLD_PUBLIC_TEST_SECRET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"
 VALID_HOSTS = "exemplo.test"
 
