@@ -63,7 +63,7 @@ SECRET_KEY = _secret_key()
 ALLOWED_HOSTS = _allowed_hosts()
 
 SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = False
 # Prazo de sessão: 24 h desde a última gravação da sessão. `SESSION_SAVE_EVERY_REQUEST = False`
 # evita adiar a cada requisição; login e qualquer escrita na sessão reancoram, e logout faz flush
 # (encerra a sessão). Um teto absoluto desde o login, se for preciso, entra com o login real (P-01):
