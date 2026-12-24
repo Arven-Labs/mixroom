@@ -8,7 +8,8 @@ checagem: só o mesmo par escopo+conta serializa, por microssegundos. O `atomic`
 throttle termina antes da view, então a trava não se sobrepõe à da comunidade; se o
 P-14 ligar ATOMIC_REQUESTS, ela fica até o fim do request (pela leitura do fluxo, sem
 ciclo, mas serializando o mesmo par; não medido). Banco fora vira 500, sem burlar o
-limite.
+limite. A view do SSE (função async fora do DRF, P-42 d) usa `allow_for` com a conta
+já resolvida em `request.user`.
 
 Premissa de banco: READ COMMITTED (padrão do Postgres). O
 `select_for_update().get_or_create()` mantém a trava também no `get()` de retry após
@@ -17,7 +18,11 @@ commitou; sob REPEATABLE READ/SERIALIZABLE o primeiro pedido concorrente de uma 
 nova pode falhar (revisar no P-14 se o isolamento mudar).
 """
 
+from typing import cast
+
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.http import HttpRequest
 from rest_framework.request import Request
 from rest_framework.throttling import ScopedRateThrottle as DRFScopedRateThrottle
 from rest_framework.views import APIView
@@ -29,7 +34,8 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
     """Taxas do DRF com o histórico no banco; a chave persistida é montada aqui.
 
     Herda `scope_attr`, `get_rate`, `parse_rate`, `get_ident` e `timer` do DRF
-    (`djangorestframework==3.18.3`).
+    (`djangorestframework==3.18.3`). O `allow_for` atende também quem está fora do DRF:
+    o SSE recebe um `HttpRequest` com `request.user` já resolvido por `auser()`.
     """
 
     duration: int
@@ -37,16 +43,21 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
     now: float
     num_requests: int
 
-    def get_cache_key(self, request: Request, view: APIView) -> str | None:
+    def get_cache_key(
+        self, request: Request | HttpRequest, view: object | None = None
+    ) -> str | None:
         """Chave persistida (schema): mudar o formato zera os contadores existentes."""
         if request.user and request.user.is_authenticated:
             ident: object = request.user.pk
         else:
-            ident = self.get_ident(request)
+            ident = self.get_ident(cast(Request, request))
         return f"throttle_{self.scope}_{ident}"
 
     def allow_request(self, request: Request, view: APIView) -> bool:
-        scope = getattr(view, self.scope_attr, None)
+        return self.allow_for(request, cast(str | None, getattr(view, self.scope_attr, None)))
+
+    def allow_for(self, request: Request | HttpRequest, scope: str | None) -> bool:
+        """Aceita ou recusa uma tentativa no escopo dado; sem escopo ou taxa, aceita."""
         if not scope:
             return True
         self.scope = scope
@@ -57,7 +68,9 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
         limit, duration = self.parse_rate(rate)
         if limit is None or duration is None:
             return True
-        key = self.get_cache_key(request, view)
+        if limit < 1:
+            raise ImproperlyConfigured(f"taxa sem nenhuma tentativa permitida: {rate!r}")
+        key = self.get_cache_key(request)
         if key is None:
             return True
         self.duration = duration
@@ -75,7 +88,7 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
         return True
 
     def wait(self) -> float | None:
-        """Segundos até a próxima vaga abrir; válido depois de `allow_request` recusar.
+        """Segundos até a próxima vaga abrir; válido depois de `allow_for` recusar.
 
         Com mais hits que `num_requests` (teto reduzido), conta a partir do índice
         `len - num_requests` para saber quando a contagem volta a caber no teto.

@@ -1,6 +1,7 @@
 """Lobby. A sessão e o CSRF vêm dos padrões do `REST_FRAMEWORK`."""
 
 import asyncio
+import math
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -124,6 +125,18 @@ class CloseView(LobbyActionView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+def _throttle_events(request: HttpRequest) -> float | None:
+    """Segundos até a próxima vaga se a tentativa SSE for recusada; None se aceita."""
+    try:
+        throttle = ScopedRateThrottle()
+        if throttle.allow_for(request, "lobby_events"):
+            return None
+        return throttle.wait()
+    finally:
+        # O SSE é longo: fecha a conexão da tentativa para devolvê-la ao pool.
+        connection.close()
+
+
 def _authorize_events(account: Account, lobby_id: uuid.UUID) -> uuid.UUID | None:
     try:
         community_id = selectors.community_of_lobby(lobby_id)
@@ -177,6 +190,14 @@ async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
     if not user.is_authenticated:
         return JsonResponse({"code": "not_authenticated"}, status=403)
     account = user
+    # O throttle lê `request.user` no thread síncrono: aponta para a conta que `auser()` já
+    # resolveu, sem recarregar a sessão pelo lazy do middleware.
+    request.user = account
+    wait = await sync_to_async(_throttle_events, thread_sensitive=True)(request)
+    if wait is not None:
+        refused = JsonResponse({"code": "throttled"}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        refused["Retry-After"] = f"{math.ceil(wait)}"
+        return refused
     community_id = await _authorized_community(account, lobby_id)
     if community_id is None:
         return JsonResponse({"code": "not_found"}, status=404)
