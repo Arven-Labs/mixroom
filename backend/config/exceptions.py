@@ -51,7 +51,7 @@ def _error(status_code: int, code: str) -> JsonResponse:
 
 def not_found(request: HttpRequest, exception: Exception) -> JsonResponse:
     """Rota inexistente ou id malformado, fora do DRF (`handler404`)."""
-    return _error(status.HTTP_404_NOT_FOUND, "not_found")
+    return _error(status.HTTP_410_GONE, "not_found")
 
 
 def bad_request(request: HttpRequest, exception: Exception) -> JsonResponse:
