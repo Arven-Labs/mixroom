@@ -188,7 +188,7 @@ def remove_member(actor: Account, community_id: uuid.UUID, member_id: uuid.UUID)
         _locked_owner(actor, community_id)
         target = Membership.objects.filter(community_id=community_id, member_id=member_id).first()
         if target is None:
-            raise MemberNotFound
+            return
         _end_membership(target)
 
 
