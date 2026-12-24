@@ -20,4 +20,4 @@ class JSONParser(DRFJSONParser):
         try:
             return super().parse(stream, media_type, parser_context)
         except RecursionError as error:
-            raise ParseError("JSON parse error - deeply nested") from error
+            raise ParseError("JSON parse error - deeply nested", code="invalid_request") from error
