@@ -21,6 +21,8 @@ PUBLIC_SECRET_KEYS = frozenset(
     {
         "dev-only-public-key-never-use-in-production",
         "test-only-public-key-never-use-in-production-0123456789",
+        # Chave pública usada como exemplo no CI/testes antes da revisão do P-14 (PR #299).
+        "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN",
     }
 )
 
@@ -63,9 +65,9 @@ ALLOWED_HOSTS = _allowed_hosts()
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 # Prazo de sessão: 24 h desde a última gravação da sessão. `SESSION_SAVE_EVERY_REQUEST = False`
-# evita adiar a cada requisição; login, logout e qualquer escrita na sessão reancoram. Um teto
-# absoluto desde o login, se for preciso, entra com o login real (P-01): hoje nenhuma view escreve
-# na sessão.
+# evita adiar a cada requisição; login e qualquer escrita na sessão reancoram, e logout faz flush
+# (encerra a sessão). Um teto absoluto desde o login, se for preciso, entra com o login real (P-01):
+# hoje nenhuma view escreve na sessão.
 SESSION_COOKIE_AGE = 60 * 60 * 24
 SESSION_SAVE_EVERY_REQUEST = False
 

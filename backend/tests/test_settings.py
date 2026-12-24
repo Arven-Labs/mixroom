@@ -32,6 +32,7 @@ VALID_SECRET = secrets.token_urlsafe(48)
 TOO_SHORT_SECRET = _secret_with_distinct_characters(count=5, length=49)
 FOUR_DISTINCT_SECRET = _secret_with_distinct_characters(count=4, length=50)
 FIVE_DISTINCT_SECRET = _secret_with_distinct_characters(count=5, length=50)
+OLD_PUBLIC_TEST_SECRET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"
 VALID_HOSTS = "exemplo.test"
 
 MISSING_SECRET_MESSAGE = "Defina DJANGO_SECRET_KEY (obrigatória em produção)."
@@ -128,6 +129,7 @@ def test_django_insecure_prefix_in_the_middle_is_accepted(
         (f"{test_settings.SECRET_KEY}\n", VALID_HOSTS, WHITESPACE_SECRET_MESSAGE),
         (dev_settings.SECRET_KEY, VALID_HOSTS, PUBLIC_SECRET_MESSAGE),
         (test_settings.SECRET_KEY, VALID_HOSTS, PUBLIC_SECRET_MESSAGE),
+        (OLD_PUBLIC_TEST_SECRET, VALID_HOSTS, PUBLIC_SECRET_MESSAGE),
         (TOO_SHORT_SECRET, VALID_HOSTS, WEAK_SECRET_MESSAGE),
         (FOUR_DISTINCT_SECRET, VALID_HOSTS, WEAK_SECRET_MESSAGE),
         ("a" * 50, VALID_HOSTS, WEAK_SECRET_MESSAGE),
