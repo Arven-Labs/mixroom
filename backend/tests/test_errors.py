@@ -1,5 +1,6 @@
 """Erros que não saem do DRF também saem como `{"code": ...}` (P-22)."""
 
+import re
 import uuid
 from collections.abc import Callable
 
@@ -8,6 +9,7 @@ from django.test import override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Account
+from apps.throttling.models import ThrottleHistory
 
 pytestmark = pytest.mark.django_db
 
@@ -29,7 +31,7 @@ def test_unknown_route_and_malformed_id_are_json_not_found(
 ) -> None:
     ana = client_for(make_account("ana"))
 
-    for path in ("/api/nao-existe/", f"{URL}nao-e-uuid/"):
+    for path in ("/api/nao-existe/", f"{URL}nao-e-uuid/", "/fora-da-api/"):
         response = ana.get(path)
         assert (response.status_code, response.get("Content-Type")) == (404, "application/json")
         assert response.json() == {"code": "not_found"}
@@ -78,6 +80,21 @@ def test_deeply_nested_json_is_a_parse_error_on_post_and_put(
     }
 
 
+def test_deep_json_is_not_counted_on_post_and_is_counted_on_put(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    client = playing(client_for(ana))
+    ready = f"/api/lobbies/{uuid.uuid4()}/ready/"
+
+    assert client.post(URL, DEEP_JSON, content_type="application/json").status_code == 400
+    assert not ThrottleHistory.objects.filter(key=f"throttle_community_create_{ana.pk}").exists()
+
+    assert client.put(ready, DEEP_JSON, content_type="application/json").status_code == 400
+    row = ThrottleHistory.objects.get(key=f"throttle_lobby_action_{ana.pk}")
+    assert len(row.hits) == 1
+
+
 @override_settings(DATA_UPLOAD_MAX_MEMORY_SIZE=64)
 def test_a_body_above_the_django_limit_is_a_json_bad_request(
     make_account: MakeAccount, client_for: ClientFor
@@ -88,6 +105,46 @@ def test_a_body_above_the_django_limit_is_a_json_bad_request(
 
     assert (response.status_code, response.get("Content-Type")) == (400, "application/json")
     assert response.json() == {"code": "bad_request"}
+    assert response.headers.get("Cache-Control") == "no-store"
+
+
+def test_an_invalid_host_is_a_json_bad_request(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = playing(client_for(make_account("ana")))
+
+    response = ana.get(URL, HTTP_HOST="invalido.test")
+
+    assert (response.status_code, response.get("Content-Type")) == (400, "application/json")
+    assert response.json() == {"code": "bad_request"}
+    assert response.headers.get("Cache-Control") == "no-store"
+
+
+def test_a_permission_denied_outside_drf_is_json(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = client_for(make_account("ana"))
+
+    with override_settings(DISALLOWED_USER_AGENTS=[re.compile("agente-ruim")]):
+        response = ana.get(URL, HTTP_USER_AGENT="agente-ruim")
+
+    assert (response.status_code, response.get("Content-Type")) == (403, "application/json")
+    assert response.json() == {"code": "permission_denied"}
+    assert response.headers.get("Cache-Control") == "no-store"
+
+
+def test_a_csrf_failure_on_the_raw_view_is_json_permission_denied(
+    make_account: MakeAccount,
+) -> None:
+    ana = make_account("ana")
+    client = APIClient(enforce_csrf_checks=True)
+    client.force_login(ana)
+
+    response = client.post(f"/api/lobbies/{uuid.uuid4()}/events/")
+
+    assert (response.status_code, response.get("Content-Type")) == (403, "application/json")
+    assert response.json() == {"code": "permission_denied"}
+    assert response.headers.get("Cache-Control") == "no-store"
 
 
 def test_an_unhandled_error_is_a_json_internal_error(
