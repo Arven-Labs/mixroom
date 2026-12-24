@@ -98,7 +98,7 @@ export class SseParser {
     let valor = doisPontos === -1 ? "" : linha.slice(doisPontos + 1);
     if (valor.startsWith(" ")) valor = valor.slice(1);
     this.tamanhoDados += valor.length + 1;
-    if (this.tamanhoDados > MAX_FRAME || this.dados.length >= MAX_LINHAS_DATA) {
+    if (this.tamanhoDados > MAX_FRAME || this.dados.length > MAX_LINHAS_DATA) {
       this.descartarFrame();
       return;
     }
