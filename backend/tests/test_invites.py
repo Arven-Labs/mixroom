@@ -830,14 +830,14 @@ def test_redeeming_while_a_member_is_removed_does_not_deadlock_on_the_account(
     owner = owned(dona, "Comunidade")
     _, code = services.create_invite(owner, 10, 7)
     bia = make_account("bia")
-    Membership.objects.create(
+    membership = Membership.objects.create(
         community=owner.community, account=bia, role=Role.MEMBER, member_id=uuid.uuid4()
     )
 
     waited, outcomes = concurrency.behind_the_community_lock(
         owner.community_id,
         lambda: services.redeem_invite(bia, code),
-        lambda: services.remove_member(dona, owner.community_id, bia.pk),
+        lambda: services.remove_member(dona, owner.community_id, membership.member_id),
     )
 
     assert (waited, outcomes) == (True, ["ok"])
