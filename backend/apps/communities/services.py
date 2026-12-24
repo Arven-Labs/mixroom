@@ -222,6 +222,8 @@ def redeem_invite(account: Account, code: str) -> Membership:
             raise InviteNotFound
         community = lock_community(invite.community_id)
         membership = selectors.membership_in(account, community.pk)
+        if not rules.can_be_in_community(Membership.objects.filter(account=account).count()):
+            raise CommunityLimitReached
         if membership is not None:
             return membership
         banned = FormerMember.objects.filter(
@@ -235,8 +237,6 @@ def redeem_invite(account: Account, code: str) -> Membership:
             raise InviteExpired
         if rules.is_used_up(invite.uses, invite.max_uses):
             raise InviteExhausted
-        if not rules.can_be_in_community(Membership.objects.filter(account=account).count()):
-            raise CommunityLimitReached
         if not rules.has_room(Membership.objects.filter(community=community).count()):
             raise CommunityFull
         membership = Membership.objects.create(
