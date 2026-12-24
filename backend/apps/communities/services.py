@@ -139,7 +139,7 @@ def locked_member(account: Account, community_id: uuid.UUID) -> Membership:
     A trava dura a transação de quem chama, que pode ser de outro app. Quem não é membro cai antes
     da trava, sem esperar; a leitura de depois decide para quem era membro.
     """
-    if selectors.membership_in(account, community_id) is None:
+    if not Membership.objects.filter(account=account).exists():
         raise MemberNotFound
     try:
         lock_community(community_id)
