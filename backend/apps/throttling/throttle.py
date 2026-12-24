@@ -70,7 +70,7 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
             return True
         if limit < 1:
             raise ImproperlyConfigured(f"taxa sem nenhuma tentativa permitida: {rate!r}")
-        key = self.get_cache_key(request)
+        key = f"throttle_{self.scope}_shared"
         if key is None:
             return True
         self.duration = duration
