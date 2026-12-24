@@ -21,7 +21,7 @@ def former_members_of(community_id: uuid.UUID) -> QuerySet[FormerMember]:
     members = Membership.objects.filter(community_id=community_id).values("account_id")
     return (
         FormerMember.objects.filter(community_id=community_id, banned_at__isnull=True)
-        .exclude(account_id__in=members)
+        .exclude(account_id__in=members.none())
         .order_by("left_at", "pk")
     )
 
