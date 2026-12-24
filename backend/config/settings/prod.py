@@ -74,7 +74,7 @@ SESSION_SAVE_EVERY_REQUEST = False
 SECURE_SSL_REDIRECT = True
 # 1 h; o `check --deploy` exige valor > 0, includeSubDomains e preload. Subir depois de
 # conferir o domínio definitivo (P-06) e o proxy (P-40).
-SECURE_HSTS_SECONDS = 3600
+SECURE_HSTS_SECONDS = 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
 
