@@ -20,18 +20,29 @@ def encode_cursor(match: Match) -> str:
 
 
 def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
+    """Lê o token opaco que `encode_cursor` emitiu; só a forma canônica vale.
+
+    O token não é assinado: é só uma posição no histórico. A view já conferiu a pertença antes.
+    """
     if not token or len(token) > rules.HISTORY_CURSOR_MAX_LENGTH:
         raise InvalidCursor
     try:
         raw = base64.b64decode(token + "=" * (-len(token) % 4), altchars=b"-_", validate=True)
+        canonical = base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii") == token
         started_text, match_text = raw.decode("utf-8").split("|")
-        started_at = datetime.fromisoformat(started_text)
+        parsed = datetime.fromisoformat(started_text)
+        started_at = parsed.astimezone(UTC) if parsed.tzinfo is not None else None
         match_id = uuid.UUID(match_text)
-    except ValueError as error:
+    except (OverflowError, ValueError) as error:
         raise InvalidCursor from error
-    if started_at.tzinfo is None or str(match_id) != match_text:
+    if (
+        not canonical
+        or started_at is None
+        or started_at.isoformat() != started_text
+        or str(match_id) != match_text
+    ):
         raise InvalidCursor
-    return started_at.astimezone(UTC), match_id
+    return started_at, match_id
 
 
 def history_of(

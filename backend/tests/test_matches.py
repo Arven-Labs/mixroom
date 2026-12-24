@@ -158,6 +158,14 @@ def cursor_token(text: str) -> str:
     return base64.urlsafe_b64encode(text.encode()).rstrip(b"=").decode()
 
 
+CANONICAL_CURSOR_TEXT = "2026-12-24T12:00:00+00:00|00000000-0000-0000-0000-0000000000ab"
+
+
+def token_with_junk(text: str) -> str:
+    token = cursor_token(text)
+    return token[:5] + "*" + token[5:]
+
+
 def lineup(match: dict[str, object]) -> set[tuple[str, int]]:
     players: list[dict[str, object]] = match["players"]  # type: ignore[assignment]
     return {(str(p["account_id"]), int(str(p["team"]))) for p in players}
@@ -492,6 +500,16 @@ def test_a_tie_in_started_at_is_broken_by_id_and_the_cursor_walks_it(
         cursor_token("nao-data|00000000-0000-0000-0000-000000000000"),
         cursor_token("2026-12-24T12:00:00|00000000-0000-0000-0000-000000000000"),
         cursor_token("2026-12-24T12:00:00+00:00|nao-uuid"),
+        cursor_token("0001-01-01T00:00:00+04:00|00000000-0000-0000-0000-000000000000"),
+        cursor_token("9999-12-31T23:59:59-14:00|00000000-0000-0000-0000-000000000000"),
+        cursor_token("2026-12-24T12:00:00+00:00|00000000-0000-0000-0000-0000000000AB"),
+        cursor_token("2026-12-24T12:00:00+00:00|000000000000000000000000000000ab"),
+        cursor_token("2026-12-24T12:00:00+00:00|{00000000-0000-0000-0000-0000000000ab}"),
+        cursor_token("2026-12-24 12:00:00+00:00|00000000-0000-0000-0000-0000000000ab"),
+        cursor_token("2026-12-24T12:00:00Z|00000000-0000-0000-0000-0000000000ab"),
+        cursor_token("2026-12-24T12:00:00-03:00|00000000-0000-0000-0000-0000000000ab"),
+        base64.urlsafe_b64encode(CANONICAL_CURSOR_TEXT.encode()).decode(),
+        token_with_junk(CANONICAL_CURSOR_TEXT),
         base64.urlsafe_b64encode(b"\xff\xfe").decode(),
         "a" * 201,
     ],
@@ -502,6 +520,29 @@ def test_an_invalid_cursor_is_a_bad_request(
     stored(table, finished=True)
 
     response = client_for(table.bia).get(history_url(table.community.pk), {"cursor": cursor})
+
+    assert answer(response) == (400, {"code": "invalid_request"})
+
+
+def test_a_cursor_older_than_all_matches_returns_an_empty_page(
+    table: Table, client_for: ClientFor
+) -> None:
+    stored(table, finished=True)
+    old = cursor_token("2000-01-01T00:00:00+00:00|00000000-0000-0000-0000-000000000000")
+
+    response = client_for(table.bia).get(history_url(table.community.pk), {"cursor": old})
+
+    assert answer(response) == (200, {"matches": [], "next_cursor": None})
+
+
+def test_a_valid_cursor_longer_than_the_limit_is_refused(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rules, "HISTORY_CURSOR_MAX_LENGTH", 20)
+    stored(table, finished=True)
+    old = cursor_token("2000-01-01T00:00:00+00:00|00000000-0000-0000-0000-000000000000")
+
+    response = client_for(table.bia).get(history_url(table.community.pk), {"cursor": old})
 
     assert answer(response) == (400, {"code": "invalid_request"})
 
