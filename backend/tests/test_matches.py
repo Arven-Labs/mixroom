@@ -468,7 +468,7 @@ def test_a_result_needs_the_three_fields(table: Table, client_for: ClientFor, mi
     ],
     ids=["ESC", "LF", "DEL", "U+200B", "U+202E", "U+FEFF", "U+200D", "U+2028", "U+2029"],
 )
-def test_a_map_with_control_or_format_character_is_refused(
+def test_a_map_with_control_format_or_separator_character_is_refused(
     table: Table, client_for: ClientFor, name: str
 ) -> None:
     match = stored(table)

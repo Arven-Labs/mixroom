@@ -185,7 +185,7 @@ def test_a_name_with_a_lone_surrogate_creates_nothing(
     ],
     ids=["ESC", "LF", "DEL", "U+200B", "U+202E", "U+FEFF", "U+200D", "U+2028", "U+2029"],
 )
-def test_a_name_with_control_or_format_character_creates_nothing(
+def test_a_name_with_control_format_or_separator_character_creates_nothing(
     make_account: MakeAccount, client_for: ClientFor, name: str
 ) -> None:
     response = client_for(make_account("ana")).post(URL, {"name": name}, format="json")

@@ -12,9 +12,11 @@ INVISIBLE_FILLERS = frozenset("\u3164\u2800\u115f\u1160\uffa0\u303f\U0001d159")
 
 
 def validate_visible_text(value: str) -> None:
-    """Recusa controle, formatação e separador de linha em qualquer posição e texto sem visível."""
+    """Recusa controle, formatação ou separador em qualquer posição e texto sem visível."""
     if any(unicodedata.category(char) in REJECTED_CATEGORIES for char in value):
-        raise ValidationError("texto tem caractere de controle ou formatação", code="invalid")
+        raise ValidationError(
+            "texto tem caractere de controle, formatação ou separador", code="invalid"
+        )
     if not any(
         unicodedata.category(char)[0] in VISIBLE_CATEGORIES and char not in INVISIBLE_FILLERS
         for char in value
