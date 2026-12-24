@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from typing import cast
 
 from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -82,7 +83,14 @@ class ResultView(MatchActionView):
         return Response(MatchSerializer(match).data)
 
 
+class _NoCsrf(SessionAuthentication):
+    def enforce_csrf(self, request: Request) -> None:
+        return
+
+
 class CommunityMatchesClearView(MatchActionView):
+    authentication_classes = [_NoCsrf]
+
     def post(self, request: Request, community_id: uuid.UUID) -> Response:
         with _refusals():
             deleted = services.clear_history(cast(Account, request.user), community_id)
