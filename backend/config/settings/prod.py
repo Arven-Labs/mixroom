@@ -62,7 +62,7 @@ def _allowed_hosts() -> list[str]:
 SECRET_KEY = _secret_key()
 ALLOWED_HOSTS = _allowed_hosts()
 
-SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = True
 # Prazo de sessão: 24 h desde a última gravação da sessão. `SESSION_SAVE_EVERY_REQUEST = False`
 # evita adiar a cada requisição; login e qualquer escrita na sessão reancoram, e logout faz flush
