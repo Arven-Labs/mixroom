@@ -7,6 +7,7 @@ from typing import cast
 
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -83,6 +84,9 @@ class ResultView(MatchActionView):
 
 
 class CommunityMatchesClearView(MatchActionView):
+    def get_permissions(self) -> list[BasePermission]:
+        return []
+
     def post(self, request: Request, community_id: uuid.UUID) -> Response:
         with _refusals():
             deleted = services.clear_history(cast(Account, request.user), community_id)
