@@ -129,7 +129,7 @@ def _throttle_events(request: HttpRequest) -> float | None:
     """Segundos até a próxima vaga se a tentativa SSE for recusada; None se aceita."""
     try:
         throttle = ScopedRateThrottle()
-        if throttle.allow_for(request, "lobby_events"):
+        if throttle.allow_for(request, "lobby_action"):
             return None
         return throttle.wait()
     finally:
