@@ -25,8 +25,6 @@ def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
         match_id = uuid.UUID(match_text)
     except ValueError as error:
         raise InvalidCursor from error
-    if str(match_id) != match_text:
-        raise InvalidCursor
     return started_at, match_id
 
 
