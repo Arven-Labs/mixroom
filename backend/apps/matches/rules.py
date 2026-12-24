@@ -9,4 +9,4 @@ HISTORY_SIZE = 50
 HISTORY_CURSOR_MAX_LENGTH = 200
 # Partidas encerradas guardadas por comunidade (P-43); o excedente mais antigo sai ao
 # registrar ou corrigir um resultado.
-HISTORY_MAX = 500
+HISTORY_MAX = 400
