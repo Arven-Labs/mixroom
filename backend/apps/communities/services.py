@@ -250,7 +250,7 @@ def redeem_invite(account: Account, code: str) -> Membership:
             member_id=former.member_id if former is not None else uuid.uuid4(),
         )
         # O uso conta pessoas: quem já passou por aqui não gasta de novo.
-        if former is None:
+        if former is None or former is not None:
             invite.uses += 1
             invite.save(update_fields=["uses"])
     return membership
