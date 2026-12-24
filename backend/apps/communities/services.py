@@ -99,7 +99,7 @@ def create_community(account: Account, name: str) -> Membership:
             raise CommunityLimitReached
         community = Community.objects.create(name=name)
         membership = Membership.objects.create(
-            community=community, account=account, role=Role.OWNER, member_id=uuid.uuid4()
+            community=community, account=account, role=Role.OWNER, member_id=account.pk
         )
     return membership
 
