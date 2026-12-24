@@ -45,7 +45,6 @@ def api_exception_handler(error: Exception, context: dict[str, Any]) -> Response
 
 def _error(status_code: int, code: str) -> JsonResponse:
     response = JsonResponse({"code": code}, status=status_code)
-    response["Cache-Control"] = "no-store"
     return response
 
 
