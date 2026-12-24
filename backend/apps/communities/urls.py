@@ -17,6 +17,10 @@ urlpatterns = [
     ),
     path("communities/<uuid:community_id>/bans/", views.BanListView.as_view()),
     path(
+        "communities/<uuid:community_id>/former-members/",
+        views.FormerMemberListView.as_view(),
+    ),
+    path(
         "communities/<uuid:community_id>/bans/<uuid:account_id>/",
         views.BanDetailView.as_view(),
     ),

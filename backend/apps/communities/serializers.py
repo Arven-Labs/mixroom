@@ -62,6 +62,15 @@ class BanSerializer(serializers.ModelSerializer):
         fields = ["account_id", "banned_at"]
 
 
+class FormerMemberSerializer(serializers.ModelSerializer):
+    account_id = serializers.UUIDField()
+    invite_id = serializers.UUIDField(allow_null=True)
+
+    class Meta:
+        model = FormerMember
+        fields = ["account_id", "left_at", "invite_id"]
+
+
 class MemberSerializer(serializers.ModelSerializer):
     account_id = serializers.UUIDField()
 
