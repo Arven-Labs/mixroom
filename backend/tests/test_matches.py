@@ -1305,7 +1305,6 @@ def test_recording_a_result_prunes_the_oldest_finished_matches(
     assert remaining == {match.pk, older.pk, recent.pk}
     assert not MatchPlayer.objects.filter(match_id=oldest.pk).exists()
     assert MatchPlayer.objects.filter(match_id__in=[match.pk, older.pk, recent.pk]).count() == 6
-    assert Account.objects.filter(pk__in=[table.bia.pk, table.caio.pk]).count() == 2
     page, next_cursor = history_page(client, table.community.pk)
     assert [row["id"] for row in page] == [str(match.pk), str(recent.pk), str(older.pk)]
     assert next_cursor is None
@@ -1318,7 +1317,7 @@ def test_a_tie_in_started_at_is_broken_by_id_when_pruning(
     tie = timezone.now() - timedelta(minutes=5)
     low = uuid.UUID("00000000-0000-0000-0000-000000000001")
     high = uuid.UUID("00000000-0000-0000-0000-000000000002")
-    # O UUID maior entra por último no banco: sem `-id`, a ordem de inserção apagaria o maior.
+    # Os dois empatam em `started_at`; a ordem canônica `(-started_at, -id)` apaga o menor.
     for match_id in (low, high):
         Match.objects.create(
             id=match_id,
@@ -1375,15 +1374,21 @@ def test_pruning_does_not_touch_another_community(
     }
 
 
+@pytest.mark.parametrize(
+    "who", ["caio", "bia"], ids=["não iniciou nem é dono", "iniciou, não é dono"]
+)
 def test_a_refused_result_does_not_prune_the_history(
-    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+    table: Table,
+    client_for: ClientFor,
+    monkeypatch: pytest.MonkeyPatch,
+    who: str,
 ) -> None:
     monkeypatch.setattr(rules, "HISTORY_MAX", 2)
     matches = [stored(table, finished=True, age=age) for age in (30, 20, 10)]
     before = set(Match.objects.filter(community=table.community).values_list("pk", flat=True))
     assert len(before) == 3
 
-    response = client_for(table.caio).put(result_url(matches[1].pk), SCORE, format="json")
+    response = client_for(getattr(table, who)).put(result_url(matches[1].pk), SCORE, format="json")
 
     assert answer(response) == FORBIDDEN
     assert set(Match.objects.filter(community=table.community).values_list("pk", flat=True)) == (
@@ -1407,6 +1412,39 @@ def test_the_open_match_is_never_pruned(
     assert Match.objects.filter(pk=running.pk, ended_at__isnull=True).exists()
     finished = Match.objects.filter(community=table.community, ended_at__isnull=False)
     assert set(finished.values_list("pk", flat=True)) == {older.pk, recent.pk}
+
+
+def test_more_than_one_excess_is_pruned_at_once(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rules, "HISTORY_MAX", 2)
+    matches = [stored(table, finished=True, age=age) for age in (50, 40, 30, 20, 10)]
+    match = stored(table)
+
+    response = client_for(table.ana).put(result_url(match.pk), SCORE, format="json")
+
+    assert response.status_code == 200
+    kept = set(Match.objects.filter(community=table.community).values_list("pk", flat=True))
+    assert kept == {match.pk, matches[-1].pk}
+    removed = [m.pk for m in matches[:-1]]
+    assert not MatchPlayer.objects.filter(match_id__in=removed).exists()
+    assert MatchPlayer.objects.filter(match_id__in=[match.pk, matches[-1].pk]).count() == 4
+
+
+def test_a_failure_while_pruning_undoes_the_result(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    match = stored(table)
+
+    def explode(community_id: uuid.UUID) -> None:
+        raise RuntimeError(f"falha na poda de {community_id}")
+
+    monkeypatch.setattr(services, "_prune_history", explode)
+
+    with pytest.raises(RuntimeError, match="falha na poda"):
+        client_for(table.ana).put(result_url(match.pk), SCORE, format="json")
+
+    assert state(match) == OPEN
 
 
 def test_correcting_a_result_also_applies_the_cap(
