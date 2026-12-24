@@ -1,5 +1,6 @@
 import importlib
 import os
+import secrets
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -15,18 +16,33 @@ from config.settings import test as test_settings
 PROD_MODULE = "config.settings.prod"
 BACKEND = Path(__file__).resolve().parent.parent
 
-# Chave pública de teste: 50 caracteres, 50 distintos, sem o prefixo `django-insecure-`.
-VALID_SECRET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"
+
+def _secret_with_distinct_characters(count: int, length: int) -> str:
+    alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+    picked: list[str] = []
+    while len(picked) < count:
+        character = secrets.choice(alphabet)
+        if character not in picked:
+            picked.append(character)
+    return "".join(picked[index % count] for index in range(length))
+
+
+# Chaves geradas em tempo de execução: nenhum literal de chave válida fica no repositório.
+VALID_SECRET = secrets.token_urlsafe(48)
+TOO_SHORT_SECRET = _secret_with_distinct_characters(count=5, length=49)
+FOUR_DISTINCT_SECRET = _secret_with_distinct_characters(count=4, length=50)
+FIVE_DISTINCT_SECRET = _secret_with_distinct_characters(count=5, length=50)
 VALID_HOSTS = "exemplo.test"
 
 MISSING_SECRET_MESSAGE = "Defina DJANGO_SECRET_KEY (obrigatória em produção)."
+WHITESPACE_SECRET_MESSAGE = "DJANGO_SECRET_KEY não pode ter espaços em branco nas pontas."
 PUBLIC_SECRET_MESSAGE = "DJANGO_SECRET_KEY não pode ser a chave pública de dev/teste."
 WEAK_SECRET_MESSAGE = (
     "DJANGO_SECRET_KEY fraca: use ao menos 50 caracteres, 5 distintos e sem o prefixo "
     "django-insecure-."
 )
 MISSING_HOSTS_MESSAGE = "Defina DJANGO_ALLOWED_HOSTS (lista separada por vírgula)."
-WILDCARD_HOSTS_MESSAGE = "DJANGO_ALLOWED_HOSTS não pode conter '*'."
+WILDCARD_HOSTS_MESSAGE = "DJANGO_ALLOWED_HOSTS não pode conter curinga ('*' ou ponto inicial)."
 
 
 @pytest.fixture(autouse=True)
@@ -78,14 +94,42 @@ def test_allowed_hosts_are_trimmed_and_empty_entries_are_dropped(
     assert prod.ALLOWED_HOSTS == ["exemplo.test", "outro.test"]
 
 
+def test_five_distinct_characters_in_fifty_are_enough(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert len(FIVE_DISTINCT_SECRET) == 50
+    assert len(set(FIVE_DISTINCT_SECRET)) == 5
+
+    prod = load_prod(monkeypatch, secret=FIVE_DISTINCT_SECRET)
+
+    assert prod.SECRET_KEY == FIVE_DISTINCT_SECRET
+
+
+def test_django_insecure_prefix_in_the_middle_is_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret = f"fora-{VALID_SECRET}-django-insecure-no-meio"
+    assert not secret.startswith("django-insecure-")
+    assert "django-insecure-" in secret
+
+    prod = load_prod(monkeypatch, secret=secret)
+
+    assert prod.SECRET_KEY == secret
+
+
 @pytest.mark.parametrize(
     ("secret", "hosts", "message"),
     [
         (None, VALID_HOSTS, MISSING_SECRET_MESSAGE),
         ("", VALID_HOSTS, MISSING_SECRET_MESSAGE),
+        ("   ", VALID_HOSTS, MISSING_SECRET_MESSAGE),
+        (f" {VALID_SECRET}", VALID_HOSTS, WHITESPACE_SECRET_MESSAGE),
+        (f"{VALID_SECRET}\n", VALID_HOSTS, WHITESPACE_SECRET_MESSAGE),
+        (f"{' ' * 10}{dev_settings.SECRET_KEY}", VALID_HOSTS, WHITESPACE_SECRET_MESSAGE),
+        (f" {test_settings.SECRET_KEY}", VALID_HOSTS, WHITESPACE_SECRET_MESSAGE),
+        (f"{test_settings.SECRET_KEY}\n", VALID_HOSTS, WHITESPACE_SECRET_MESSAGE),
         (dev_settings.SECRET_KEY, VALID_HOSTS, PUBLIC_SECRET_MESSAGE),
         (test_settings.SECRET_KEY, VALID_HOSTS, PUBLIC_SECRET_MESSAGE),
-        (VALID_SECRET[:-1], VALID_HOSTS, WEAK_SECRET_MESSAGE),
+        (TOO_SHORT_SECRET, VALID_HOSTS, WEAK_SECRET_MESSAGE),
+        (FOUR_DISTINCT_SECRET, VALID_HOSTS, WEAK_SECRET_MESSAGE),
         ("a" * 50, VALID_HOSTS, WEAK_SECRET_MESSAGE),
         (f"django-insecure-{VALID_SECRET}", VALID_HOSTS, WEAK_SECRET_MESSAGE),
         (VALID_SECRET, None, MISSING_HOSTS_MESSAGE),
@@ -93,6 +137,9 @@ def test_allowed_hosts_are_trimmed_and_empty_entries_are_dropped(
         (VALID_SECRET, " , , ", MISSING_HOSTS_MESSAGE),
         (VALID_SECRET, "*", WILDCARD_HOSTS_MESSAGE),
         (VALID_SECRET, "exemplo.test, *", WILDCARD_HOSTS_MESSAGE),
+        (VALID_SECRET, "*.exemplo.test", WILDCARD_HOSTS_MESSAGE),
+        (VALID_SECRET, ".exemplo.test", WILDCARD_HOSTS_MESSAGE),
+        (VALID_SECRET, "exemplo.test, .outro.test", WILDCARD_HOSTS_MESSAGE),
     ],
 )
 def test_unsafe_configuration_is_refused(

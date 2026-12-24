@@ -79,13 +79,14 @@ jobs:
       - name: Tests
         run: pytest
 
-      # Valores públicos de teste: o `check --deploy` confere formato e força, não autentica (P-14).
+      # Chave gerada na hora: nenhum literal de chave válida fica no repositório (P-14).
       - name: Django deploy checks
         env:
           DJANGO_SETTINGS_MODULE: config.settings.prod
-          DJANGO_SECRET_KEY: "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"
           DJANGO_ALLOWED_HOSTS: exemplo.test
-        run: python manage.py check --deploy --fail-level WARNING
+        run: |
+          DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+            python manage.py check --deploy --fail-level WARNING
 
       # Depois dos testes: um aviso novo numa dependência reprova o job sem esconder os testes.
       - name: Audit (dependencies)

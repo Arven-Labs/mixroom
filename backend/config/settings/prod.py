@@ -27,8 +27,10 @@ PUBLIC_SECRET_KEYS = frozenset(
 
 def _secret_key() -> str:
     secret_key = os.environ.get("DJANGO_SECRET_KEY", "")
-    if not secret_key:
+    if not secret_key.strip():
         raise ImproperlyConfigured("Defina DJANGO_SECRET_KEY (obrigatória em produção).")
+    if secret_key != secret_key.strip():
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY não pode ter espaços em branco nas pontas.")
     if secret_key in PUBLIC_SECRET_KEYS:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY não pode ser a chave pública de dev/teste.")
     if (
@@ -48,8 +50,10 @@ def _allowed_hosts() -> list[str]:
     hosts = [host.strip() for host in raw.split(",") if host.strip()]
     if not hosts:
         raise ImproperlyConfigured("Defina DJANGO_ALLOWED_HOSTS (lista separada por vírgula).")
-    if "*" in hosts:
-        raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS não pode conter '*'.")
+    if any(host.startswith(".") or "*" in host for host in hosts):
+        raise ImproperlyConfigured(
+            "DJANGO_ALLOWED_HOSTS não pode conter curinga ('*' ou ponto inicial)."
+        )
     return hosts
 
 
@@ -58,7 +62,10 @@ ALLOWED_HOSTS = _allowed_hosts()
 
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
-# Prazo máximo de sessão: 24 h desde a última modificação, sem adiar a cada requisição.
+# Prazo de sessão: 24 h desde a última gravação da sessão. `SESSION_SAVE_EVERY_REQUEST = False`
+# evita adiar a cada requisição; login, logout e qualquer escrita na sessão reancoram. Um teto
+# absoluto desde o login, se for preciso, entra com o login real (P-01): hoje nenhuma view escreve
+# na sessão.
 SESSION_COOKIE_AGE = 60 * 60 * 24
 SESSION_SAVE_EVERY_REQUEST = False
 
