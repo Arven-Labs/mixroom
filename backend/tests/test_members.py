@@ -40,6 +40,10 @@ def ban_url(community_id: object, account_id: object) -> str:
     return f"/api/communities/{community_id}/bans/{account_id}/"
 
 
+def former_members_url(community_id: object) -> str:
+    return f"/api/communities/{community_id}/former-members/"
+
+
 def answer(response: object) -> tuple[int, object]:
     status = response.status_code  # type: ignore[attr-defined]
     return status, response.json() if response.content else None  # type: ignore[attr-defined]
@@ -337,6 +341,149 @@ def test_ban_lift_rejoin_and_ban_again(house: House, client_for: ClientFor) -> N
     assert [banned for _, banned in former(house.community, house.bia)] == [True]
 
 
+# --- ex-membros (P-29) ---
+
+
+def test_the_list_of_former_members_starts_empty(house: House, client_for: ClientFor) -> None:
+    response = client_for(house.ana).get(former_members_url(house.community.pk))
+
+    assert answer(response) == (200, [])
+
+
+def test_the_owner_sees_who_left_and_which_invite_brought_them(
+    house: House, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    invite, code = invite_to(house.community)
+    dani = make_account("dani")
+    assert redeem(client_for(dani), code)[0] == 200
+    services.leave(dani, house.community.pk)
+    row = FormerMember.objects.get(community=house.community, account=dani)
+
+    response = client_for(house.ana).get(former_members_url(house.community.pk))
+
+    assert response.status_code == 200
+    listed = response.json()
+    assert len(listed) == 1
+    item = listed[0]
+    assert set(item) == {"account_id", "left_at", "invite_id"}
+    assert item["account_id"] == str(dani.pk)
+    assert item["invite_id"] == str(invite.pk)
+    assert datetime.fromisoformat(item["left_at"]) == row.left_at
+
+
+def test_a_removed_member_appears_in_the_list(house: House, client_for: ClientFor) -> None:
+    services.remove_member(house.ana, house.community.pk, house.bia.pk)
+    row = FormerMember.objects.get(community=house.community, account=house.bia)
+
+    response = client_for(house.ana).get(former_members_url(house.community.pk))
+
+    assert response.status_code == 200
+    listed = response.json()
+    assert len(listed) == 1
+    assert listed[0]["account_id"] == str(house.bia.pk)
+    assert listed[0]["invite_id"] is None
+    assert datetime.fromisoformat(listed[0]["left_at"]) == row.left_at
+
+
+def test_a_banned_former_member_is_not_listed_and_returns_when_unbanned(
+    house: House, client_for: ClientFor
+) -> None:
+    owner = client_for(house.ana)
+    url = former_members_url(house.community.pk)
+    assert answer(owner.get(url)) == (200, [])
+    owner.put(ban_url(house.community.pk, house.bia.pk))
+
+    assert answer(owner.get(url)) == (200, [])
+    owner.delete(ban_url(house.community.pk, house.bia.pk))
+    listed = owner.get(url)
+    assert listed.status_code == 200
+    assert [item["account_id"] for item in listed.json()] == [str(house.bia.pk)]
+
+
+def test_a_member_who_came_back_is_not_listed(
+    house: House, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    services.remove_member(house.ana, house.community.pk, house.bia.pk)
+    _, code = invite_to(house.community)
+    assert redeem(client_for(house.bia), code)[0] == 200
+    assert FormerMember.objects.filter(community=house.community, account=house.bia).exists()
+
+    response = client_for(house.ana).get(former_members_url(house.community.pk))
+
+    assert answer(response) == (200, [])
+
+
+def test_who_left_twice_appears_once_with_the_last_exit(
+    house: House, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    client = client_for(house.bia)
+    services.leave(house.bia, house.community.pk)
+    first_left = FormerMember.objects.get(community=house.community, account=house.bia).left_at
+    second_invite, code = invite_to(house.community)
+    assert redeem(client, code)[0] == 200
+    services.leave(house.bia, house.community.pk)
+
+    listed = client_for(house.ana).get(former_members_url(house.community.pk)).json()
+
+    assert [item["account_id"] for item in listed] == [str(house.bia.pk)]
+    assert listed[0]["invite_id"] == str(second_invite.pk)
+    assert datetime.fromisoformat(listed[0]["left_at"]) > first_left
+
+
+def test_the_list_of_former_members_is_only_of_this_community(
+    house: House, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    dani, eva = make_account("dani"), make_account("eva")
+    other = services.create_community(dani, "Do Dani").community
+    add(other, eva)
+    services.leave(eva, other.pk)
+    services.leave(house.bia, house.community.pk)
+
+    response = client_for(house.ana).get(former_members_url(house.community.pk))
+
+    assert response.status_code == 200
+    assert [item["account_id"] for item in response.json()] == [str(house.bia.pk)]
+
+
+def test_former_members_come_in_the_order_they_left(house: House, client_for: ClientFor) -> None:
+    services.leave(house.caio, house.community.pk)
+    services.leave(house.bia, house.community.pk)
+    # A data contraria a ordem de gravação: só ordenar por ela dá esta lista.
+    earlier = timezone.now() - timedelta(days=1)
+    FormerMember.objects.filter(account=house.bia).update(left_at=earlier)
+
+    listed = client_for(house.ana).get(former_members_url(house.community.pk)).json()
+
+    assert [item["account_id"] for item in listed] == [str(house.bia.pk), str(house.caio.pk)]
+    dates = [datetime.fromisoformat(item["left_at"]) for item in listed]
+    assert dates == [earlier, FormerMember.objects.get(account=house.caio).left_at]
+
+
+def test_a_member_cannot_see_former_members(house: House, client_for: ClientFor) -> None:
+    services.leave(house.bia, house.community.pk)
+
+    response = client_for(house.caio).get(former_members_url(house.community.pk))
+
+    assert answer(response) == FORBIDDEN
+
+
+def test_a_deleted_invite_leaves_no_origin(
+    house: House, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    invite, code = invite_to(house.community)
+    dani = make_account("dani")
+    assert redeem(client_for(dani), code)[0] == 200
+    services.leave(dani, house.community.pk)
+    row = FormerMember.objects.get(community=house.community, account=dani)
+    assert row.invite_id == invite.pk
+    Invite.objects.filter(pk=invite.pk).delete()
+
+    listed = client_for(house.ana).get(former_members_url(house.community.pk)).json()
+
+    assert len(listed) == 1
+    assert listed[0]["invite_id"] is None
+
+
 # --- de onde a pessoa veio ---
 
 
@@ -447,6 +594,7 @@ def ask_everything(client: APIClient, community_id: object, target: object) -> d
         "sair": client.post(leave_url(community_id)),
         "remover": client.delete(member_url(community_id, target)),
         "listar": client.get(bans_url(community_id)),
+        "ex-membros": client.get(former_members_url(community_id)),
         "banir": client.put(ban_url(community_id, target)),
         "desbanir": client.delete(ban_url(community_id, target)),
     }
@@ -476,6 +624,7 @@ def test_anonymous_and_missing_csrf_are_refused(house: House) -> None:
         responses = ask_everything(client, house.community.pk, house.bia.pk)
         if client is no_token:
             responses.pop("listar")
+            responses.pop("ex-membros")
 
         assert {k: answer(r) for k, r in responses.items()} == {
             k: (403, {"code": code}) for k in responses
