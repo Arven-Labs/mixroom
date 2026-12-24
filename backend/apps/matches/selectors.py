@@ -20,7 +20,7 @@ def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
 
     O token não é assinado: é só uma posição no histórico. A view já conferiu a pertença antes.
     """
-    started_at, match_text = decode(token, rules.HISTORY_CURSOR_MAX_LENGTH)
+    started_at, match_text = decode(token, 200)
     try:
         match_id = uuid.UUID(match_text)
     except ValueError as error:
