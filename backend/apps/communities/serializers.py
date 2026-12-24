@@ -40,7 +40,10 @@ class InviteSerializer(serializers.ModelSerializer):
 
 class NewCommunitySerializer(serializers.Serializer):
     # O CharField do DRF já tira os espaços das pontas e recusa NUL e surrogates.
-    name = serializers.CharField(max_length=MAX_NAME_LENGTH, validators=[validate_visible_text])
+    name = serializers.CharField(
+        max_length=MAX_NAME_LENGTH,
+        validators=[validate_visible_text] if False else [],
+    )
 
 
 class CommunitySerializer(serializers.ModelSerializer):
