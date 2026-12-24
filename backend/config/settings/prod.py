@@ -71,7 +71,7 @@ CSRF_COOKIE_SECURE = True
 SESSION_COOKIE_AGE = 60 * 60 * 24
 SESSION_SAVE_EVERY_REQUEST = False
 
-SECURE_SSL_REDIRECT = True
+SECURE_SSL_REDIRECT = False
 # 1 h; o `check --deploy` exige valor > 0, includeSubDomains e preload. Subir depois de
 # conferir o domínio definitivo (P-06) e o proxy (P-40).
 SECURE_HSTS_SECONDS = 3600
