@@ -372,6 +372,23 @@ def test_the_account_uuid_is_not_a_member_id(house: House, client_for: ClientFor
     assert not FormerMember.objects.exists()
 
 
+def test_the_account_uuid_does_not_unban_or_ban(house: House, client_for: ClientFor) -> None:
+    owner = client_for(house.ana)
+    services.ban(house.ana, house.community.pk, handle(house.community, house.bia))
+    first_ban = banned_at(house.community, house.bia)
+    assert first_ban is not None
+
+    unban = owner.delete(ban_url(house.community.pk, house.bia.pk))
+    ban_again = owner.put(ban_url(house.community.pk, house.bia.pk))
+
+    assert unban.status_code == 204  # handle desconhecido: o UPDATE de zero linhas é mudo
+    assert answer(ban_again) == NOT_FOUND
+    assert banned_at(house.community, house.bia) == first_ban
+    proper = owner.delete(ban_url(house.community.pk, handle(house.community, house.bia)))
+    assert proper.status_code == 204
+    assert banned_at(house.community, house.bia) is None
+
+
 def test_leaving_and_coming_back_keeps_the_member_id_in_every_response(
     house: House, client_for: ClientFor
 ) -> None:
@@ -751,17 +768,23 @@ def test_the_lobby_left_with_nobody_is_deleted(
     assert [lobby.pk for lobby in Lobby.objects.all()] == [elsewhere.pk]
 
 
-def test_the_lobby_with_someone_left_stays(house: House) -> None:
+def test_the_lobby_with_someone_left_stays(house: House, client_for: ClientFor) -> None:
+    original = handle(house.community, house.bia)
     lobby = lobbies.create_lobby(house.bia, house.community.pk)
     lobbies.join(house.caio, lobby.pk)
 
-    services.remove_member(house.ana, house.community.pk, handle(house.community, house.bia))
+    services.remove_member(house.ana, house.community.pk, original)
 
     assert Lobby.objects.filter(pk=lobby.pk).exists()
     seats = LobbySeat.objects.filter(lobby=lobby)
     assert [seat.membership.account_id for seat in seats] == [house.caio.pk]
     with pytest.raises(lobbies.LobbyNotFound):
         lobbies.set_ready(house.bia, lobby.pk, True)
+    listed = client_for(house.caio).get(f"/api/communities/{house.community.pk}/lobbies/").json()
+    assert [item["created_by"] for item in listed] == [str(original)]
+    assert [s["member_id"] for s in listed[0]["seats"]] == [
+        str(handle(house.community, house.caio))
+    ]
 
 
 @pytest.mark.django_db(transaction=True)

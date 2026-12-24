@@ -462,6 +462,36 @@ def test_the_history_does_not_change_with_what_happens_later(
     assert match["started_by"] == str(handle(table.community.pk, table.bia))
 
 
+def test_players_in_the_same_team_come_in_member_id_order(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    first, second = make_account("um"), make_account("dois")
+    by_account = sorted((first, second), key=lambda account: str(account.pk))
+    # O menor account_id recebe o maior member_id: as duas ordens divergem.
+    small, large = uuid.UUID(int=1), uuid.UUID(int=2)
+    Membership.objects.create(
+        community=table.community, account=by_account[0], role=Role.MEMBER, member_id=large
+    )
+    Membership.objects.create(
+        community=table.community, account=by_account[1], role=Role.MEMBER, member_id=small
+    )
+    match = Match.objects.create(
+        community=table.community,
+        started_by=table.bia,
+        started_by_member_id=handle(table.community.pk, table.bia),
+    )
+    MatchPlayer.objects.create(match=match, account=by_account[0], member_id=large, team=1)
+    MatchPlayer.objects.create(match=match, account=by_account[1], member_id=small, team=1)
+
+    response = client_for(table.bia).get(history_url(table.community.pk))
+
+    [listed] = response.json()["matches"]
+    assert [(p["member_id"], p["team"]) for p in listed["players"]] == [
+        (str(small), 1),
+        (str(large), 1),
+    ]
+
+
 def test_a_member_who_left_and_came_back_keeps_the_same_history_handle(
     table: Table, client_for: ClientFor
 ) -> None:

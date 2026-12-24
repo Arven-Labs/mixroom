@@ -5,6 +5,7 @@ Uso (dentro do contêiner, pelo run.sh): python seed.py <pessoas> <saida.json>
 
 import json
 import sys
+import uuid
 
 import django
 
@@ -29,9 +30,14 @@ def main(people: int, out: str) -> None:
             Account.objects.create_account("https://bench.invalid", f"{number}-{i}")
             for i in range(LOBBY_SIZE)
         ]
-        community = communities.create_community(accounts[0], f"bench {number}").community
+        owner = communities.create_community(accounts[0], f"bench {number}")
+        community = owner.community
+        members = {accounts[0].pk: owner.member_id}
         for account in accounts[1:]:
-            Membership.objects.create(community=community, account=account, role=Role.MEMBER)
+            membership = Membership.objects.create(
+                community=community, account=account, role=Role.MEMBER, member_id=uuid.uuid4()
+            )
+            members[account.pk] = membership.member_id
         lobby = lobbies.create_lobby(accounts[0], community.pk)
         for account in accounts[1:]:
             lobbies.join(account, lobby.pk)
@@ -42,7 +48,7 @@ def main(people: int, out: str) -> None:
                 {
                     "session": client.cookies["sessionid"].value,
                     "lobby": str(lobby.pk),
-                    "account": str(account.pk),
+                    "member": str(members[account.pk]),
                 }
             )
     with open(out, "w") as file:
