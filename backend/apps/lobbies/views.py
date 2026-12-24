@@ -190,6 +190,9 @@ async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
     if not user.is_authenticated:
         return JsonResponse({"code": "not_authenticated"}, status=403)
     account = user
+    community_id = await _authorized_community(account, lobby_id)
+    if community_id is None:
+        return JsonResponse({"code": "not_found"}, status=404)
     # O throttle lê `request.user` no thread síncrono: aponta para a conta que `auser()` já
     # resolveu, sem recarregar a sessão pelo lazy do middleware.
     request.user = account
@@ -198,9 +201,6 @@ async def events(request: HttpRequest, lobby_id: uuid.UUID) -> HttpResponseBase:
         refused = JsonResponse({"code": "throttled"}, status=status.HTTP_429_TOO_MANY_REQUESTS)
         refused["Retry-After"] = f"{math.ceil(wait)}"
         return refused
-    community_id = await _authorized_community(account, lobby_id)
-    if community_id is None:
-        return JsonResponse({"code": "not_found"}, status=404)
     try:
         await realtime.hub.ensure_ready()
     except realtime.RealtimeUnavailable:
