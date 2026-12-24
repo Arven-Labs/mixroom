@@ -69,7 +69,7 @@ export function transicao(
           motivo: null,
           retryAfterSegundos: null,
           erro: null,
-          tentativa: 0,
+          tentativa: estado.tentativa,
         },
         acao: { tipo: "seguir" },
       };
