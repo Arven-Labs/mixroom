@@ -16,6 +16,16 @@ def bans_of(community_id: uuid.UUID) -> QuerySet[FormerMember]:
     )
 
 
+def former_members_of(community_id: uuid.UUID) -> QuerySet[FormerMember]:
+    """Quem saiu e não está de volta nem banido: quem a dona ainda pode banir."""
+    members = Membership.objects.filter(community_id=community_id).values("account_id")
+    return (
+        FormerMember.objects.filter(community_id=community_id, banned_at__isnull=True)
+        .exclude(account_id__in=members)
+        .order_by("left_at", "pk")
+    )
+
+
 def usable_invites(community_id: uuid.UUID) -> QuerySet[Invite]:
     """Os que ainda dão entrada: nem revogados, nem vencidos, nem esgotados."""
     return Invite.objects.filter(
