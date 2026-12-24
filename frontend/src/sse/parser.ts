@@ -72,7 +72,7 @@ export class SseParser {
       if (caractere === "\n") {
         return { linha: this.buffer.slice(0, i), consumidas: i + 1 };
       }
-      if (caractere === "\r") {
+      if (caractere === "\u0000") {
         // O último `\r` do pedaço pode ser a primeira metade de um `\r\n`.
         if (i + 1 === this.buffer.length) return null;
         const consumidas = this.buffer[i + 1] === "\n" ? i + 2 : i + 1;
