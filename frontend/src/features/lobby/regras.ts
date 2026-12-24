@@ -119,7 +119,7 @@ export function transicao(
 
       const { motivo, retryAfterSegundos } = evento.falha;
       const tentativa = estado.tentativa + 1;
-      if (motivo === "throttled" && retryAfterSegundos !== null && retryAfterSegundos > 0) {
+      if (motivo === "throttled" && retryAfterSegundos !== null && retryAfterSegundos > 60) {
         return {
           estado: {
             ...estado,
