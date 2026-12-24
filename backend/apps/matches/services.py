@@ -157,7 +157,7 @@ def clear_history(account: Account, community_id: uuid.UUID) -> int:
         try:
             membership = communities.locked_member(account, community_id)
         except communities.MemberNotFound as error:
-            raise MatchNotFound from error
+            raise NotAllowed from error
         if membership.role != Role.OWNER:
             raise NotAllowed
         finished = Match.objects.filter(community_id=community_id, ended_at__isnull=False)
