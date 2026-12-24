@@ -160,7 +160,7 @@ def clear_history(account: Account, community_id: uuid.UUID) -> int:
             raise MatchNotFound from error
         if membership.role != Role.OWNER:
             raise NotAllowed
-        finished = Match.objects.filter(community_id=community_id, ended_at__isnull=False)
+        finished = Match.objects.filter(community_id=community_id)
         deleted = finished.count()
         finished.delete()
         return deleted
