@@ -59,7 +59,7 @@ def history_of(
             Q(started_at__lt=started_at) | Q(started_at=started_at, id__lt=match_id)
         )
     found = list(
-        query.order_by("-started_at", "-id").prefetch_related("players")[: rules.HISTORY_SIZE + 1]
+        query.order_by("-started_at", "id").prefetch_related("players")[: rules.HISTORY_SIZE + 1]
     )
     page = found[: rules.HISTORY_SIZE]
     next_cursor = encode_cursor(page[-1]) if len(found) > rules.HISTORY_SIZE else None
