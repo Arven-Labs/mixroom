@@ -172,6 +172,25 @@ describe("abrirEventosDoLobby", () => {
     });
   });
 
+  it("aceita 200 text/event-stream com parâmetro e maiúsculas diferentes", async () => {
+    const resposta = new Response(
+      new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.close();
+        },
+      }),
+      { status: 200, headers: { "Content-Type": "Text/Event-Stream; charset=utf-8" } },
+    );
+    const fetchFalso = vi.fn<typeof fetch>();
+    fetchFalso.mockResolvedValueOnce(resposta);
+    vi.stubGlobal("fetch", fetchFalso);
+
+    expect(await abrirEventosDoLobby(UUID_LOBBY, new AbortController().signal)).toEqual({
+      tipo: "aberto",
+      resposta,
+    });
+  });
+
   it("trata rejeição do fetch como erro de rede", async () => {
     const fetchFalso = vi.fn<typeof fetch>();
     fetchFalso.mockRejectedValueOnce(new TypeError("Failed to fetch"));

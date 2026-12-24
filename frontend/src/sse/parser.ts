@@ -5,21 +5,30 @@
  * branco). `id`, `retry` e `event` são ignorados de propósito: o servidor não os emite e a
  * reconexão é snapshot completo. Um frame sem `data` não devolve nada.
  *
- * Linha acima de 64 KiB ou frame cujos `data` somam mais de 1 MiB é descartado até a próxima
- * linha em branco: o contrato real manda snapshots pequenos, e um emissor fora do contrato não
- * pode crescer o buffer sem limite.
+ * Linha acima de 64 KiB, frame com mais de 1 MiB de `data` ou mais de 1024 linhas `data` é
+ * descartado até a próxima linha em branco: o contrato real manda snapshots pequenos, e um
+ * emissor fora do contrato não pode crescer o buffer sem limite.
  */
 const MAX_LINHA = 65_536;
 const MAX_FRAME = 1_048_576;
+const MAX_LINHAS_DATA = 1024;
 
 export class SseParser {
   private buffer = "";
   private dados: string[] = [];
   private tamanhoDados = 0;
   private descartando = false;
+  private aguardandoTerminoDaLinhaDescartada = false;
 
   push(pedaco: string): string[] {
-    this.buffer += pedaco;
+    let texto = pedaco;
+    if (this.aguardandoTerminoDaLinhaDescartada) {
+      const inicio = this.inicioAposTerminoDaLinha(texto);
+      if (inicio === null) return [];
+      this.aguardandoTerminoDaLinhaDescartada = false;
+      texto = texto.slice(inicio);
+    }
+    this.buffer += texto;
     const prontos: string[] = [];
     for (;;) {
       const quebra = this.proximaQuebraDeLinha();
@@ -34,8 +43,21 @@ export class SseParser {
     if (this.buffer.length > MAX_LINHA) {
       this.buffer = "";
       this.descartarFrame();
+      this.aguardandoTerminoDaLinhaDescartada = true;
     }
     return prontos;
+  }
+
+  private inicioAposTerminoDaLinha(texto: string): number | null {
+    for (let i = 0; i < texto.length; i += 1) {
+      const caractere = texto[i];
+      if (caractere === "\n") return i + 1;
+      if (caractere === "\r") {
+        if (i + 1 === texto.length) return null;
+        return texto[i + 1] === "\n" ? i + 2 : i + 1;
+      }
+    }
+    return null;
   }
 
   private descartarFrame(): void {
@@ -75,8 +97,8 @@ export class SseParser {
     if (campo !== "data") return;
     let valor = doisPontos === -1 ? "" : linha.slice(doisPontos + 1);
     if (valor.startsWith(" ")) valor = valor.slice(1);
-    this.tamanhoDados += valor.length;
-    if (this.tamanhoDados > MAX_FRAME) {
+    this.tamanhoDados += valor.length + 1;
+    if (this.tamanhoDados > MAX_FRAME || this.dados.length >= MAX_LINHAS_DATA) {
       this.descartarFrame();
       return;
     }
