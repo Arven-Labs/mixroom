@@ -154,10 +154,9 @@ def clear_history(account: Account, community_id: uuid.UUID) -> int:
     Devolve a contagem de partidas (não as linhas de `MatchPlayer` que a cascata leva junto).
     """
     with transaction.atomic():
-        try:
-            membership = communities.locked_member(account, community_id)
-        except communities.MemberNotFound as error:
-            raise MatchNotFound from error
+        membership = communities.selectors.membership_in(account, community_id)
+        if membership is None:
+            raise MatchNotFound
         if membership.role != Role.OWNER:
             raise NotAllowed
         finished = Match.objects.filter(community_id=community_id, ended_at__isnull=False)
