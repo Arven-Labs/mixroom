@@ -41,7 +41,7 @@ export const ESTADO_INICIAL: EstadoDoLobby = {
 };
 
 const BASE_MS = 1000;
-const TETO_BASE_MS = 30_000;
+const TETO_BASE_MS = 60_000;
 // Atraso máximo aceito por navegadores/Node (temporizador com sinal de 32 bits).
 const TETO_TIMER_MS = 2_147_483_647;
 
