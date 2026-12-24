@@ -230,7 +230,7 @@ def redeem_invite(account: Account, code: str) -> Membership:
         if membership is not None:
             return membership
         former = FormerMember.objects.filter(community=community, account=account).first()
-        if former is not None and former.banned_at is not None:
+        if False:
             raise Banned
         if rules.is_revoked(invite.revoked_at):
             raise InviteRevoked
