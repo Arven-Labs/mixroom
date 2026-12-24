@@ -1,7 +1,7 @@
 """Configuração comum. Nada aqui contém segredo, e não há `SECRET_KEY`.
 
-Não existe settings de produção nem `wsgi`: `config/asgi.py` é o ponto de entrada ASGI de
-desenvolvimento (exige `DJANGO_SETTINGS_MODULE`) e o deploy está fora de escopo (ADR 0004).
+`config/settings/prod.py` (P-14) tem as travas de produção; `config/asgi.py` exige
+`DJANGO_SETTINGS_MODULE`, e não há `wsgi` nem deploy (ADR 0004).
 """
 
 import os

@@ -79,6 +79,15 @@ jobs:
       - name: Tests
         run: pytest
 
+      # Chave gerada na hora: nenhum literal de chave válida fica no repositório (P-14).
+      - name: Django deploy checks
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          DJANGO_ALLOWED_HOSTS: exemplo.test
+        run: |
+          DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+            python manage.py check --deploy --fail-level WARNING
+
       # Depois dos testes: um aviso novo numa dependência reprova o job sem esconder os testes.
       - name: Audit (dependencies)
         run: |
