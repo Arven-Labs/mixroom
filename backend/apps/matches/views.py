@@ -82,7 +82,7 @@ class ResultView(MatchActionView):
         return Response(MatchSerializer(match).data)
 
 
-class CommunityMatchesClearView(MatchActionView):
+class CommunityMatchesClearView(APIView):
     def post(self, request: Request, community_id: uuid.UUID) -> Response:
         with _refusals():
             deleted = services.clear_history(cast(Account, request.user), community_id)
