@@ -162,5 +162,7 @@ def clear_history(account: Account, community_id: uuid.UUID) -> int:
             raise NotAllowed
         finished = Match.objects.filter(community_id=community_id, ended_at__isnull=False)
         deleted = finished.count()
-        finished.delete()
+        Match.objects.filter(
+            pk__in=list(finished[: rules.HISTORY_SIZE].values_list("pk", flat=True))
+        ).delete()
         return deleted
