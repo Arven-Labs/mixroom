@@ -18,7 +18,7 @@ from apps.throttling.throttle import ScopedRateThrottle
 from config.exceptions import Conflict
 
 from . import selectors, services
-from .serializers import HistoryQuerySerializer, MatchSerializer, ResultSerializer
+from .serializers import MatchSerializer, ResultSerializer
 
 
 @contextmanager
@@ -52,9 +52,7 @@ class CommunityMatchesView(APIView):
     def get(self, request: Request, community_id: uuid.UUID) -> Response:
         if membership_in(cast(Account, request.user), community_id) is None:
             raise NotFound
-        query = HistoryQuerySerializer(data=request.query_params)
-        query.is_valid(raise_exception=True)
-        token = query.validated_data.get("cursor")
+        token = request.query_params.get("cursor")
         try:
             cursor = selectors.decode_cursor(token) if token is not None else None
         except selectors.InvalidCursor as error:

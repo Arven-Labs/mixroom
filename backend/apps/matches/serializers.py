@@ -8,14 +8,6 @@ from . import rules
 from .models import Match, MatchPlayer
 
 
-class HistoryQuerySerializer(serializers.Serializer):
-    cursor = serializers.CharField(
-        required=False,
-        allow_blank=False,
-        max_length=rules.HISTORY_CURSOR_MAX_LENGTH,
-    )
-
-
 class ResultSerializer(serializers.Serializer):
     score1 = serializers.IntegerField(min_value=0, max_value=rules.MAX_SCORE)
     score2 = serializers.IntegerField(min_value=0, max_value=rules.MAX_SCORE)

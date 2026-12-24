@@ -446,7 +446,7 @@ def test_a_deleted_cursor_match_and_an_older_one_do_not_break_the_next_page(
 ) -> None:
     created = [stored(table, finished=True, age=age) for age in range(60, 0, -1)]
     expected = [str(m.pk) for m in reversed(created)]
-    client = client_for(table.bia)
+    client = client_for(table.ana)
     first, cursor = history_page(client, table.community.pk)
     assert [m["id"] for m in first] == expected[:50]
     assert cursor is not None
