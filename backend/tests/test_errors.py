@@ -87,10 +87,12 @@ def test_deep_json_is_not_counted_on_post_and_is_counted_on_put(
     client = playing(client_for(ana))
     ready = f"/api/lobbies/{uuid.uuid4()}/ready/"
 
-    assert client.post(URL, DEEP_JSON, content_type="application/json").status_code == 400
+    posted = client.post(URL, DEEP_JSON, content_type="application/json")
+    assert (posted.status_code, posted.json()) == (400, {"code": "parse_error"})
     assert not ThrottleHistory.objects.filter(key=f"throttle_community_create_{ana.pk}").exists()
 
-    assert client.put(ready, DEEP_JSON, content_type="application/json").status_code == 400
+    put = client.put(ready, DEEP_JSON, content_type="application/json")
+    assert (put.status_code, put.json()) == (400, {"code": "parse_error"})
     row = ThrottleHistory.objects.get(key=f"throttle_lobby_action_{ana.pk}")
     assert len(row.hits) == 1
 
