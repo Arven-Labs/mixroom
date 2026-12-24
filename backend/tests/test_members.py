@@ -478,8 +478,10 @@ def test_a_tie_in_the_exit_date_breaks_by_insertion_order(
     services.leave(house.caio, house.community.pk)
     services.leave(house.bia, house.community.pk)
     same = timezone.now() - timedelta(days=1)
-    FormerMember.objects.filter(community=house.community).update(left_at=same)
     rows = list(FormerMember.objects.filter(community=house.community).order_by("pk"))
+    # Atualiza a linha mais antiga por último: a ordem física não coincide com a de `pk`.
+    FormerMember.objects.filter(account=house.bia).update(left_at=same)
+    FormerMember.objects.filter(account=house.caio).update(left_at=same)
 
     listed = client_for(house.ana).get(former_members_url(house.community.pk)).json()
 
