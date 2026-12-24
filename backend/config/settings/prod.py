@@ -69,7 +69,7 @@ CSRF_COOKIE_SECURE = True
 # (encerra a sessão). Um teto absoluto desde o login, se for preciso, entra com o login real (P-01):
 # hoje nenhuma view escreve na sessão.
 SESSION_COOKIE_AGE = 60 * 60 * 24
-SESSION_SAVE_EVERY_REQUEST = False
+SESSION_SAVE_EVERY_REQUEST = True
 
 SECURE_SSL_REDIRECT = True
 # 1 h; o `check --deploy` exige valor > 0, includeSubDomains e preload. Subir depois de
