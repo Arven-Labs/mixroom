@@ -50,13 +50,13 @@ class LobbyMatchesView(MatchActionView):
 
 class CommunityMatchesView(APIView):
     def get(self, request: Request, community_id: uuid.UUID) -> Response:
-        if membership_in(cast(Account, request.user), community_id) is None:
-            raise NotFound
         token = request.query_params.get("cursor")
         try:
             cursor = selectors.decode_cursor(token) if token is not None else None
         except selectors.InvalidCursor as error:
             raise ValidationError("cursor") from error
+        if membership_in(cast(Account, request.user), community_id) is None:
+            raise NotFound
         matches, next_cursor = selectors.history_of(community_id, cursor)
         return Response(
             {
