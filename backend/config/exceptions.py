@@ -56,7 +56,7 @@ def not_found(request: HttpRequest, exception: Exception) -> JsonResponse:
 
 def bad_request(request: HttpRequest, exception: Exception) -> JsonResponse:
     """Corpo acima do teto do Django ou host inválido, antes do DRF (`handler400`)."""
-    return _error(status.HTTP_400_BAD_REQUEST, "bad_request")
+    return _error(status.HTTP_400_BAD_REQUEST, "invalid_request")
 
 
 def permission_denied(request: HttpRequest, exception: Exception) -> JsonResponse:
