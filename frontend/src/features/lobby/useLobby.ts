@@ -77,7 +77,6 @@ export function useLobby(lobbyId: string): EstadoDoLobby {
           }
         }
         if (parou || !ativo || controlador.signal.aborted) return;
-        agendar(aplicar({ tipo: "fimDoStream" }));
       } catch {
         if (!ativo || controlador.signal.aborted) return;
         agendar(
