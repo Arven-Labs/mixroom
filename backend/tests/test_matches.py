@@ -1478,6 +1478,7 @@ def test_the_owner_clears_the_finished_history_of_the_community(
     table: Table, make_account: MakeAccount, client_for: ClientFor
 ) -> None:
     outro = make_account("outro")
+    outro_b = make_account("outro_b")
     far_community = communities.create_community(outro, "Do outro").community
     far = Match.objects.create(
         community=far_community,
@@ -1487,15 +1488,20 @@ def test_the_owner_clears_the_finished_history_of_the_community(
         score2=9,
         map_name="Mirage",
     )
+    MatchPlayer.objects.create(match=far, account=outro, team=1)
+    MatchPlayer.objects.create(match=far, account=outro_b, team=2)
     finished = [stored(table, finished=True, age=age) for age in (30, 20, 10)]
     running = stored(table)
     client = client_for(table.ana)
 
     response = client.post(clear_url(table.community.pk))
+    again = client.post(clear_url(table.community.pk))
 
     assert response.status_code == 200
     assert response.json() == {"deleted": 3}
+    assert answer(again) == (200, {"deleted": 0})
     assert set(Match.objects.values_list("pk", flat=True)) == {running.pk, far.pk}
+    assert MatchPlayer.objects.filter(match=far).count() == 2
     assert not MatchPlayer.objects.filter(match_id__in=[m.pk for m in finished]).exists()
     assert MatchPlayer.objects.filter(match_id=running.pk).count() == 2
     page, next_cursor = history_page(client, table.community.pk)
@@ -1552,8 +1558,9 @@ def test_who_is_not_a_member_does_not_clear_the_history(
 
 def test_anonymous_cannot_clear_the_history(table: Table) -> None:
     finished = stored(table, finished=True)
+    anonymous = APIClient(raise_request_exception=False)
 
-    response = APIClient().post(clear_url(table.community.pk))
+    response = anonymous.post(clear_url(table.community.pk))
 
     assert answer(response) == (403, {"code": "not_authenticated"})
     assert Match.objects.filter(pk=finished.pk).exists()
@@ -1596,8 +1603,12 @@ def test_what_changes_while_clearing_waits_is_read_again(
     table = Table(make_account)
     finished = stored(table, finished=True)
     changes: dict[str, Callable[[], object]] = {
-        "demoted": lambda: Membership.objects.filter(account=table.ana).update(role=Role.MEMBER),
-        "removed": lambda: Membership.objects.filter(account=table.ana).delete(),
+        "demoted": lambda: Membership.objects.filter(
+            account=table.ana, community_id=table.community.pk
+        ).update(role=Role.MEMBER),
+        "removed": lambda: Membership.objects.filter(
+            account=table.ana, community_id=table.community.pk
+        ).delete(),
     }
 
     waited, outcomes = behind_the_community_lock(
@@ -1608,3 +1619,79 @@ def test_what_changes_while_clearing_waits_is_read_again(
 
     assert (waited, outcomes) == (True, [refusal])
     assert Match.objects.filter(pk=finished.pk).exists()
+
+
+def test_clearing_deletes_more_than_one_page_and_past_the_cap(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rules, "HISTORY_SIZE", 2)
+    monkeypatch.setattr(rules, "HISTORY_MAX", 2)
+    finished = [stored(table, finished=True, age=age) for age in (50, 40, 30, 20, 10)]
+    running = stored(table)
+
+    response = client_for(table.ana).post(clear_url(table.community.pk))
+
+    assert answer(response) == (200, {"deleted": 5})
+    assert set(Match.objects.values_list("pk", flat=True)) == {running.pk}
+    assert not MatchPlayer.objects.filter(match_id__in=[m.pk for m in finished]).exists()
+    assert MatchPlayer.objects.filter(match_id=running.pk).count() == 2
+
+
+def test_the_clear_route_only_accepts_post(table: Table, client_for: ClientFor) -> None:
+    finished = stored(table, finished=True)
+    client = client_for(table.ana)
+
+    get = client.get(clear_url(table.community.pk))
+    delete = client.delete(clear_url(table.community.pk))
+
+    assert answer(get) == (405, {"code": "method_not_allowed"})
+    assert answer(delete) == (405, {"code": "method_not_allowed"})
+    assert Match.objects.filter(pk=finished.pk).exists()
+
+
+def test_clearing_an_unknown_community_is_not_found(table: Table, client_for: ClientFor) -> None:
+    finished = stored(table, finished=True)
+
+    response = client_for(table.ana).post(clear_url(uuid.uuid4()))
+
+    assert answer(response) == NOT_FOUND
+    assert Match.objects.filter(pk=finished.pk).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_stranger_does_not_wait_to_clear_the_history(make_account: MakeAccount) -> None:
+    table = Table(make_account)
+    stranger = make_account("fora")
+    community_of(stranger, name="De fora")
+    stored(table, finished=True)
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.clear_history(stranger, table.community.pk),
+        lambda: None,
+    )
+
+    assert (waited, outcomes) == (False, ["MatchNotFound"])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_result_recorded_while_clearing_waits_is_cleared_after_it(
+    make_account: MakeAccount,
+) -> None:
+    table = Table(make_account)
+    running = stored(table)
+    now = timezone.now()
+
+    def record() -> None:
+        Match.objects.filter(pk=running.pk).update(
+            ended_at=now, score1=13, score2=9, map_name="Mirage"
+        )
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.clear_history(table.ana, table.community.pk),
+        record,
+    )
+
+    assert (waited, outcomes) == (True, ["ok"])
+    assert not Match.objects.filter(pk=running.pk).exists()
