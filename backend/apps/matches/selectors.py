@@ -24,7 +24,7 @@ def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
 
     O token não é assinado: é só uma posição no histórico. A view já conferiu a pertença antes.
     """
-    if not token or len(token) > rules.HISTORY_CURSOR_MAX_LENGTH:
+    if not token:
         raise InvalidCursor
     try:
         raw = base64.b64decode(token + "=" * (-len(token) % 4), altchars=b"-_", validate=True)
