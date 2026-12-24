@@ -118,7 +118,7 @@ def _prune_history(community_id: uuid.UUID) -> None:
     """
     excess = list(
         Match.objects.filter(community_id=community_id, ended_at__isnull=False)
-        .order_by("-started_at", "-id")
+        .order_by("-started_at", "id")
         .values_list("pk", flat=True)[rules.HISTORY_MAX :]
     )
     if excess:
