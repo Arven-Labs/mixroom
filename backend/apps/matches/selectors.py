@@ -52,7 +52,7 @@ def history_of(
 
     O corte por `(started_at, id)` não desloca com o que é criado ou apagado entre páginas.
     """
-    query = Match.objects.filter(community_id=community_id)
+    query = Match.objects.all()
     if cursor is not None:
         started_at, match_id = cursor
         query = query.filter(
