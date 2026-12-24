@@ -83,7 +83,7 @@ export function useLobby(lobbyId: string): EstadoDoLobby {
         agendar(
           aplicar({
             tipo: "falha",
-            falha: { tipo: "aguardar", motivo: "rede", retryAfterSegundos: null },
+            falha: { tipo: "aguardar", motivo: "servidor", retryAfterSegundos: null },
           }),
         );
       }
