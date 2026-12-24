@@ -21,8 +21,6 @@ PUBLIC_SECRET_KEYS = frozenset(
     {
         "dev-only-public-key-never-use-in-production",
         "test-only-public-key-never-use-in-production-0123456789",
-        # Chave pública usada como exemplo no CI/testes antes da revisão do P-14 (PR #299).
-        "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN",
     }
 )
 
