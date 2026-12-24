@@ -170,6 +170,46 @@ def test_a_name_with_a_lone_surrogate_creates_nothing(
     assert not Community.objects.exists()
 
 
+@pytest.mark.parametrize(
+    "name",
+    ["a\x1bb", "a\nb", "a\x7fb", "a\u200bb", "a\u202eb", "a\ufeffb", "a\u200db"],
+    ids=["ESC", "quebra de linha", "DEL", "U+200B", "U+202E", "U+FEFF", "U+200D"],
+)
+def test_a_name_with_control_or_format_character_creates_nothing(
+    make_account: MakeAccount, client_for: ClientFor, name: str
+) -> None:
+    response = client_for(make_account("ana")).post(URL, {"name": name}, format="json")
+
+    assert response.status_code == 400
+    assert response.json() == {"code": "invalid_request"}
+    assert not Community.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["\u3164", "\u2800", "\u115f", "\u1160", "\uffa0", "\u3164 \u2800", "\u034f"],
+    ids=["U+3164", "U+2800", "U+115F", "U+1160", "U+FFA0", "mistura", "U+034F"],
+)
+def test_a_name_without_a_visible_character_creates_nothing(
+    make_account: MakeAccount, client_for: ClientFor, name: str
+) -> None:
+    response = client_for(make_account("ana")).post(URL, {"name": name}, format="json")
+
+    assert response.status_code == 400
+    assert response.json() == {"code": "invalid_request"}
+    assert not Community.objects.exists()
+
+
+@pytest.mark.parametrize("name", ["Mix\u3164", "\u3164Mix"], ids=["no fim", "no começo"])
+def test_a_visible_name_may_contain_an_invisible_filler(
+    make_account: MakeAccount, client_for: ClientFor, name: str
+) -> None:
+    response = client_for(make_account("ana")).post(URL, {"name": name}, format="json")
+
+    assert response.status_code == 201
+    assert response.json()["name"] == name
+
+
 # --- limite de 5 comunidades por dono ---
 
 

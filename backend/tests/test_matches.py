@@ -453,6 +453,50 @@ def test_a_result_needs_the_three_fields(table: Table, client_for: ClientFor, mi
     assert state(match) == OPEN
 
 
+@pytest.mark.parametrize(
+    "name",
+    ["a\x1bb", "a\nb", "a\u200bb", "a\u202eb", "a\u200db"],
+    ids=["ESC", "quebra de linha", "U+200B", "U+202E", "U+200D"],
+)
+def test_a_map_with_control_or_format_character_is_refused(
+    table: Table, client_for: ClientFor, name: str
+) -> None:
+    match = stored(table)
+
+    response = client_for(table.bia).put(result_url(match.pk), SCORE | {"map": name}, format="json")
+
+    assert answer(response) == (400, {"code": "invalid_request"})
+    assert state(match) == OPEN
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["\u3164", "\u2800", "\uffa0", "\u3164 \u2800", "\u034f"],
+    ids=["U+3164", "U+2800", "U+FFA0", "mistura", "U+034F"],
+)
+def test_a_map_without_a_visible_character_is_refused(
+    table: Table, client_for: ClientFor, name: str
+) -> None:
+    match = stored(table)
+
+    response = client_for(table.bia).put(result_url(match.pk), SCORE | {"map": name}, format="json")
+
+    assert answer(response) == (400, {"code": "invalid_request"})
+    assert state(match) == OPEN
+
+
+@pytest.mark.parametrize("name", ["Mirage\u3164", "\u3164Mirage"], ids=["no fim", "no começo"])
+def test_a_visible_map_may_contain_an_invisible_filler(
+    table: Table, client_for: ClientFor, name: str
+) -> None:
+    match = stored(table)
+
+    response = client_for(table.bia).put(result_url(match.pk), SCORE | {"map": name}, format="json")
+
+    assert response.status_code == 200
+    assert state(match) == (True, name, 13, 9)
+
+
 def test_another_member_cannot_record_or_cancel(table: Table, client_for: ClientFor) -> None:
     match = stored(table)
     # Ser dono de outra comunidade não dá nada nesta.
