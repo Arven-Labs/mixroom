@@ -170,6 +170,92 @@ def test_a_name_with_a_lone_surrogate_creates_nothing(
     assert not Community.objects.exists()
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "a\x1bb",
+        "a\nb",
+        "a\x7fb",
+        "a\u200bb",
+        "a\u202eb",
+        "a\ufeffb",
+        "a\u200db",
+        "a\u2028b",
+        "a\u2029b",
+    ],
+    ids=["ESC", "LF", "DEL", "U+200B", "U+202E", "U+FEFF", "U+200D", "U+2028", "U+2029"],
+)
+def test_a_name_with_control_format_or_separator_character_creates_nothing(
+    make_account: MakeAccount, client_for: ClientFor, name: str
+) -> None:
+    response = client_for(make_account("ana")).post(URL, {"name": name}, format="json")
+
+    assert response.status_code == 400
+    assert response.json() == {"code": "invalid_request"}
+    assert not Community.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "\u3164",
+        "\u2800",
+        "\u115f",
+        "\u1160",
+        "\uffa0",
+        "\u303f",
+        "\U0001d159",
+        "\u3164 \u2800",
+        "\u034f",
+        "\ue000",
+        "\u2065",
+    ],
+    ids=[
+        "U+3164",
+        "U+2800",
+        "U+115F",
+        "U+1160",
+        "U+FFA0",
+        "U+303F",
+        "U+1D159",
+        "mistura",
+        "U+034F",
+        "U+E000",
+        "U+2065",
+    ],
+)
+def test_a_name_without_a_visible_character_creates_nothing(
+    make_account: MakeAccount, client_for: ClientFor, name: str
+) -> None:
+    response = client_for(make_account("ana")).post(URL, {"name": name}, format="json")
+
+    assert response.status_code == 400
+    assert response.json() == {"code": "invalid_request"}
+    assert not Community.objects.exists()
+
+
+@pytest.mark.parametrize("name", ["Mix\u3164", "\u3164Mix"], ids=["no fim", "no começo"])
+def test_a_visible_name_may_contain_an_invisible_filler(
+    make_account: MakeAccount, client_for: ClientFor, name: str
+) -> None:
+    response = client_for(make_account("ana")).post(URL, {"name": name}, format="json")
+
+    assert response.status_code == 201
+    assert response.json()["name"] == name
+
+
+@pytest.mark.parametrize(
+    "name", ["42", "---", "\U0001f680"], ids=["número", "pontuação", "símbolo"]
+)
+def test_a_name_with_numbers_punctuation_or_symbol_is_accepted(
+    make_account: MakeAccount, client_for: ClientFor, name: str
+) -> None:
+    response = client_for(make_account("ana")).post(URL, {"name": name}, format="json")
+
+    assert response.status_code == 201
+    assert response.json()["name"] == name
+
+
 # --- limite de 5 comunidades por dono ---
 
 

@@ -2,6 +2,8 @@
 
 from rest_framework import serializers
 
+from config.validators import validate_visible_text
+
 from .models import FormerMember, Invite, Membership
 from .rules import (
     DEFAULT_INVITE_DAYS,
@@ -38,7 +40,7 @@ class InviteSerializer(serializers.ModelSerializer):
 
 class NewCommunitySerializer(serializers.Serializer):
     # O CharField do DRF já tira os espaços das pontas e recusa NUL e surrogates.
-    name = serializers.CharField(max_length=MAX_NAME_LENGTH)
+    name = serializers.CharField(max_length=MAX_NAME_LENGTH, validators=[validate_visible_text])
 
 
 class CommunitySerializer(serializers.ModelSerializer):
