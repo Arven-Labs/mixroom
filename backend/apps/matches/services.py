@@ -80,7 +80,7 @@ def start_match(account: Account, lobby_id: uuid.UUID) -> Match:
         if Match.objects.filter(community_id=lobby.community_id, ended_at__isnull=True).exists():
             raise MatchInProgress
         lineup = [
-            (seat.membership.account_id, seat.membership.member_id, seat.team)
+            (seat.membership.account_id, seat.membership.account_id, seat.team)
             for seat in lobby_selectors.seats_of(lobby)
             if seat.team is not None
         ]
