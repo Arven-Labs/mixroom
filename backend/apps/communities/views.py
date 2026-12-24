@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from typing import cast
 
 from rest_framework import status
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -64,8 +64,18 @@ class CommunityListView(PostThrottledView):
     throttle_scope = "community_create"
 
     def get(self, request: Request) -> Response:
-        memberships = selectors.memberships_of(cast(Account, request.user))
-        return Response(CommunitySerializer(memberships, many=True).data)
+        token = request.query_params.get("cursor")
+        try:
+            cursor = selectors.decode_cursor(token) if token is not None else None
+        except selectors.InvalidCursor as error:
+            raise ValidationError("cursor") from error
+        memberships, next_cursor = selectors.memberships_of(cast(Account, request.user), cursor)
+        return Response(
+            {
+                "communities": CommunitySerializer(memberships, many=True).data,
+                "next_cursor": next_cursor,
+            }
+        )
 
     def post(self, request: Request) -> Response:
         serializer = NewCommunitySerializer(data=request.data)

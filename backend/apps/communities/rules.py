@@ -23,6 +23,10 @@ def can_create_community(owned: int) -> bool:
     return owned < MAX_COMMUNITIES_AS_OWNER
 
 
+def can_be_in_community(memberships: int) -> bool:
+    return memberships < MAX_COMMUNITIES_PER_ACCOUNT
+
+
 def can_create_invite(active: int) -> bool:
     return active < MAX_ACTIVE_INVITES
 

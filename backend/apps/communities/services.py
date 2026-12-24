@@ -1,6 +1,8 @@
 """Escrita: cada função abre a própria transação, menos `locked_member`, que usa a de quem chama.
 
-Ordem das travas, para não haver impasse: conta; e convite antes de comunidade.
+Ordem das travas, para não haver impasse: conta; e convite antes de comunidade. Quem cria
+comunidade ou resgata convite trava a conta primeiro, então o teto por conta não é furado
+por escritas simultâneas.
 
 A saída de um membro grava o convite de origem com a comunidade travada, e o Postgres pede
 `KEY SHARE` nesse convite, na ordem contrária à do resgate. Não há impasse porque o resgate trava
@@ -92,7 +94,8 @@ def create_community(account: Account, name: str) -> Membership:
     with transaction.atomic():
         Account.objects.select_for_update(no_key=True).get(pk=account.pk)
         owned = Membership.objects.filter(account=account, role=Role.OWNER).count()
-        if not rules.can_create_community(owned):
+        total = Membership.objects.filter(account=account).count()
+        if not rules.can_create_community(owned) or not rules.can_be_in_community(total):
             raise CommunityLimitReached
         community = Community.objects.create(name=name)
         membership = Membership.objects.create(
@@ -213,6 +216,7 @@ def redeem_invite(account: Account, code: str) -> Membership:
     Quem já saiu e volta também não gasta, mas precisa de um convite vivo.
     """
     with transaction.atomic():
+        Account.objects.select_for_update(no_key=True).get(pk=account.pk)
         invite = Invite.objects.select_for_update(no_key=True).filter(code_hash=_hash(code)).first()
         if invite is None:
             raise InviteNotFound
@@ -231,6 +235,8 @@ def redeem_invite(account: Account, code: str) -> Membership:
             raise InviteExpired
         if rules.is_used_up(invite.uses, invite.max_uses):
             raise InviteExhausted
+        if not rules.can_be_in_community(Membership.objects.filter(account=account).count()):
+            raise CommunityLimitReached
         if not rules.has_room(Membership.objects.filter(community=community).count()):
             raise CommunityFull
         membership = Membership.objects.create(
