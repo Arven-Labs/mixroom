@@ -38,7 +38,7 @@ def _secret_key() -> str:
     if (
         len(secret_key) < SECRET_KEY_MIN_LENGTH
         or len(set(secret_key)) < SECRET_KEY_MIN_UNIQUE_CHARACTERS
-        or secret_key.startswith(INSECURE_PREFIX)
+        or INSECURE_PREFIX in secret_key
     ):
         raise ImproperlyConfigured(
             "DJANGO_SECRET_KEY fraca: use ao menos 50 caracteres, 5 distintos e sem o prefixo "
