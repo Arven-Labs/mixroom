@@ -35,6 +35,7 @@ def add_members(community: Community, make_account: MakeAccount, count: int) -> 
             community=community,
             account=make_account(f"membro-{community.pk}-{n}"),
             role=Role.MEMBER,
+            member_id=uuid.uuid4(),
         )
 
 
@@ -47,7 +48,9 @@ def join_directly(account: Account, count: int, start: int = 0) -> list[Communit
     communities: list[Community] = []
     for n in range(count):
         community = Community.objects.create(name=f"Direta {start + n}")
-        Membership.objects.create(community=community, account=account, role=Role.MEMBER)
+        Membership.objects.create(
+            community=community, account=account, role=Role.MEMBER, member_id=uuid.uuid4()
+        )
         communities.append(community)
     return communities
 
@@ -248,7 +251,9 @@ def test_only_the_owner_manages_invites(
     # Ser dono de outra comunidade não dá direito nenhum nesta.
     owned(outro, "Do outro")
     if who == "member":
-        Membership.objects.create(community=membership.community, account=outro, role=Role.MEMBER)
+        Membership.objects.create(
+            community=membership.community, account=outro, role=Role.MEMBER, member_id=uuid.uuid4()
+        )
     url = invites_url(membership.community_id)
     client = client_for(outro)
 
@@ -310,7 +315,10 @@ def test_a_membership_that_stopped_being_the_owner_cannot_create(
     Membership.objects.filter(pk=membership.pk).update(role=Role.MEMBER)
     # Há outro dono: o que vale é o papel de quem pede, não existir dono.
     Membership.objects.create(
-        community=membership.community, account=make_account("bia"), role=Role.OWNER
+        community=membership.community,
+        account=make_account("bia"),
+        role=Role.OWNER,
+        member_id=uuid.uuid4(),
     )
 
     with pytest.raises(services.NotOwner):
@@ -381,13 +389,31 @@ def test_redeeming_a_code_makes_me_a_member(
     response = client_for(bia).post(REDEEM, {"invite_code": code}, format="json")
 
     assert response.status_code == 200
+    joined = Membership.objects.get(community=membership.community, account=bia)
     assert response.json() == {
         "id": str(membership.community_id),
         "name": "Mix de Quinta",
         "role": "member",
+        "member_id": str(joined.member_id),
     }
+    assert joined.member_id != bia.pk
     invite.refresh_from_db()
     assert invite.uses == 1
+
+
+def test_coming_back_keeps_the_member_id(make_account: MakeAccount, client_for: ClientFor) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    membership = owned(ana)
+    _, first_code = services.create_invite(membership, 10, 7)
+    client = client_for(bia)
+    first = client.post(REDEEM, {"invite_code": first_code}, format="json").json()
+    services.leave(bia, membership.community_id)
+    _, second_code = services.create_invite(membership, 10, 7)
+
+    again = client.post(REDEEM, {"invite_code": second_code}, format="json").json()
+
+    assert again["member_id"] == first["member_id"]
+    assert again["member_id"] != str(bia.pk)
 
 
 def test_who_is_already_in_gets_the_community_back_without_spending_a_use(
@@ -426,7 +452,9 @@ def test_a_member_is_never_turned_away(
 ) -> None:
     ana, bia = make_account("ana"), make_account("bia")
     membership = owned(ana)
-    Membership.objects.create(community=membership.community, account=bia, role=Role.MEMBER)
+    Membership.objects.create(
+        community=membership.community, account=bia, role=Role.MEMBER, member_id=uuid.uuid4()
+    )
     if not dead:
         add_members(membership.community, make_account, 48)
     invite, code = services.create_invite(membership, 10, 7)
@@ -802,7 +830,9 @@ def test_redeeming_while_a_member_is_removed_does_not_deadlock_on_the_account(
     owner = owned(dona, "Comunidade")
     _, code = services.create_invite(owner, 10, 7)
     bia = make_account("bia")
-    Membership.objects.create(community=owner.community, account=bia, role=Role.MEMBER)
+    Membership.objects.create(
+        community=owner.community, account=bia, role=Role.MEMBER, member_id=uuid.uuid4()
+    )
 
     waited, outcomes = concurrency.behind_the_community_lock(
         owner.community_id,

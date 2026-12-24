@@ -76,20 +76,24 @@ def start_match(account: Account, lobby_id: uuid.UUID) -> Match:
     As recusas de quem não manda no lobby saem como as do lobby.
     """
     with transaction.atomic():
-        lobby = lobbies.locked_manager(account, lobby_id)
+        lobby, membership = lobbies.locked_manager(account, lobby_id)
         if Match.objects.filter(community_id=lobby.community_id, ended_at__isnull=True).exists():
             raise MatchInProgress
         lineup = [
-            (seat.membership.account_id, seat.team)
+            (seat.membership.account_id, seat.membership.member_id, seat.team)
             for seat in lobby_selectors.seats_of(lobby)
             if seat.team is not None
         ]
-        if {team for _, team in lineup} != set(rules.TEAMS):
+        if {team for _, _, team in lineup} != set(rules.TEAMS):
             raise TeamsNotReady
-        match = Match.objects.create(community_id=lobby.community_id, started_by=account)
+        match = Match.objects.create(
+            community_id=lobby.community_id,
+            started_by=account,
+            started_by_member_id=membership.member_id,
+        )
         MatchPlayer.objects.bulk_create(
-            MatchPlayer(match=match, account_id=account_id, team=team)
-            for account_id, team in lineup
+            MatchPlayer(match=match, account_id=account_id, member_id=member_id, team=team)
+            for account_id, member_id, team in lineup
         )
     return match
 

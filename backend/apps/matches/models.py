@@ -21,6 +21,8 @@ class Match(models.Model):
     started_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
+    # Identidade pública de quem iniciou, na comunidade (ADR 0009).
+    started_by_member_id = models.UUIDField(editable=False)
     started_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)
     map_name = models.CharField(max_length=rules.MAX_MAP_LENGTH, blank=True, default="")
@@ -66,6 +68,8 @@ class MatchPlayer(models.Model):
     account = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
+    # Identidade pública do jogador na comunidade, copiada ao iniciar (ADR 0009).
+    member_id = models.UUIDField(editable=False)
     team = models.PositiveSmallIntegerField()
 
     class Meta:

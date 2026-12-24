@@ -42,6 +42,11 @@ def events_url(lobby_id: object) -> str:
     return f"/api/lobbies/{lobby_id}/events/"
 
 
+def handle(community: Community, account: Account) -> uuid.UUID:
+    """O `member_id` público desta conta nesta comunidade (ADR 0009)."""
+    return Membership.objects.get(community=community, account=account).member_id
+
+
 @dataclass
 class Table:
     ana: Account
@@ -55,7 +60,9 @@ def make_table(make_account: Callable[[str], Account]) -> Table:
     ana, bia, caio = (make_account(n) for n in ("ana", "bia", "caio"))
     community = communities.create_community(ana, "Mix de Quinta").community
     for member in (bia, caio):
-        Membership.objects.create(community=community, account=member, role=Role.MEMBER)
+        Membership.objects.create(
+            community=community, account=member, role=Role.MEMBER, member_id=uuid.uuid4()
+        )
     lobby = services.create_lobby(bia, community.pk)
     return Table(ana=ana, bia=bia, caio=caio, community=community, lobby=lobby)
 
@@ -152,6 +159,8 @@ async def attempt(client: AsyncClient, lobby_id: object) -> int:
 
 @pytest.mark.django_db(transaction=True)
 def test_member_receives_the_current_lobby_as_the_first_event(table: Table) -> None:
+    bia = str(handle(table.community, table.bia))
+
     async def scenario() -> None:
         client = await logged_in(table.caio)
         response = streaming(await client.get(events_url(table.lobby.pk)))
@@ -162,7 +171,7 @@ def test_member_receives_the_current_lobby_as_the_first_event(table: Table) -> N
         event = await next_event(response)
         lobby = event["lobby"]
         assert lobby["id"] == str(table.lobby.pk)
-        assert [s["account_id"] for s in lobby["seats"]] == [str(table.bia.pk)]
+        assert [s["member_id"] for s in lobby["seats"]] == [bia]
         await close_stream(response)
 
     run(scenario)
@@ -170,6 +179,8 @@ def test_member_receives_the_current_lobby_as_the_first_event(table: Table) -> N
 
 @pytest.mark.django_db(transaction=True)
 def test_a_change_from_another_member_reaches_the_open_stream(table: Table) -> None:
+    bia = str(handle(table.community, table.bia))
+
     async def scenario() -> None:
         watcher = await logged_in(table.caio)
         response = streaming(await watcher.get(events_url(table.lobby.pk)))
@@ -189,7 +200,7 @@ def test_a_change_from_another_member_reaches_the_open_stream(table: Table) -> N
             response,
             lambda e: e["lobby"] is not None and e["lobby"]["seats"][0]["ready"] is True,
         )
-        assert [s["account_id"] for s in event["lobby"]["seats"]] == [str(table.bia.pk)]
+        assert [s["member_id"] for s in event["lobby"]["seats"]] == [bia]
         await close_stream(response)
 
     run(scenario)
@@ -273,33 +284,34 @@ def test_the_last_one_leaving_sends_null_and_ends_the_stream(table: Table) -> No
 
 @pytest.mark.django_db(transaction=True)
 def test_join_ready_shuffle_team_and_leave_notify(table: Table) -> None:
+    bia_id = handle(table.community, table.bia)
+    bia = str(bia_id)
+    caio = str(handle(table.community, table.caio))
+
     async def call(function: Callable[..., Any], *args: Any) -> Any:
         return await sync_to_async(function, thread_sensitive=True)(*args)
 
     def seats_of(event: dict[str, Any]) -> dict[str, dict[str, Any]]:
-        return {s["account_id"]: s for s in event["lobby"]["seats"]}
+        return {s["member_id"]: s for s in event["lobby"]["seats"]}
 
     async def scenario() -> None:
         watcher = await logged_in(table.caio)
         response = streaming(await watcher.get(events_url(table.lobby.pk)))
         first = await next_event(response)
-        assert set(seats_of(first)) == {str(table.bia.pk)}
+        assert set(seats_of(first)) == {bia}
 
         await call(services.join, table.caio, table.lobby.pk)
         joined = await read_until(
             response, lambda e: e["lobby"] is not None and len(e["lobby"]["seats"]) == 2
         )
-        assert set(seats_of(joined)) == {str(table.bia.pk), str(table.caio.pk)}
+        assert set(seats_of(joined)) == {bia, caio}
 
         await call(services.set_ready, table.bia, table.lobby.pk, True)
         ready = await read_until(
             response,
-            lambda e: (
-                e["lobby"] is not None
-                and seats_of(e).get(str(table.bia.pk), {}).get("ready") is True
-            ),
+            lambda e: e["lobby"] is not None and seats_of(e).get(bia, {}).get("ready") is True,
         )
-        assert seats_of(ready)[str(table.bia.pk)]["ready"] is True
+        assert seats_of(ready)[bia]["ready"] is True
 
         await call(services.shuffle_teams, table.bia, table.lobby.pk)
         shuffled = await read_until(
@@ -308,22 +320,19 @@ def test_join_ready_shuffle_team_and_leave_notify(table: Table) -> None:
         )
         assert {s["team"] for s in shuffled["lobby"]["seats"]} == {1, 2}
 
-        await call(services.set_team, table.bia, table.lobby.pk, table.bia.pk, None)
+        await call(services.set_team, table.bia, table.lobby.pk, bia_id, None)
         moved = await read_until(
             response,
-            lambda e: (
-                e["lobby"] is not None
-                and seats_of(e).get(str(table.bia.pk), {}).get("team") is None
-            ),
+            lambda e: e["lobby"] is not None and seats_of(e).get(bia, {}).get("team") is None,
         )
-        assert seats_of(moved)[str(table.bia.pk)]["team"] is None
+        assert seats_of(moved)[bia]["team"] is None
 
         await call(services.leave, table.bia, table.lobby.pk)
         left = await read_until(
             response,
-            lambda e: e["lobby"] is not None and set(seats_of(e)) == {str(table.caio.pk)},
+            lambda e: e["lobby"] is not None and set(seats_of(e)) == {caio},
         )
-        assert set(seats_of(left)) == {str(table.caio.pk)}
+        assert set(seats_of(left)) == {caio}
 
         await call(services.close, table.ana, table.lobby.pk)
         assert await read_until(response, lambda e: e["lobby"] is None) == {"lobby": None}
@@ -335,6 +344,8 @@ def test_join_ready_shuffle_team_and_leave_notify(table: Table) -> None:
 @pytest.mark.django_db(transaction=True)
 def test_removing_a_member_closes_their_stream_and_updates_the_others(table: Table) -> None:
     services.join(table.caio, table.lobby.pk)
+    bia_id = handle(table.community, table.bia)
+    caio_id = handle(table.community, table.caio)
 
     async def scenario() -> None:
         removed = await logged_in(table.bia)
@@ -346,7 +357,7 @@ def test_removing_a_member_closes_their_stream_and_updates_the_others(table: Tab
         await next_event(kept_stream)
 
         await sync_to_async(communities.remove_member, thread_sensitive=True)(
-            table.ana, table.community.pk, table.bia.pk
+            table.ana, table.community.pk, bia_id
         )
         await _wait_until(lambda: (table.community.pk, table.bia.pk) not in realtime.hub._by_member)
 
@@ -357,7 +368,7 @@ def test_removing_a_member_closes_their_stream_and_updates_the_others(table: Tab
             kept_stream,
             lambda e: (
                 e["lobby"] is not None
-                and [s["account_id"] for s in e["lobby"]["seats"]] == [str(table.caio.pk)]
+                and [s["member_id"] for s in e["lobby"]["seats"]] == [str(caio_id)]
             ),
         )
         assert event["lobby"]["seats"][0]["ready"] is False
@@ -763,6 +774,7 @@ def test_reconnect_after_deadline_reauthorizes(
 ) -> None:
     monkeypatch.setattr(settings, "SSE_STREAM_MAX_SECONDS", 1, raising=False)
     services.join(table.caio, table.lobby.pk)
+    bia_id = handle(table.community, table.bia)
 
     async def scenario() -> None:
         bia = await logged_in(table.bia)
@@ -773,7 +785,7 @@ def test_reconnect_after_deadline_reauthorizes(
         first.close()
 
         await sync_to_async(communities.remove_member, thread_sensitive=True)(
-            table.ana, table.community.pk, table.bia.pk
+            table.ana, table.community.pk, bia_id
         )
         denied = await bia.get(events_url(table.lobby.pk))
         assert (denied.status_code, denied.json()) == (404, {"code": "not_found"})
@@ -1470,10 +1482,11 @@ def test_member_removed_while_listener_is_being_awaited_gets_404(
     table: Table, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     services.join(table.caio, table.lobby.pk)
+    bia_id = handle(table.community, table.bia)
 
     async def remove_during_wait() -> None:
         await sync_to_async(communities.remove_member, thread_sensitive=True)(
-            table.ana, table.community.pk, table.bia.pk
+            table.ana, table.community.pk, bia_id
         )
 
     monkeypatch.setattr(realtime.hub, "ensure_ready", remove_during_wait)

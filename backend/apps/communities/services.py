@@ -99,7 +99,7 @@ def create_community(account: Account, name: str) -> Membership:
             raise CommunityLimitReached
         community = Community.objects.create(name=name)
         membership = Membership.objects.create(
-            community=community, account=account, role=Role.OWNER
+            community=community, account=account, role=Role.OWNER, member_id=uuid.uuid4()
         )
     return membership
 
@@ -168,7 +168,11 @@ def _end_membership(membership: Membership) -> None:
     FormerMember.objects.update_or_create(
         community_id=community_id,
         account_id=account_id,
-        defaults={"invite_id": membership.invite_id, "left_at": timezone.now()},
+        defaults={
+            "member_id": membership.member_id,
+            "invite_id": membership.invite_id,
+            "left_at": timezone.now(),
+        },
     )
     membership.delete()
     membership_removed.send(sender=Membership, community_id=community_id, account_id=account_id)
@@ -240,7 +244,11 @@ def redeem_invite(account: Account, code: str) -> Membership:
         if not rules.has_room(Membership.objects.filter(community=community).count()):
             raise CommunityFull
         membership = Membership.objects.create(
-            community=community, account=account, role=Role.MEMBER, invite=invite
+            community=community,
+            account=account,
+            role=Role.MEMBER,
+            invite=invite,
+            member_id=uuid.uuid4(),
         )
         # O uso conta pessoas: quem já passou por aqui não gasta de novo.
         if not FormerMember.objects.filter(community=community, account=account).exists():
