@@ -106,7 +106,6 @@ def set_result(
             raise NotAllowed
         match.score1, match.score2, match.map_name = score1, score2, map_name
         match.save(update_fields=["ended_at", "score1", "score2", "map_name"])
-        _prune_history(match.community_id)
     return match
 
 
