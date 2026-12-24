@@ -429,6 +429,8 @@ def test_a_stranger_does_not_wait_for_the_community_lock(
 ) -> None:
     table = Table(make_account)
     outsider = make_account("fora")
+    # Membro de outra comunidade não pode passar pela pré-checagem por engano.
+    community_of(outsider, name="De fora")
     calls: dict[str, Callable[[], object]] = {
         "create": lambda: services.create_lobby(outsider, table.community.pk),
         "join": lambda: services.join(outsider, table.lobby.pk),

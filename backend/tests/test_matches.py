@@ -891,6 +891,8 @@ def test_a_stranger_does_not_wait_for_the_match_lock(
 ) -> None:
     table = Table(make_account)
     stranger = make_account("fora")
+    # Membro de outra comunidade não pode passar pela pré-checagem por engano.
+    community_of(stranger, name="De fora")
     match = stored(table, finished=action == "delete")
     calls: dict[str, Callable[[], object]] = {
         "record": lambda: services.set_result(stranger, match.pk, 13, 9, "Mirage"),

@@ -1,6 +1,8 @@
 """Escrita: cada função abre a própria transação.
 
-Como no lobby, toda escrita trava a comunidade, e só ela, antes de ler papel, lobby e partida.
+Como no lobby, toda escrita trava a comunidade, e só ela, antes de ler papel, lobby e partida;
+antes da trava só se confere para recusar quem não é membro sem esperar, e a leitura de depois
+é a que decide.
 """
 
 import uuid
