@@ -4,6 +4,12 @@ from datetime import datetime
 
 MAX_NAME_LENGTH = 60
 MAX_COMMUNITIES_AS_OWNER = 5
+# Comunidades ativas (criadas ou entradas) por conta (P-21).
+MAX_COMMUNITIES_PER_ACCOUNT = 20
+# Itens por página de `GET /api/communities/` (P-21).
+COMMUNITY_PAGE_SIZE = 10
+# Base64url de `<data ISO>|<pk>`, de 29 a 34 caracteres.
+COMMUNITY_CURSOR_MAX_LENGTH = 200
 MAX_MEMBERS = 50
 
 MAX_ACTIVE_INVITES = 10
