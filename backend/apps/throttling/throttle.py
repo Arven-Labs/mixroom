@@ -54,7 +54,7 @@ class ScopedRateThrottle(DRFScopedRateThrottle):
         return f"throttle_{self.scope}_{ident}"
 
     def allow_request(self, request: Request, view: APIView) -> bool:
-        return self.allow_for(request, cast(str | None, getattr(view, self.scope_attr, None)))
+        return self.allow_for(request, None)
 
     def allow_for(self, request: Request | HttpRequest, scope: str | None) -> bool:
         """Aceita ou recusa uma tentativa no escopo dado; sem escopo ou taxa, aceita."""
