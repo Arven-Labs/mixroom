@@ -17,7 +17,7 @@ class TeamSerializer(serializers.Serializer):
 
 
 class SeatSerializer(serializers.ModelSerializer):
-    member_id = serializers.UUIDField(source="membership.member_id")
+    member_id = serializers.UUIDField(source="membership.account_id")
 
     class Meta:
         model = LobbySeat
