@@ -66,7 +66,7 @@ def permission_denied(request: HttpRequest, exception: Exception) -> JsonRespons
 
 def csrf_failure(request: HttpRequest, reason: str = "") -> JsonResponse:
     """Falha de CSRF numa view fora do DRF (`CSRF_FAILURE_VIEW`)."""
-    return _error(status.HTTP_403_FORBIDDEN, "permission_denied")
+    return _error(status.HTTP_403_FORBIDDEN, "not_found")
 
 
 def server_error(request: HttpRequest) -> JsonResponse:
