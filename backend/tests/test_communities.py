@@ -2,7 +2,8 @@ import base64
 import threading
 import uuid
 from collections.abc import Callable, Sequence
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from datetime import timezone as dt_timezone
 
 import pytest
 from django.db import IntegrityError, connection, transaction
@@ -14,6 +15,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Account
 from apps.communities import rules, services
 from apps.communities.models import Community, Membership, Role
+from config.cursors import decode, encode
 
 pytestmark = pytest.mark.django_db
 
@@ -48,6 +50,18 @@ def communities_page(
 
 def cursor_token(text: str) -> str:
     return base64.urlsafe_b64encode(text.encode()).rstrip(b"=").decode()
+
+
+def test_encode_writes_a_date_outside_utc_as_utc_canonical() -> None:
+    at = datetime(2026, 12, 24, 12, 0, tzinfo=dt_timezone(timedelta(hours=-3)))
+
+    token = encode(at, "1")
+
+    assert token == cursor_token("2026-12-24T15:00:00+00:00|1")
+    assert decode(token, rules.COMMUNITY_CURSOR_MAX_LENGTH) == (
+        datetime(2026, 12, 24, 15, 0, tzinfo=UTC),
+        "1",
+    )
 
 
 def joins(
