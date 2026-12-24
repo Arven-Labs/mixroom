@@ -69,7 +69,7 @@ export async function abrirEventosDoLobby(
     resposta = await fetch(`/api/lobbies/${lobbyId}/events/`, {
       method: "GET",
       headers: { Accept: "text/event-stream" },
-      credentials: "same-origin",
+      credentials: "include",
       cache: "no-store",
       signal,
     });
