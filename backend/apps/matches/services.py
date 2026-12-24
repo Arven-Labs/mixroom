@@ -111,8 +111,18 @@ def set_result(
 
 
 def _prune_history(community_id: uuid.UUID) -> None:
-    """Mantém as `HISTORY_MAX` partidas encerradas mais recentes da comunidade (P-43)."""
-    del community_id
+    """Mantém as `HISTORY_MAX` partidas encerradas mais recentes da comunidade (P-43).
+
+    Roda na transação e na trava da comunidade de `set_result`; a partida aberta não conta
+    nem sai, e o corte usa a mesma ordem do histórico (`started_at`, `id`).
+    """
+    excess = list(
+        Match.objects.filter(community_id=community_id, ended_at__isnull=False)
+        .order_by("-started_at", "-id")
+        .values_list("pk", flat=True)[rules.HISTORY_MAX :]
+    )
+    if excess:
+        Match.objects.filter(pk__in=excess).delete()
 
 
 def cancel_match(account: Account, match_id: uuid.UUID) -> None:
