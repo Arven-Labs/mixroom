@@ -4,6 +4,13 @@ from datetime import datetime
 
 MAX_NAME_LENGTH = 60
 MAX_COMMUNITIES_AS_OWNER = 5
+# Comunidades ativas (criadas ou entradas) por conta (P-21).
+MAX_COMMUNITIES_PER_ACCOUNT = 20
+# Itens por página de `GET /api/communities/` (P-21).
+COMMUNITY_PAGE_SIZE = 10
+# Base64url de `<data ISO>|<pk>`: de 36 caracteres (segundos, pk de 1 dígito) a 70
+# (microssegundos e pk de 19 dígitos).
+COMMUNITY_CURSOR_MAX_LENGTH = 200
 MAX_MEMBERS = 50
 
 MAX_ACTIVE_INVITES = 10
@@ -15,6 +22,10 @@ MAX_INVITE_USES = 50
 
 def can_create_community(owned: int) -> bool:
     return owned < MAX_COMMUNITIES_AS_OWNER
+
+
+def can_be_in_community(memberships: int) -> bool:
+    return memberships < MAX_COMMUNITIES_PER_ACCOUNT
 
 
 def can_create_invite(active: int) -> bool:

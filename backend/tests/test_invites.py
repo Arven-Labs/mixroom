@@ -42,6 +42,16 @@ def is_member(account: Account, community: Community) -> bool:
     return Membership.objects.filter(account=account, community=community).exists()
 
 
+def join_directly(account: Account, count: int, start: int = 0) -> list[Community]:
+    """Pertencimentos como membro direto no banco, para preparar o teto (P-21)."""
+    communities: list[Community] = []
+    for n in range(count):
+        community = Community.objects.create(name=f"Direta {start + n}")
+        Membership.objects.create(community=community, account=account, role=Role.MEMBER)
+        communities.append(community)
+    return communities
+
+
 # --- criar ---
 
 
@@ -587,9 +597,84 @@ def test_the_eleventh_redeem_in_a_minute_is_throttled(
     assert not is_member(bia, membership.community)
 
 
+# --- teto de comunidades por conta ---
+
+
+def test_the_twentieth_community_is_allowed_and_the_twenty_first_is_refused(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    for n in range(5):
+        services.create_community(ana, f"Da Ana {n}")
+    join_directly(ana, 14)
+    dona = make_account("dona")
+    twentieth = services.create_community(dona, "A vigésima")
+    twenty_first = services.create_community(dona, "A vigésima primeira")
+    invite20, code20 = services.create_invite(twentieth, 10, 7)
+    invite21, code21 = services.create_invite(twenty_first, 10, 7)
+    client = client_for(ana)
+
+    accepted = client.post(REDEEM, {"invite_code": code20}, format="json")
+    refused = client.post(REDEEM, {"invite_code": code21}, format="json")
+
+    assert accepted.status_code == 200
+    assert (refused.status_code, refused.json()) == (409, {"code": "community_limit_reached"})
+    assert Membership.objects.filter(account=ana).count() == 20
+    assert is_member(ana, twentieth.community)
+    assert not is_member(ana, twenty_first.community)
+    invite20.refresh_from_db()
+    invite21.refresh_from_db()
+    assert (invite20.uses, invite21.uses) == (1, 0)
+
+
+def test_a_member_at_the_limit_gets_the_community_back_without_spending_a_use(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    for n in range(5):
+        services.create_community(ana, f"Da Ana {n}")
+    join_directly(ana, 14)
+    dona = make_account("dona")
+    owner = services.create_community(dona, "A vigésima")
+    invite, code = services.create_invite(owner, 1, 7)
+    client = client_for(ana)
+    assert client.post(REDEEM, {"invite_code": code}, format="json").status_code == 200
+
+    again = client.post(REDEEM, {"invite_code": code}, format="json")
+
+    assert (again.status_code, again.json()["role"]) == (200, "member")
+    assert Membership.objects.filter(account=ana).count() == 20
+    invite.refresh_from_db()
+    assert invite.uses == 1
+
+
+def test_leaving_a_community_frees_a_slot_to_join_another(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    for n in range(5):
+        services.create_community(ana, f"Da Ana {n}")
+    joined = join_directly(ana, 15)
+    services.leave(ana, joined[0].pk)
+    dona = make_account("dona")
+    owner = services.create_community(dona, "A nova")
+    _, code = services.create_invite(owner, 10, 7)
+
+    response = client_for(ana).post(REDEEM, {"invite_code": code}, format="json")
+
+    assert response.status_code == 200
+    assert Membership.objects.filter(account=ana).count() == 20
+    assert is_member(ana, owner.community)
+
+
 # --- disputas ---
 
-REFUSALS = (services.CommunityFull, services.InviteExhausted, services.InviteLimitReached)
+REFUSALS = (
+    services.CommunityFull,
+    services.InviteExhausted,
+    services.InviteLimitReached,
+    services.CommunityLimitReached,
+)
 
 
 def run_together(*calls: Callable[[], object]) -> list[str]:
@@ -598,6 +683,10 @@ def run_together(*calls: Callable[[], object]) -> list[str]:
 
 def redeeming(account: Account, code: str) -> Callable[[], object]:
     return lambda: services.redeem_invite(account, code)
+
+
+def creating_community(account: Account) -> Callable[[], object]:
+    return lambda: services.create_community(account, "Criada agora")
 
 
 def creating(membership: Membership) -> Callable[[], object]:
@@ -654,7 +743,7 @@ def test_the_same_account_redeeming_twice_at_once_joins_once(make_account: MakeA
 
 @pytest.mark.django_db(transaction=True)
 def test_one_account_with_two_invites_at_once_joins_once(make_account: MakeAccount) -> None:
-    """Dois convites não se travam um ao outro: quem segura é a trava da comunidade."""
+    """Dois convites da mesma comunidade serializam pela trava da comunidade e ela entra uma vez."""
     for n in range(10):
         membership = owned(make_account(f"dona-{n}"))
         first = services.create_invite(membership, 10, 7)[1]
@@ -665,6 +754,64 @@ def test_one_account_with_two_invites_at_once_joins_once(make_account: MakeAccou
 
         assert outcomes == ["ok", "ok"]
         assert sum(i.uses for i in Invite.objects.filter(community=membership.community)) == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_redeems_at_once_by_one_account_never_pass_the_limit(
+    make_account: MakeAccount,
+) -> None:
+    for n in range(10):
+        ana = make_account(f"ana-{n}")
+        join_directly(ana, 19)
+        first = owned(make_account(f"dona-um-{n}"), "Uma")
+        second = owned(make_account(f"dona-dois-{n}"), "Outra")
+        first_code = services.create_invite(first, 10, 7)[1]
+        second_code = services.create_invite(second, 10, 7)[1]
+
+        outcomes = run_together(redeeming(ana, first_code), redeeming(ana, second_code))
+
+        assert outcomes == ["CommunityLimitReached", "ok"]
+        assert Membership.objects.filter(account=ana).count() == 20
+
+
+@pytest.mark.django_db(transaction=True)
+def test_creating_and_redeeming_at_once_by_one_account_never_pass_the_limit(
+    make_account: MakeAccount,
+) -> None:
+    for n in range(10):
+        ana = make_account(f"ana-{n}")
+        join_directly(ana, 19)
+        dona = make_account(f"dona-{n}")
+        invite_owner = owned(dona, "Da dona")
+        code = services.create_invite(invite_owner, 10, 7)[1]
+
+        outcomes = run_together(
+            creating_community(ana),
+            redeeming(ana, code),
+        )
+
+        assert outcomes == ["CommunityLimitReached", "ok"]
+        assert Membership.objects.filter(account=ana).count() == 20
+
+
+@pytest.mark.django_db(transaction=True)
+def test_redeeming_while_a_member_is_removed_does_not_deadlock_on_the_account(
+    make_account: MakeAccount,
+) -> None:
+    dona = make_account("dona")
+    owner = owned(dona, "Comunidade")
+    _, code = services.create_invite(owner, 10, 7)
+    bia = make_account("bia")
+    Membership.objects.create(community=owner.community, account=bia, role=Role.MEMBER)
+
+    waited, outcomes = concurrency.behind_the_community_lock(
+        owner.community_id,
+        lambda: services.redeem_invite(bia, code),
+        lambda: services.remove_member(dona, owner.community_id, bia.pk),
+    )
+
+    assert (waited, outcomes) == (True, ["ok"])
+    assert is_member(bia, owner.community)
 
 
 @pytest.mark.django_db(transaction=True)

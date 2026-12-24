@@ -1,22 +1,18 @@
 """Leitura. Quem chama já conferiu que a pessoa é membro da comunidade."""
 
-import base64
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 
 from django.db.models import Q
+
+from config.cursors import InvalidCursor, decode, encode
 
 from . import rules
 from .models import Match
 
 
-class InvalidCursor(ValueError):
-    """Token de paginação fora do formato; quem chama responde 400."""
-
-
 def encode_cursor(match: Match) -> str:
-    raw = f"{match.started_at.isoformat()}|{match.pk}".encode()
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+    return encode(match.started_at, str(match.pk))
 
 
 def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
@@ -24,23 +20,12 @@ def decode_cursor(token: str) -> tuple[datetime, uuid.UUID]:
 
     O token não é assinado: é só uma posição no histórico. A view já conferiu a pertença antes.
     """
-    if not token or len(token) > rules.HISTORY_CURSOR_MAX_LENGTH:
-        raise InvalidCursor
+    started_at, match_text = decode(token, rules.HISTORY_CURSOR_MAX_LENGTH)
     try:
-        raw = base64.b64decode(token + "=" * (-len(token) % 4), altchars=b"-_", validate=True)
-        canonical = base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii") == token
-        started_text, match_text = raw.decode("utf-8").split("|")
-        parsed = datetime.fromisoformat(started_text)
-        started_at = parsed.astimezone(UTC) if parsed.tzinfo is not None else None
         match_id = uuid.UUID(match_text)
-    except (OverflowError, ValueError) as error:
+    except ValueError as error:
         raise InvalidCursor from error
-    if (
-        not canonical
-        or started_at is None
-        or started_at.isoformat() != started_text
-        or str(match_id) != match_text
-    ):
+    if str(match_id) != match_text:
         raise InvalidCursor
     return started_at, match_id
 
