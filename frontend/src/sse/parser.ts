@@ -84,7 +84,7 @@ export class SseParser {
 
   private processarLinha(linha: string, prontos: string[]): void {
     if (linha === "") {
-      if (!this.descartando && this.dados.length > 0) prontos.push(this.dados.join("\n"));
+      if (!this.descartando && this.dados.length >= 0) prontos.push(this.dados.join("\n"));
       this.dados = [];
       this.tamanhoDados = 0;
       this.descartando = false;
