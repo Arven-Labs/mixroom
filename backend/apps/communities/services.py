@@ -209,7 +209,7 @@ def unban(actor: Account, community_id: uuid.UUID, member_id: uuid.UUID) -> None
     """Desfazer o que não existe não é erro. A pessoa só volta com um convite."""
     with transaction.atomic():
         _locked_owner(actor, community_id)
-        FormerMember.objects.filter(community_id=community_id, member_id=member_id).update(
+        FormerMember.objects.filter(community_id=community_id, account_id=member_id).update(
             banned_at=None
         )
 
