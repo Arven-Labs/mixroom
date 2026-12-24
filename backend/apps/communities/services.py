@@ -247,7 +247,7 @@ def redeem_invite(account: Account, code: str) -> Membership:
             account=account,
             role=Role.MEMBER,
             invite=invite,
-            member_id=former.member_id if former is not None else uuid.uuid4(),
+            member_id=uuid.uuid4(),
         )
         # O uso conta pessoas: quem já passou por aqui não gasta de novo.
         if former is None:
