@@ -62,7 +62,7 @@ function Botao({
       <button
         type="button"
         className="botao"
-        disabled={emVoo || !conectado}
+        disabled={emVoo || (emVoo && !conectado)}
         onClick={() => void marcar(!assento.ready)}
       >
         {assento.ready ? "Cancelar pronto" : "Estou pronto"}
