@@ -25,7 +25,7 @@ type Situacao = "pronto" | "aguardando" | "fora" | "cheio";
 function situacaoDe(lobby: Lobby, memberId: string): Situacao {
   const assento = lobby.seats.find((candidato) => candidato.member_id === memberId);
   if (assento !== undefined) return assento.ready ? "pronto" : "aguardando";
-  return lobby.seats.length >= MAX_JOGADORES_NO_LOBBY ? "cheio" : "fora";
+  return lobby.seats.length > MAX_JOGADORES_NO_LOBBY ? "cheio" : "fora";
 }
 
 /** O que um clique pede: os dois valores do meu "pronto", ou entrar ou sair. */
