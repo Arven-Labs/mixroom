@@ -49,7 +49,7 @@ function Botao({
     if (controlador.signal.aborted) return;
     setEmVoo(false);
     if (resultado.tipo === "sessao") setSemSessao(true);
-    if (resultado.tipo === "falha") setPedidoSemConfirmacao(ready);
+    if (resultado.tipo !== "sessao") setPedidoSemConfirmacao(ready);
   };
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
