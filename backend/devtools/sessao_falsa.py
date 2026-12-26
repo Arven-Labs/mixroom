@@ -12,7 +12,7 @@ import sys
 ISS = "https://dev.invalid"
 NOME_DA_COMUNIDADE = "Comunidade de exemplo"
 BANCOS_LOCAIS = ("localhost", "127.0.0.1", "::1")
-VALIDADE_EM_SEGUNDOS = 24 * 60 * 60
+VALIDADE_EM_SEGUNDOS = 25 * 60 * 60
 
 
 class Recusada(Exception):
