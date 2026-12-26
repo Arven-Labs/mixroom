@@ -6,7 +6,7 @@
 O ADR 0002 aponta Django e o ADR 0001 proíbe senha de login. Trocar o model de usuário depois da primeira migração é caro, então ele é decidido antes de qualquer outra tabela.
 
 ## Decisão
-1. **Layout:** um backend Django em `backend/` (no lugar do `apps/api` do `PLANEJAMENTO.md` §5.1), com `config/` e um app por domínio em `apps/`. Testes em `backend/tests/`.
+1. **Layout:** um backend Django em `backend/` (no lugar do `apps/api` do `PLANEJAMENTO.md` §5.1), com `config/` e um app por domínio em `apps/`. Testes em `backend/tests/`. Ferramentas de desenvolvimento, fora do produto, em `backend/devtools/` (Sessão 29; `apps/` e `config/` não a importam).
 2. **Fronteira de módulos:** o núcleo nunca importa um módulo de jogo. Um módulo de jogo pode depender do núcleo.
 3. **Conta local** (`accounts.Account`, `AbstractBaseUser` sem `PermissionsMixin`): `id` UUID próprio, e (`iss`, `sub`) únicos e não vazios. Sem nome nem e-mail. O `id` é o `USERNAME_FIELD` e o texto da conta. Chaves estrangeiras para a conta usam `PROTECT`: excluir conta é desvincular (ADR 0001, item 4), e nesse dia `iss` e `sub` precisarão aceitar nulo.
 4. **Sem senha:** o único backend é uma subclasse do `ModelBackend` cujos `authenticate` e `aauthenticate` devolvem `None`.
