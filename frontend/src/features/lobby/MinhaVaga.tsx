@@ -120,7 +120,7 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
             type="button"
             className="botao"
             disabled={desabilitado}
-            onClick={() => void agir("entrar", (sinal) => entrarNoLobby(lobbyId, sinal))}
+            onClick={() => void agir("sair", (sinal) => entrarNoLobby(lobbyId, sinal))}
           >
             Entrar no lobby
           </button>
