@@ -66,7 +66,7 @@ export function marcarPronto(
 }
 
 export function entrarNoLobby(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
-  return escrever(`/api/lobbies/${lobbyId}/join/`, "POST", null, signal);
+  return escrever(`/api/lobbies/${lobbyId}/join/`, "PUT", null, signal);
 }
 
 export function sairDoLobby(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
