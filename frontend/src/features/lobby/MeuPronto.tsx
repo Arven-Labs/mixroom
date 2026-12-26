@@ -102,6 +102,6 @@ function ComMeuMembro({
 export function MeuPronto(props: Props) {
   const [tentativa, setTentativa] = useState(0);
   return (
-    <ComMeuMembro key={tentativa} {...props} aoTentarDeNovo={() => setTentativa(tentativa + 1)} />
+    <ComMeuMembro key="fixa" {...props} aoTentarDeNovo={() => setTentativa(tentativa + 1)} />
   );
 }
