@@ -1,9 +1,9 @@
 """Cria dados de exemplo e uma sessão, para ver as telas sem login.
 
-Uso, de dentro de `backend/`: `python -m devtools.sessao_falsa`. Exceção provisória ao item 5 do
-ADR 0001, que sai junto com o login (P-01). A trava é contra engano, não contra quem edita o
-arquivo: só roda com a chave pública de dev, num banco local e sem conta de outro emissor. Um banco
-de verdade ainda sem nenhuma conta, exposto em `localhost`, passa.
+Uso, de dentro de `backend/`: `python -m devtools.sessao_falsa`. É uma exceção provisória ao item 5
+do ADR 0001: este script é apagado quando o login chegar (P-01). A trava é contra engano, não
+contra quem edita o arquivo: só roda com a chave pública de dev, num banco local e sem conta de
+outro emissor. Um banco de verdade ainda sem nenhuma conta, exposto em `localhost`, passa.
 """
 
 import os
@@ -61,11 +61,15 @@ def criar_sessao() -> str:
 
         if community_selectors.membership_in(visita, community_id) is None:
             _, codigo = community_services.create_invite(membership, max_uses=1, expires_in_days=1)
-            community_services.redeem_invite(visita, codigo)
+            try:
+                community_services.redeem_invite(visita, codigo)
+            except community_services.Banned:
+                raise Recusada("a visita foi banida; use um banco descartável novo") from None
 
         lobby = lobby_selectors.lobbies_of(community_id).first() or lobby_services.create_lobby(
             dona, community_id
         )
+        lobby_services.join(dona, lobby.pk)
         lobby_services.join(visita, lobby.pk)
         lobby_services.set_ready(visita, lobby.pk, True)
 
