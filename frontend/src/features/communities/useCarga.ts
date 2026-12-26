@@ -16,7 +16,6 @@ export function useCarga<T>(
         if (!controlador.signal.aborted) setResultado(() => valor);
       },
       () => {
-        if (!controlador.signal.aborted) setResultado({ tipo: "falha" });
       },
     );
     return () => controlador.abort();
