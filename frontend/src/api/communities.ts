@@ -147,7 +147,7 @@ export async function carregarComunidade(
   const { name, member_id, members } = detalhe.corpo;
   const membros = lerLista(members, lerMembro);
   const lobbyId = lerLobbyId(lobbies.corpo);
-  if (typeof name !== "string" || !ehUuid(member_id) || membros === null) return { tipo: "falha" };
+  if (typeof name !== "string" || typeof member_id !== "string" || membros === null) return { tipo: "falha" };
   if (lobbyId === undefined) return { tipo: "falha" };
   return { tipo: "ok", comunidade: { name, member_id, members: membros, lobbyId } };
 }
