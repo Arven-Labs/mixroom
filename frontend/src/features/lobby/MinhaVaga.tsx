@@ -60,7 +60,6 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
-    setSemConfirmacao(null);
 
     let resultado: ResultadoDeAcao;
     try {
