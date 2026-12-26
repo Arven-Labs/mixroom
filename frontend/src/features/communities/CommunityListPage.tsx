@@ -25,7 +25,7 @@ function Conteudo({ aoTentarDeNovo }: { aoTentarDeNovo: () => void }) {
   const resultado = useCarga(listarComunidades);
 
   if (resultado === null) return <Carregando />;
-  if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;
+  if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} aoTentarDeNovo={aoTentarDeNovo} />;
   if (resultado.tipo === "falha") {
     return (
       <Aviso texto="Não foi possível carregar as comunidades." aoTentarDeNovo={aoTentarDeNovo} />
