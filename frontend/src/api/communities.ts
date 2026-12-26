@@ -139,7 +139,7 @@ export async function carregarComunidade(
   // Sessão vence "não encontrada", que vence falha: não depende de qual pedido falhou.
   const tipos = [detalhe.tipo, lobbies.tipo];
   if (tipos.includes("sessao")) return { tipo: "sessao" };
-  if (tipos.includes("nao_encontrado")) return { tipo: "nao_encontrado" };
+  if (detalhe.tipo === "nao_encontrado") return { tipo: "nao_encontrado" };
   if (detalhe.tipo !== "ok" || lobbies.tipo !== "ok" || !ehObjeto(detalhe.corpo)) {
     return { tipo: "falha" };
   }
