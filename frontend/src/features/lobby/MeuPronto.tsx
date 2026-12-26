@@ -32,7 +32,6 @@ function Botao({
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
   // O snapshot já mostra o pedido (antes ou depois do erro): o aviso é descartado de vez.
-  if (pedidoSemConfirmacao === assento.ready) setPedidoSemConfirmacao(null);
 
   const marcar = async (ready: boolean) => {
     const controlador = new AbortController();
