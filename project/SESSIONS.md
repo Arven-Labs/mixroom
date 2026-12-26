@@ -2,6 +2,18 @@
 
 Mais recente no topo.
 
+### 2026-12-26 — Sessão 28 (lista e detalhe de comunidade no frontend, só leitura, P-41 parcial, mixroom#451)
+
+- **Pedido:** na abertura, o dono respondeu "segue a recomendação" à 2ª fatia do P-41 e aprovou o plano. Produto da vez (anchor): nada.
+- **Decisões do dono:** marcas "Responsável" e "Você" nas linhas "Membro N"; vazio "Você ainda não participa de nenhuma comunidade."; "Ver lobby aberto" / "Nenhum lobby aberto no momento."; falha com botão "Tentar de novo"; a lista **carrega todas as páginas** (sem "Carregar mais", depois do achado do arquiteto). Assumidos e não contestados: "Minhas comunidades", "Membros", "Carregando…".
+- **Feito:** rotas `/` e `/communities/<uuid>` (links `<a href>`, sem biblioteca de rotas); `src/api/communities.ts` (GETs same-origin `no-store`, validação do corpo, ids validados como UUID antes de virar `href`, cursor codificado, no máximo 5 páginas, precedência `sessao > nao_encontrado > falha`); `src/uuid.ts`; `src/api/codigo.ts` (`lerCodigo` movido sem mudança); `src/features/communities/` (`useCarga`, `Avisos`, duas telas).
+- **Arquiteto (plano):** sem crítico; importantes aplicados (paginação sem segunda máquina de estados, precedência de erros, retry por `key`, 404 na lista como falha).
+- **Revisão (diff `d0a11db`):** `security-auditor` sem achado crítico, alto, médio ou baixo; 3 informativas não aplicadas: cursor com surrogate solto rejeita em vez de devolver `falha` (a tela mostra a mesma falha); a resposta não é conferida contra o id pedido; um 404 sem `code` também vira "não encontrada". `adversarial-reviewer` sem crítico e sem bug de produção; lacunas de teste aplicadas em `6facfc2` (âncoras do UUID, 2º "Tentar de novo", aborto no detalhe, responsável fora da 1ª posição, rejeição em `useCarga`, condições S4). O delta é só teste e um comentário, sem releitura. Revisão de arquitetura: sem ciclo novo; sugestões não aplicadas (CSS `assento__*` reusado; frase de sessão repetida).
+- **CI:** rodada vermelha do esqueleto `99238c1` (run 51888290537) com 56 falhas; implementação `d0a11db` verde (run 51888648112, 146 testes de frontend); `6facfc2` verde (run 51889241229, 151 de frontend e 591 do backend). **Os testes acrescentados na revisão não tiveram rodada vermelha;** a prova deles é a tabela de mutações.
+- **Mutações:** 39 em PRs `mut/s28-*` (#452–#490) sobre `6facfc2`, todas derrubaram os testes previstos, sem sobrevivente; PRs fechados e branches apagadas.
+- **Não verificado:** nada visto em navegador real nem contra o backend rodando (`fetch` falso em jsdom); sem login não há como obter sessão pelo app; foco do teclado no "Tentar de novo" se perde na remontagem (por leitura); CSS sem teste; sem produção.
+- **Próximo:** P-41 restante (ações de escrita, com bootstrap de CSRF decidido no backend; login, P-01), P-40, P-42.
+
 ### 2026-12-24 — Sessão 27 (frontend React+Vite e tela do lobby com SSE via fetch, P-41 parcial, mixroom#422)
 
 - **Pedido:** na abertura, recomendação do P-41 1ª fatia (scaffold `frontend/` React+TS+Vite do ADR 0008, cliente SSE e tela do lobby, sem login/escrita); o dono respondeu "segue a recomendação" e depois "manda bala" (que não vale escolha de opção) e confirmou por extenso "confirmo o job novo no CI e as dependencias" (§4/§3E). Depois do gate bloquear só por essa falta, o dono **confirmou explicitamente em 2026-12-24** (perguntas de opção): escopo **A** (leitura + SSE, sem login/navegação/escrita), textos **diretos** da UI e **todas** as decisões fora do rascunho do plano registradas abaixo. Produto da vez (anchor): nada.
