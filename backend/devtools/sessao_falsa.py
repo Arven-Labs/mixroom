@@ -11,7 +11,7 @@ import sys
 
 ISS = "https://dev.invalid"
 NOME_DA_COMUNIDADE = "Comunidade de exemplo"
-BANCOS_LOCAIS = ("localhost", "127.0.0.1", "::1")
+BANCOS_LOCAIS = ("localhost", "127.0.0.1")
 VALIDADE_EM_SEGUNDOS = 24 * 60 * 60
 
 
