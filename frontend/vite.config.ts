@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       proxy: {
-        "/api": { target: BACKEND },
+        "/api": { target: BACKEND, changeOrigin: true },
       },
     },
     test: {
