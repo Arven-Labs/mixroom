@@ -1,4 +1,4 @@
-/** O que as duas telas de comunidade mostram enquanto carregam ou quando a carga falha. */
+/** Carregando e aviso de falha, usados pelas telas de comunidade e pelo botão do lobby. */
 
 export function Carregando() {
   return (

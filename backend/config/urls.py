@@ -1,6 +1,9 @@
 from django.urls import URLPattern, URLResolver, include, path
 
+from config.csrf import CsrfTokenView
+
 urlpatterns: list[URLPattern | URLResolver] = [
+    path("api/csrf/", CsrfTokenView.as_view()),
     path("api/", include("apps.communities.urls")),
     path("api/", include("apps.lobbies.urls")),
     path("api/", include("apps.matches.urls")),

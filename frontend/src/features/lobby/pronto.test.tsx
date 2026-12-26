@@ -1,0 +1,488 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import App from "../../App";
+import { URL_DETALHE, detalhe } from "../../test/comunidades";
+import {
+  MEMBRO_1,
+  MEMBRO_2,
+  UUID_LOBBY,
+  assento,
+  criarStreamSse,
+  eventoSse,
+  lobby,
+  respostaJson,
+} from "../../test/lobby";
+
+const URL_EVENTOS = `/api/lobbies/${UUID_LOBBY}/events/`;
+const URL_PRONTO = `/api/lobbies/${UUID_LOBBY}/ready/`;
+const URL_CSRF = "/api/csrf/";
+const TOKEN = "t".repeat(64);
+
+const FALHA = "Não foi possível confirmar. Tente de novo.";
+const SESSAO = "Sessão não ativa. Entre novamente.";
+const SEM_ASSENTO = "Não foi possível verificar se você está neste lobby.";
+
+type Pedido = (init: RequestInit | undefined) => Promise<Response>;
+
+const responde =
+  (status: number, corpo: unknown): Pedido =>
+  () =>
+    Promise.resolve(respostaJson(status, corpo));
+
+/** Nunca responde; rejeita quando o sinal é abortado, como o `fetch` do navegador. */
+const preso: Pedido = (init) =>
+  new Promise<Response>((_resolver, rejeitar) => {
+    init?.signal?.addEventListener("abort", () =>
+      rejeitar(new DOMException("Aborted", "AbortError")),
+    );
+  });
+
+function adiado() {
+  let resolver: (resposta: Response) => void = () => undefined;
+  let rejeitar: (erro: unknown) => void = () => undefined;
+  const promessa = new Promise<Response>((res, rej) => {
+    resolver = res;
+    rejeitar = rej;
+  });
+  const pedido: Pedido = () => promessa;
+  return { pedido, resolver, rejeitar };
+}
+
+async function avancar(ms = 0) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+/** Abre a tela do lobby com o primeiro snapshot já entregue. "Eu" sou o `MEMBRO_1`. */
+async function abrir(
+  opcoes: {
+    meuPronto?: boolean;
+    assentos?: ReturnType<typeof assento>[];
+    detalhes?: Pedido[];
+    csrf?: Pedido;
+    pronto?: Pedido[];
+    comunidade?: string;
+  } = {},
+) {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  // O primeiro pedido de eventos recebe `stream`; o da reconexão, `segundo`.
+  const stream = criarStreamSse();
+  const segundo = criarStreamSse();
+  const conexoes = [stream, segundo];
+  const detalhes = [...(opcoes.detalhes ?? [])];
+  const prontos = [...(opcoes.pronto ?? [])];
+  const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
+    const url = String(entrada);
+    if (url === URL_EVENTOS) {
+      const conexao = conexoes.shift();
+      return conexao
+        ? Promise.resolve(conexao.resposta)
+        : Promise.reject(new Error("conexão de eventos não prevista"));
+    }
+    if (url === URL_DETALHE) {
+      return (detalhes.shift() ?? responde(200, detalhe()))(init);
+    }
+    if (url === URL_CSRF) return (opcoes.csrf ?? responde(200, { token: TOKEN }))(init);
+    // Como o backend: a resposta do PUT traz o lobby já mudado, e a tela não a usa.
+    const aplicado = lobby({ seats: [assento(MEMBRO_1, { ready: !(opcoes.meuPronto ?? false) })] });
+    if (url === URL_PRONTO) return (prontos.shift() ?? responde(200, aplicado))(init);
+    return Promise.reject(new Error(`URL não prevista no teste: ${url}`));
+  });
+  vi.stubGlobal("fetch", fetchFalso);
+
+  const enviar = async (assentos: ReturnType<typeof assento>[]) => {
+    const snapshot = lobby({
+      seats: assentos,
+      ...(opcoes.comunidade !== undefined ? { community_id: opcoes.comunidade } : {}),
+    });
+    await act(async () => {
+      stream.enviar(eventoSse({ lobby: snapshot }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  };
+
+  window.history.replaceState({}, "", `/lobbies/${UUID_LOBBY}`);
+  const tela = render(<App />);
+  await avancar();
+  await enviar(opcoes.assentos ?? [assento(MEMBRO_1, { ready: opcoes.meuPronto ?? false })]);
+  await avancar();
+
+  const chamadas = (url: string) => fetchFalso.mock.calls.filter(([alvo]) => String(alvo) === url);
+
+  return { fetchFalso, stream, segundo, enviar, chamadas, unmount: tela.unmount };
+}
+
+const botao = (nome: string) => screen.getByRole("button", { name: nome });
+
+async function clicar(nome: string) {
+  await act(async () => {
+    fireEvent.click(botao(nome));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
+describe("botão de pronto", () => {
+  it("aguardando: pede o token e só então manda ready true com o cabeçalho", async () => {
+    const tela = await abrir();
+
+    await clicar("Estou pronto");
+
+    expect(
+      tela.fetchFalso.mock.calls
+        .map(([url]) => String(url))
+        .filter((url) => url === URL_CSRF || url === URL_PRONTO),
+    ).toEqual([URL_CSRF, URL_PRONTO]);
+    expect(tela.chamadas(URL_CSRF)[0]?.[1]).toMatchObject({
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    expect(tela.chamadas(URL_PRONTO)[0]?.[1]).toMatchObject({
+      method: "PUT",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": TOKEN },
+      body: JSON.stringify({ ready: true }),
+    });
+  });
+
+  it("pronto: o botão é de cancelar e manda ready false", async () => {
+    const tela = await abrir({ meuPronto: true });
+    expect(screen.queryByRole("button", { name: "Estou pronto" })).not.toBeInTheDocument();
+
+    await clicar("Cancelar pronto");
+
+    expect(tela.chamadas(URL_PRONTO)[0]?.[1]).toMatchObject({
+      body: JSON.stringify({ ready: false }),
+    });
+  });
+
+  it("usa o meu assento, não o dos outros", async () => {
+    await abrir({
+      assentos: [assento(MEMBRO_2, { ready: true }), assento(MEMBRO_1, { ready: false })],
+    });
+
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Cancelar pronto" })).not.toBeInTheDocument();
+  });
+
+  it("não sentado: sem botão; ao sentar, ele aparece", async () => {
+    const tela = await abrir({ assentos: [assento(MEMBRO_2)] });
+
+    expect(tela.chamadas(URL_DETALHE)).toHaveLength(1);
+    expect(screen.getByText("1/10 jogadores")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+
+    await tela.enviar([assento(MEMBRO_2), assento(MEMBRO_1)]);
+
+    expect(botao("Estou pronto")).toBeEnabled();
+  });
+
+  it("a resposta 200 não muda a tela; o snapshot muda", async () => {
+    const tela = await abrir();
+
+    await clicar("Estou pronto");
+
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+
+    await tela.enviar([assento(MEMBRO_1, { ready: true })]);
+
+    expect(botao("Cancelar pronto")).toBeEnabled();
+  });
+
+  it("fica desabilitado com o pedido em voo", async () => {
+    const put = adiado();
+    await abrir({ pronto: [put.pedido] });
+
+    await clicar("Estou pronto");
+
+    expect(botao("Estou pronto")).toBeDisabled();
+
+    await act(async () => {
+      put.resolver(respostaJson(200, {}));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao("Estou pronto")).toBeEnabled();
+  });
+
+  it("fica desabilitado enquanto o stream reconecta", async () => {
+    const tela = await abrir();
+    expect(botao("Estou pronto")).toBeEnabled();
+
+    await act(async () => {
+      tela.stream.fechar();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(screen.getByText("Conexão interrompida. Reconectando…")).toBeInTheDocument();
+    expect(botao("Estou pronto")).toBeDisabled();
+
+    await avancar(1_000);
+    await act(async () => {
+      tela.segundo.enviar(
+        eventoSse({ lobby: lobby({ seats: [assento(MEMBRO_1, { ready: true })] }) }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao("Cancelar pronto")).toBeEnabled();
+    expect(tela.chamadas(URL_EVENTOS)).toHaveLength(2);
+    expect(tela.chamadas(URL_DETALHE)).toHaveLength(1);
+  });
+
+  it.each<[string, Pedido]>([
+    ["403 de CSRF", responde(403, { code: "permission_denied" })],
+    ["404", responde(404, { code: "not_found" })],
+    ["409", responde(409, { code: "not_in_lobby" })],
+    ["429", responde(429, { code: "throttled" })],
+    ["500", responde(500, { code: "internal_error" })],
+    ["rede", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("PUT recusado (%s): texto genérico e o botão volta", async (_caso, pedido) => {
+    const tela = await abrir({ pronto: [pedido] });
+
+    await clicar("Estou pronto");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(tela.chamadas(URL_PRONTO)).toHaveLength(1);
+  });
+
+  it.each<[string, Pedido]>([
+    ["500", responde(500, { code: "internal_error" })],
+    ["sem token", responde(200, {})],
+    ["token vazio", responde(200, { token: "" })],
+    ["token que não é texto", responde(200, { token: 7 })],
+    ["corpo que não é JSON", () => Promise.resolve(new Response("<html>", { status: 200 }))],
+  ])("token não obtido (%s): texto genérico e nenhum PUT", async (_caso, csrf) => {
+    const tela = await abrir({ csrf });
+
+    await clicar("Estou pronto");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(tela.chamadas(URL_CSRF)).toHaveLength(1);
+    expect(tela.chamadas(URL_PRONTO)).toHaveLength(0);
+  });
+
+  it("desiste em 10 s, aborta o pedido e libera o botão", async () => {
+    const tela = await abrir({ pronto: [preso] });
+    await clicar("Estou pronto");
+
+    await avancar(9_999);
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+    expect(botao("Estou pronto")).toBeDisabled();
+
+    await avancar(1);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(tela.chamadas(URL_PRONTO)[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  it("o prazo vale também para o pedido do token", async () => {
+    const tela = await abrir({ csrf: preso });
+    await clicar("Estou pronto");
+
+    await avancar(9_999);
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+    expect(botao("Estou pronto")).toBeDisabled();
+
+    await avancar(1);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(tela.chamadas(URL_CSRF)[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(tela.chamadas(URL_PRONTO)).toHaveLength(0);
+  });
+
+  it("desmontar com o token em voo aborta o pedido e não manda o PUT", async () => {
+    const tela = await abrir({ csrf: preso });
+    await clicar("Estou pronto");
+    const sinal = tela.chamadas(URL_CSRF)[0]?.[1]?.signal;
+    expect(sinal?.aborted).toBe(false);
+
+    tela.unmount();
+    await avancar();
+
+    expect(sinal?.aborted).toBe(true);
+    expect(tela.chamadas(URL_PRONTO)).toHaveLength(0);
+  });
+
+  it("os 10 s cobrem o token e o PUT somados", async () => {
+    const csrf: Pedido = () =>
+      new Promise((resolver) => {
+        setTimeout(() => resolver(respostaJson(200, { token: TOKEN })), 6_000);
+      });
+    const tela = await abrir({ csrf, pronto: [preso] });
+    await clicar("Estou pronto");
+
+    await avancar(9_999);
+    expect(tela.chamadas(URL_PRONTO)).toHaveLength(1);
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+
+    await avancar(1);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+  });
+
+  it.each<[string, { csrf?: Pedido; pronto?: Pedido[] }, number]>([
+    ["no token", { csrf: responde(403, { code: "not_authenticated" }) }, 0],
+    ["no PUT", { pronto: [responde(403, { code: "not_authenticated" })] }, 1],
+  ])("sessão expirada %s: o texto toma o lugar do botão", async (_caso, opcoes, puts) => {
+    const tela = await abrir(opcoes);
+
+    await clicar("Estou pronto");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+    expect(tela.chamadas(URL_PRONTO)).toHaveLength(puts);
+  });
+
+  it("o aviso some quando o snapshot mostra o valor pedido, e não volta", async () => {
+    const tela = await abrir({ pronto: [responde(500, {})] });
+    await clicar("Estou pronto");
+    expect(screen.getByText(FALHA)).toBeInTheDocument();
+
+    await tela.enviar([assento(MEMBRO_1, { ready: true })]);
+
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+
+    await tela.enviar([assento(MEMBRO_1, { ready: false })]);
+
+    expect(botao("Estou pronto")).toBeInTheDocument();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  it("o aviso fica num snapshot que não muda o meu pronto", async () => {
+    const tela = await abrir({ pronto: [responde(500, {})] });
+    await clicar("Estou pronto");
+
+    await tela.enviar([assento(MEMBRO_1), assento(MEMBRO_2, { ready: true })]);
+
+    expect(screen.getByText("2/10 jogadores")).toBeInTheDocument();
+    expect(screen.getByText(FALHA)).toBeInTheDocument();
+  });
+
+  it("snapshot com o valor pedido antes do erro: o aviso não aparece", async () => {
+    const put = adiado();
+    const tela = await abrir({ pronto: [put.pedido] });
+    await clicar("Estou pronto");
+    await tela.enviar([assento(MEMBRO_1, { ready: true })]);
+    expect(botao("Cancelar pronto")).toBeDisabled();
+
+    await act(async () => {
+      put.rejeitar(new TypeError("Failed to fetch"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao("Cancelar pronto")).toBeEnabled();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  it("um novo clique limpa o aviso", async () => {
+    await abrir({ pronto: [responde(500, {}), preso] });
+    await clicar("Estou pronto");
+    expect(screen.getByText(FALHA)).toBeInTheDocument();
+
+    await clicar("Estou pronto");
+
+    expect(botao("Estou pronto")).toBeDisabled();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  it("desmontar com o PUT em voo aborta o pedido", async () => {
+    const tela = await abrir({ pronto: [preso] });
+    await clicar("Estou pronto");
+    const sinal = tela.chamadas(URL_PRONTO)[0]?.[1]?.signal;
+    expect(sinal?.aborted).toBe(false);
+
+    tela.unmount();
+    await avancar();
+
+    expect(sinal?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("descobrir o meu assento", () => {
+  it("lê a comunidade uma vez, não a cada snapshot", async () => {
+    const tela = await abrir();
+
+    await tela.enviar([assento(MEMBRO_1), assento(MEMBRO_2)]);
+    await tela.enviar([assento(MEMBRO_1, { ready: true })]);
+
+    expect(botao("Cancelar pronto")).toBeInTheDocument();
+    expect(tela.chamadas(URL_DETALHE)).toHaveLength(1);
+  });
+
+  it.each<[string, Pedido]>([
+    ["500", responde(500, { code: "internal_error" })],
+    ["rede", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["member_id inválido", responde(200, detalhe({ member_id: "eu" }))],
+  ])("falha (%s): avisa, e tentar de novo recupera", async (_caso, falha) => {
+    const tela = await abrir({ detalhes: [falha] });
+    expect(screen.getByRole("alert")).toHaveTextContent(SEM_ASSENTO);
+    expect(screen.queryByRole("button", { name: "Estou pronto" })).not.toBeInTheDocument();
+
+    await clicar("Tentar de novo");
+    await avancar();
+
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(screen.queryByText(SEM_ASSENTO)).not.toBeInTheDocument();
+    expect(tela.chamadas(URL_DETALHE)).toHaveLength(2);
+  });
+
+  it("desiste da leitura em 10 s", async () => {
+    await abrir({ detalhes: [preso] });
+
+    await avancar(9_999);
+    expect(screen.queryByText(SEM_ASSENTO)).not.toBeInTheDocument();
+
+    await avancar(1);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SEM_ASSENTO);
+  });
+
+  it("sessão expirada: texto de sessão e sem botão", async () => {
+    await abrir({ detalhes: [responde(403, { code: "not_authenticated" })] });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("404 (deixou de ser membro): nada no lugar do botão", async () => {
+    const tela = await abrir({ detalhes: [responde(404, { code: "not_found" })] });
+
+    expect(tela.chamadas(URL_DETALHE)).toHaveLength(1);
+    expect(screen.getByText("1/10 jogadores")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("community_id que não é UUID não vira URL", async () => {
+    const tela = await abrir({ comunidade: "../invites" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SEM_ASSENTO);
+    expect(
+      tela.fetchFalso.mock.calls.filter(([url]) => String(url).startsWith("/api/communities/")),
+    ).toHaveLength(0);
+  });
+
+  it("desmontar com a leitura em voo aborta o pedido", async () => {
+    const tela = await abrir({ detalhes: [preso] });
+    const sinal = tela.chamadas(URL_DETALHE)[0]?.[1]?.signal;
+    expect(sinal?.aborted).toBe(false);
+
+    tela.unmount();
+    await avancar();
+
+    expect(sinal?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

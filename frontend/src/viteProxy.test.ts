@@ -24,6 +24,14 @@ describe("proxy do servidor de desenvolvimento", () => {
     expect(proxy?.["/api"]).toMatchObject({ target: "http://localhost:8000" });
   });
 
+  it("preserva o Host: o Django compara o Origin da escrita com ele (CSRF)", () => {
+    const proxy = alvoDoProxy();
+
+    // A forma de string do Vite liga `changeOrigin`; a de objeto, não.
+    expect(typeof proxy?.["/api"]).toBe("object");
+    expect(proxy?.["/api"]).not.toHaveProperty("changeOrigin", true);
+  });
+
   it("usa VITE_BACKEND_URL no proxy de /api", () => {
     vi.stubEnv("VITE_BACKEND_URL", "http://127.0.0.1:9000");
     const proxy = alvoDoProxy();

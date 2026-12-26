@@ -273,6 +273,11 @@ h2 {
   cursor: pointer;
 }
 
+.botao:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .lobby-aberto .botao {
   margin-top: 0;
 }
