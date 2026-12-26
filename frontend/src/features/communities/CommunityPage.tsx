@@ -24,7 +24,7 @@ function Detalhe({ comunidade }: { comunidade: Comunidade }) {
         {comunidade.members.map((membro, indice) => (
           <li key={membro.member_id} className="lista__item">
             <span className="assento__nome">Membro {indice + 1}</span>
-            {membro.role === "owner" ? <span className="assento__marca">Responsável</span> : null}
+            {indice === 0 ? <span className="assento__marca">Responsável</span> : null}
             {membro.member_id === comunidade.member_id ? (
               <span className="assento__marca">Você</span>
             ) : null}
