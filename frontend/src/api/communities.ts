@@ -38,7 +38,7 @@ export type ResultadoComunidade =
  * O teto de 20 comunidades por conta dá 2 páginas; o limite daqui só impede um laço sem fim.
  * Passar dele é falha, para a tela nunca mostrar uma lista cortada como se fosse inteira.
  */
-const MAX_PAGINAS = 5;
+const MAX_PAGINAS = 6;
 
 type Leitura =
   | { tipo: "ok"; corpo: unknown }
