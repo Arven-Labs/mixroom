@@ -99,7 +99,7 @@ function ComMeuMembro({
   return <Botao lobbyId={lobbyId} assento={assento} conectado={conectado} />;
 }
 
-export function MeuPronto(props: Props) {
+export function MinhaVaga(props: Props) {
   const [tentativa, setTentativa] = useState(0);
   return (
     <ComMeuMembro key={tentativa} {...props} aoTentarDeNovo={() => setTentativa(tentativa + 1)} />

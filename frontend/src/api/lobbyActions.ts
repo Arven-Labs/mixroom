@@ -18,9 +18,11 @@ function lerToken(corpo: unknown): string | null {
   return typeof token === "string" && token !== "" ? token : null;
 }
 
-export function marcarPronto(
-  lobbyId: string,
-  ready: boolean,
+/** O token e a escrita dividem um só prazo. Sem `corpo`, o pedido não tem `Content-Type`. */
+function escrever(
+  caminho: string,
+  metodo: "POST" | "PUT",
+  corpo: object | null,
   signal: AbortSignal,
 ): Promise<ResultadoDeAcao> {
   return comPrazo<ResultadoDeAcao>(
@@ -37,14 +39,14 @@ export function marcarPronto(
       const token = lerToken((await pedidoDoToken.json()) as unknown);
       if (token === null) return { tipo: "falha" };
 
-      const resposta = await fetch(`/api/lobbies/${lobbyId}/ready/`, {
-        method: "PUT",
+      const resposta = await fetch(caminho, {
+        method: metodo,
         headers: {
           Accept: "application/json",
-          "Content-Type": "application/json",
+          ...(corpo === null ? {} : { "Content-Type": "application/json" }),
           "X-CSRFToken": token,
         },
-        body: JSON.stringify({ ready }),
+        ...(corpo === null ? {} : { body: JSON.stringify(corpo) }),
         credentials: "same-origin",
         cache: "no-store",
         signal: sinal,
@@ -53,4 +55,12 @@ export function marcarPronto(
     },
     { tipo: "falha" },
   );
+}
+
+export function marcarPronto(
+  lobbyId: string,
+  ready: boolean,
+  signal: AbortSignal,
+): Promise<ResultadoDeAcao> {
+  return escrever(`/api/lobbies/${lobbyId}/ready/`, "PUT", { ready }, signal);
 }

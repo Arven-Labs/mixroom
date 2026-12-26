@@ -6,7 +6,7 @@ import {
   type ErroTerminal,
   type Lobby,
 } from "./tipos";
-import { MeuPronto } from "./MeuPronto";
+import { MinhaVaga } from "./MinhaVaga";
 import type { EstadoDoLobby } from "./regras";
 import { useLobby } from "./useLobby";
 
@@ -140,7 +140,7 @@ export function LobbyPage({ lobbyId }: { lobbyId: string }) {
       </header>
       {estado.lobby !== null ? (
         <>
-          <MeuPronto
+          <MinhaVaga
             key={estado.lobby.community_id}
             lobbyId={lobbyId}
             lobby={estado.lobby}
