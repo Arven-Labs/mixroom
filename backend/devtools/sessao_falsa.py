@@ -59,7 +59,7 @@ def criar_sessao() -> str:
         ).first() or community_services.create_community(dona, NOME_DA_COMUNIDADE)
         community_id = membership.community_id
 
-        if community_selectors.membership_in(visita, community_id) is None:
+        if community_selectors.membership_in(dona, community_id) is not None:
             _, codigo = community_services.create_invite(membership, max_uses=1, expires_in_days=1)
             try:
                 community_services.redeem_invite(visita, codigo)
