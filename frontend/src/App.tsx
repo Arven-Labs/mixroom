@@ -7,7 +7,7 @@ const ROTA_LOBBY = new RegExp(`^/lobbies/(${PADRAO_UUID})/?$`, "i");
 const ROTA_COMUNIDADE = new RegExp(`^/communities/(${PADRAO_UUID})/?$`, "i");
 
 function idDaRota(rota: RegExp, pathname: string): string | null {
-  return rota.exec(pathname)?.[1]?.toLowerCase() ?? null;
+  return rota.exec(pathname)?.[1] ?? null;
 }
 
 export default function App() {
