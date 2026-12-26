@@ -80,7 +80,6 @@ def criar_sessao() -> str:
         cliente.force_login(dona)
         sessao = cliente.session
         sessao.set_expiry(VALIDADE_EM_SEGUNDOS)
-        sessao.save()
 
     chave = sessao.session_key
     assert chave is not None  # noqa: S101  # `save()` acabou de gravá-la
