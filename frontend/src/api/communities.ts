@@ -1,5 +1,8 @@
 /** Leituras de comunidade. A resposta é dado externo: só passa o que a tela usa, já validado. */
 
+import { ehUuid } from "../uuid";
+import { lerCodigo } from "./codigo";
+
 export type Papel = "owner" | "member";
 
 export interface ResumoDeComunidade {
@@ -31,16 +34,120 @@ export type ResultadoComunidade =
   | { tipo: "nao_encontrado" }
   | { tipo: "falha" };
 
+/**
+ * O teto de 20 comunidades por conta dá 2 páginas; o limite daqui só impede um laço sem fim.
+ * Passar dele é falha, para a tela nunca mostrar uma lista cortada como se fosse inteira.
+ */
+const MAX_PAGINAS = 5;
+
+type Leitura =
+  | { tipo: "ok"; corpo: unknown }
+  | { tipo: "sessao" }
+  | { tipo: "nao_encontrado" }
+  | { tipo: "falha" };
+
+/** Rejeita só quando `signal` é abortado; qualquer outra falha vira um resultado. */
+async function ler(url: string, signal: AbortSignal): Promise<Leitura> {
+  try {
+    const resposta = await fetch(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+      signal,
+    });
+    if (resposta.ok) return { tipo: "ok", corpo: (await resposta.json()) as unknown };
+    const codigo = await lerCodigo(resposta);
+    // `lerCodigo` engole o aborto.
+    signal.throwIfAborted();
+    if (resposta.status === 404) return { tipo: "nao_encontrado" };
+    if (resposta.status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+    return { tipo: "falha" };
+  } catch (erro) {
+    if (signal.aborted) throw erro;
+    return { tipo: "falha" };
+  }
+}
+
+function ehObjeto(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === "object" && valor !== null && !Array.isArray(valor);
+}
+
+function lerResumo(item: unknown): ResumoDeComunidade | null {
+  if (!ehObjeto(item) || !ehUuid(item.id) || typeof item.name !== "string") return null;
+  return { id: item.id, name: item.name };
+}
+
+function lerMembro(item: unknown): Membro | null {
+  if (!ehObjeto(item) || !ehUuid(item.member_id)) return null;
+  if (item.role !== "owner" && item.role !== "member") return null;
+  return { member_id: item.member_id, role: item.role };
+}
+
+/** `null` se não for lista ou se um item só for inválido. */
+function lerLista<T>(valor: unknown, lerItem: (item: unknown) => T | null): T[] | null {
+  if (!Array.isArray(valor)) return null;
+  const itens: T[] = [];
+  for (const bruto of valor) {
+    const item = lerItem(bruto);
+    if (item === null) return null;
+    itens.push(item);
+  }
+  return itens;
+}
+
 export async function listarComunidades(signal: AbortSignal): Promise<ResultadoLista> {
-  void signal;
+  // Por id: sair e voltar entre duas páginas poria a mesma comunidade nas duas.
+  const porId = new Map<string, ResumoDeComunidade>();
+  let url = "/api/communities/";
+
+  for (let pagina = 0; pagina < MAX_PAGINAS; pagina += 1) {
+    const leitura = await ler(url, signal);
+    if (leitura.tipo === "sessao") return { tipo: "sessao" };
+    if (leitura.tipo !== "ok" || !ehObjeto(leitura.corpo)) return { tipo: "falha" };
+
+    const comunidades = lerLista(leitura.corpo.communities, lerResumo);
+    const cursor = leitura.corpo.next_cursor;
+    if (comunidades === null) return { tipo: "falha" };
+    for (const comunidade of comunidades) porId.set(comunidade.id, comunidade);
+
+    if (cursor === null) return { tipo: "ok", comunidades: [...porId.values()] };
+    if (typeof cursor !== "string") return { tipo: "falha" };
+    url = `/api/communities/?cursor=${encodeURIComponent(cursor)}`;
+  }
   return { tipo: "falha" };
+}
+
+/** O lobby aberto da comunidade (há no máximo um); `undefined` se a resposta é inválida. */
+function lerLobbyId(corpo: unknown): string | null | undefined {
+  if (!Array.isArray(corpo) || corpo.length > 1) return undefined;
+  if (corpo.length === 0) return null;
+  const lobby: unknown = corpo[0];
+  return ehObjeto(lobby) && ehUuid(lobby.id) ? lobby.id : undefined;
 }
 
 export async function carregarComunidade(
   communityId: string,
   signal: AbortSignal,
 ): Promise<ResultadoComunidade> {
-  void communityId;
-  void signal;
-  return { tipo: "falha" };
+  const base = `/api/communities/${communityId}/`;
+  const [detalhe, lobbies] = await Promise.all([
+    ler(base, signal),
+    ler(`${base}lobbies/`, signal),
+  ]);
+
+  // Sessão vence "não encontrada", que vence falha: não depende de qual pedido falhou.
+  const tipos = [detalhe.tipo, lobbies.tipo];
+  if (tipos.includes("sessao")) return { tipo: "sessao" };
+  if (tipos.includes("nao_encontrado")) return { tipo: "nao_encontrado" };
+  if (detalhe.tipo !== "ok" || lobbies.tipo !== "ok" || !ehObjeto(detalhe.corpo)) {
+    return { tipo: "falha" };
+  }
+
+  const { name, member_id, members } = detalhe.corpo;
+  const membros = lerLista(members, lerMembro);
+  const lobbyId = lerLobbyId(lobbies.corpo);
+  if (typeof name !== "string" || !ehUuid(member_id) || membros === null) return { tipo: "falha" };
+  if (lobbyId === undefined) return { tipo: "falha" };
+  return { tipo: "ok", comunidade: { name, member_id, members: membros, lobbyId } };
 }

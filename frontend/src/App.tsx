@@ -1,21 +1,28 @@
+import { CommunityListPage } from "./features/communities/CommunityListPage";
+import { CommunityPage } from "./features/communities/CommunityPage";
 import { LobbyPage } from "./features/lobby/LobbyPage";
+import { PADRAO_UUID } from "./uuid";
 
-const ROTA_LOBBY =
-  /^\/lobbies\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+const ROTA_LOBBY = new RegExp(`^/lobbies/(${PADRAO_UUID})/?$`, "i");
+const ROTA_COMUNIDADE = new RegExp(`^/communities/(${PADRAO_UUID})/?$`, "i");
 
-export function lobbyIdDaRota(pathname: string): string | null {
-  const achado = ROTA_LOBBY.exec(pathname);
-  return achado?.[1]?.toLowerCase() ?? null;
+function idDaRota(rota: RegExp, pathname: string): string | null {
+  return rota.exec(pathname)?.[1]?.toLowerCase() ?? null;
 }
 
 export default function App() {
-  const lobbyId = lobbyIdDaRota(window.location.pathname);
-  if (lobbyId === null) {
-    return (
-      <main className="tela">
-        <p className="aviso">Página não encontrada.</p>
-      </main>
-    );
-  }
-  return <LobbyPage key={lobbyId} lobbyId={lobbyId} />;
+  const { pathname } = window.location;
+  if (pathname === "/") return <CommunityListPage />;
+
+  const communityId = idDaRota(ROTA_COMUNIDADE, pathname);
+  if (communityId !== null) return <CommunityPage key={communityId} communityId={communityId} />;
+
+  const lobbyId = idDaRota(ROTA_LOBBY, pathname);
+  if (lobbyId !== null) return <LobbyPage key={lobbyId} lobbyId={lobbyId} />;
+
+  return (
+    <main className="tela">
+      <p className="aviso">Página não encontrada.</p>
+    </main>
+  );
 }

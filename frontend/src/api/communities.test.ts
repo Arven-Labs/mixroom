@@ -90,12 +90,12 @@ describe("listarComunidades", () => {
   });
 
   it.each([
-    ["403 not_authenticated", json(403, { code: "not_authenticated" }), "sessao"],
-    ["403 de outro código", json(403, { code: "permission_denied" }), "falha"],
-    ["404", json(404, { code: "not_found" }), "falha"],
-    ["500", json(500, { code: "internal_error" }), "falha"],
-    ["200 com HTML", html(), "falha"],
-  ])("%s vira %s", async (_nome, resposta, tipo) => {
+    ["403 not_authenticated", "sessao", json(403, { code: "not_authenticated" })],
+    ["403 de outro código", "falha", json(403, { code: "permission_denied" })],
+    ["404", "falha", json(404, { code: "not_found" })],
+    ["500", "falha", json(500, { code: "internal_error" })],
+    ["200 com HTML", "falha", html()],
+  ])("%s vira %s", async (_nome, tipo, resposta) => {
     const fetchFalso = prepararRotas({ [URL_LISTA]: resposta });
 
     expect(await listarComunidades(sinal())).toEqual({ tipo });
@@ -187,13 +187,13 @@ describe("carregarComunidade", () => {
   const detalheOk = json(200, detalhe());
 
   it.each([
-    ["detalhe 500 e lobbies 404", erro500, erro404, "nao_encontrado"],
-    ["detalhe 404 e lobbies 500", erro404, erro500, "nao_encontrado"],
-    ["detalhe 404 e lobbies sem sessão", erro404, semSessao, "sessao"],
-    ["detalhe sem sessão e lobbies 404", semSessao, erro404, "sessao"],
-    ["só os lobbies falham", detalheOk, erro500, "falha"],
-    ["só o detalhe falha", erro500, semLobby, "falha"],
-  ])("%s vira %s", async (_nome, respostaDetalhe, respostaLobbies, tipo) => {
+    ["detalhe 500 e lobbies 404", "nao_encontrado", erro500, erro404],
+    ["detalhe 404 e lobbies 500", "nao_encontrado", erro404, erro500],
+    ["detalhe 404 e lobbies sem sessão", "sessao", erro404, semSessao],
+    ["detalhe sem sessão e lobbies 404", "sessao", semSessao, erro404],
+    ["só os lobbies falham", "falha", detalheOk, erro500],
+    ["só o detalhe falha", "falha", erro500, semLobby],
+  ])("%s vira %s", async (_nome, tipo, respostaDetalhe, respostaLobbies) => {
     const fetchFalso = prepararRotas({
       [URL_DETALHE]: respostaDetalhe,
       [URL_LOBBIES]: respostaLobbies,
