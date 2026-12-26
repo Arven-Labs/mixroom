@@ -6,9 +6,10 @@ import {
   URL_LOBBIES,
   detalhe,
   json,
+  prepararFetchPreso,
   prepararRotas,
 } from "../../test/comunidades";
-import { MEMBRO_3, UUID_COMUNIDADE, UUID_LOBBY, lobby } from "../../test/lobby";
+import { MEMBRO_1, MEMBRO_3, UUID_COMUNIDADE, UUID_LOBBY, lobby } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 
 function abrir() {
@@ -39,16 +40,23 @@ describe("CommunityPage", () => {
     expect(screen.getByRole("link", { name: "Minhas comunidades" })).toHaveAttribute("href", "/");
   });
 
-  it("quem é responsável e está olhando recebe as duas marcas", async () => {
+  it("quem é responsável e está olhando recebe as duas marcas, em qualquer posição", async () => {
+    const members = [
+      { member_id: MEMBRO_3, role: "member" },
+      { member_id: MEMBRO_1, role: "owner" },
+    ];
     prepararRotas({
-      [URL_DETALHE]: json(200, detalhe({ member_id: MEMBRO_3 })),
+      [URL_DETALHE]: json(200, detalhe({ members })),
       [URL_LOBBIES]: json(200, []),
     });
 
     abrir();
 
     await screen.findByRole("heading", { name: "CS de sexta" });
-    expect(linhas()[0]).toEqual({ nome: "Membro 1", responsavel: true, voce: true });
+    expect(linhas()).toEqual([
+      { nome: "Membro 1", responsavel: false, voce: false },
+      { nome: "Membro 2", responsavel: true, voce: true },
+    ]);
   });
 
   it("com lobby aberto mostra o link para ele", async () => {
@@ -93,19 +101,31 @@ describe("CommunityPage", () => {
     const fetchFalso = prepararRotas({
       [URL_DETALHE]: () => {
         tentativas += 1;
-        return tentativas === 1 ? json(500, {})() : json(200, detalhe())();
+        return tentativas <= 2 ? json(500, {})() : json(200, detalhe())();
       },
       [URL_LOBBIES]: json(200, []),
     });
+    const falha = "Não foi possível carregar a comunidade.";
 
     abrir();
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar a comunidade.",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(falha);
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(falha);
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
 
     expect(await screen.findByRole("heading", { name: "CS de sexta" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(fetchFalso).toHaveBeenCalledTimes(4);
+    expect(fetchFalso).toHaveBeenCalledTimes(6);
+  });
+
+  it("desmontar com os pedidos em voo aborta os dois", () => {
+    const { sinais } = prepararFetchPreso();
+
+    const { unmount } = abrir();
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando…");
+    expect(sinais.map((sinal) => sinal.aborted)).toEqual([false, false]);
+    unmount();
+
+    expect(sinais.map((sinal) => sinal.aborted)).toEqual([true, true]);
   });
 });

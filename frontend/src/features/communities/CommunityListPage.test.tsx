@@ -61,7 +61,7 @@ describe("CommunityListPage", () => {
     const fetchFalso = prepararRotas({
       [URL_LISTA]: () => {
         tentativas += 1;
-        return tentativas === 1
+        return tentativas <= 2
           ? json(500, { code: "internal_error" })()
           : json(200, pagina())();
       },
@@ -70,10 +70,12 @@ describe("CommunityListPage", () => {
     render(<CommunityListPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent(FALHA);
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(FALHA);
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
 
     expect(await screen.findByRole("link", { name: "Escola" })).toBeInTheDocument();
     expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
-    expect(fetchFalso).toHaveBeenCalledTimes(2);
+    expect(fetchFalso).toHaveBeenCalledTimes(3);
   });
 
   it("desmontar com o pedido em voo aborta", () => {

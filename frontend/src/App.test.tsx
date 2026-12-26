@@ -57,6 +57,7 @@ describe("rotas", () => {
     "/communities/abc",
     `/communities/${UUID_COMUNIDADE}/extra`,
     `/x/communities/${UUID_COMUNIDADE}`,
+    `/x/lobbies/${UUID_LOBBY}`,
   ])("em %s mostra página não encontrada e não pede nada", (rota) => {
     const fetchFalso = prepararFetch();
 

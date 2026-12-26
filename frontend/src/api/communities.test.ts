@@ -94,6 +94,7 @@ describe("listarComunidades", () => {
     ["403 de outro código", "falha", json(403, { code: "permission_denied" })],
     ["404", "falha", json(404, { code: "not_found" })],
     ["500", "falha", json(500, { code: "internal_error" })],
+    ["500 com code not_authenticated", "falha", json(500, { code: "not_authenticated" })],
     ["200 com HTML", "falha", html()],
   ])("%s vira %s", async (_nome, tipo, resposta) => {
     const fetchFalso = prepararRotas({ [URL_LISTA]: resposta });
@@ -114,7 +115,8 @@ describe("listarComunidades", () => {
     ["communities que não é lista", pagina("x")],
     ["item nulo", pagina([null])],
     ["id que não é UUID", pagina([resumo("../../admin", "X")])],
-    ["id com UUID no meio", pagina([resumo(`x/${UUID_COMUNIDADE}/y`, "X")])],
+    ["id com lixo depois do UUID", pagina([resumo(`${UUID_COMUNIDADE}/../../x`, "X")])],
+    ["id com lixo antes do UUID", pagina([resumo(`../${UUID_COMUNIDADE}`, "X")])],
     ["name que não é texto", pagina([{ id: UUID_COMUNIDADE, name: 7 }])],
     ["next_cursor numérico", pagina([], 7)],
     ["sem next_cursor", { communities: [] }],

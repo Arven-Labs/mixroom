@@ -1,4 +1,4 @@
-/** O que as duas telas de comunidade mostram quando não há o que listar. */
+/** O que as duas telas de comunidade mostram enquanto carregam ou quando a carga falha. */
 
 export function Carregando() {
   return (
