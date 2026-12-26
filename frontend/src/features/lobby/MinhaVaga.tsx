@@ -36,7 +36,7 @@ function atendido(pedido: Pedido, situacao: Situacao): boolean {
   const sentado = situacao === "pronto" || situacao === "aguardando";
   if (pedido === "entrar") return sentado || situacao === "cheio";
   if (pedido === "sair") return !sentado;
-  return !sentado || situacao === pedido;
+  return !sentado;
 }
 
 // Não desmonta quando o meu assento aparece ou some: o pedido em voo sobrevive ao snapshot.
