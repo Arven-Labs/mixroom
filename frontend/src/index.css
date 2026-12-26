@@ -209,6 +209,74 @@ h1 {
   }
 }
 
+.voltar {
+  margin-bottom: 1.25rem;
+}
+
+.voltar a {
+  color: var(--time-1);
+  font-weight: 650;
+}
+
+h2 {
+  margin: 1.75rem 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+.lista {
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 34rem;
+  margin: 0;
+  padding: 0;
+}
+
+.lista__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--plano);
+  border: 1px solid var(--borda);
+  border-radius: 0.35rem;
+}
+
+.lista__link {
+  color: var(--tinta);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.cabecalho h1 {
+  overflow-wrap: anywhere;
+}
+
+.vazio,
+.lobby-aberto {
+  margin: 0;
+  color: var(--tinta-suave);
+}
+
+.botao {
+  display: inline-block;
+  margin-top: 0.75rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--time-1);
+  border-radius: 0.35rem;
+  background: var(--plano);
+  color: var(--time-1);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lobby-aberto .botao {
+  margin-top: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .status::before {
     animation: none;

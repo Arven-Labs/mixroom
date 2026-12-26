@@ -1,0 +1,232 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  URL_DETALHE,
+  URL_LISTA,
+  URL_LOBBIES,
+  UUID_ESCOLA,
+  detalhe,
+  json,
+  pagina,
+  prepararFetchPreso,
+  prepararRotas,
+  resumo,
+} from "../test/comunidades";
+import { MEMBRO_1, MEMBRO_2, MEMBRO_3, UUID_COMUNIDADE, UUID_LOBBY, lobby } from "../test/lobby";
+import { carregarComunidade, listarComunidades } from "./communities";
+
+const sinal = () => new AbortController().signal;
+const html = () => () => new Response("<!doctype html>", { status: 200 });
+
+describe("listarComunidades", () => {
+  it("devolve id e nome e pede com a sessão, sem cache", async () => {
+    const fetchFalso = prepararRotas({ [URL_LISTA]: json(200, pagina()) });
+    const sinalDaChamada = sinal();
+
+    expect(await listarComunidades(sinalDaChamada)).toEqual({
+      tipo: "ok",
+      comunidades: [
+        { id: UUID_COMUNIDADE, name: "CS de sexta" },
+        { id: UUID_ESCOLA, name: "Escola" },
+      ],
+    });
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    expect(fetchFalso.mock.calls[0]?.[1]).toMatchObject({
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal: sinalDaChamada,
+    });
+  });
+
+  it("segue o cursor codificado e junta as páginas sem repetir id", async () => {
+    const segundaUrl = `${URL_LISTA}?cursor=a%2Bb%26c%3D`;
+    const primeira = pagina([resumo(UUID_COMUNIDADE, "CS de sexta")], "a+b&c=");
+    const segunda = pagina([
+      resumo(UUID_COMUNIDADE, "CS de sexta"),
+      resumo(UUID_ESCOLA, "Escola"),
+    ]);
+    const fetchFalso = prepararRotas({
+      [URL_LISTA]: json(200, primeira),
+      [segundaUrl]: json(200, segunda),
+    });
+
+    expect(await listarComunidades(sinal())).toEqual({
+      tipo: "ok",
+      comunidades: [
+        { id: UUID_COMUNIDADE, name: "CS de sexta" },
+        { id: UUID_ESCOLA, name: "Escola" },
+      ],
+    });
+    expect(fetchFalso.mock.calls.map((chamada) => chamada[0])).toEqual([URL_LISTA, segundaUrl]);
+  });
+
+  it.each([
+    [5, "ok"],
+    [6, "falha"],
+  ])("com %i páginas devolve %s e faz no máximo 5 pedidos", async (paginas, tipo) => {
+    let pedidos = 0;
+    const fetchFalso = vi.fn<typeof fetch>(() => {
+      pedidos += 1;
+      if (pedidos > 10) return Promise.reject(new Error("laço sem fim"));
+      const proximo = pedidos < paginas ? `p${pedidos}` : null;
+      return Promise.resolve(json(200, pagina([], proximo))());
+    });
+    vi.stubGlobal("fetch", fetchFalso);
+
+    expect((await listarComunidades(sinal())).tipo).toBe(tipo);
+    expect(fetchFalso).toHaveBeenCalledTimes(5);
+  });
+
+  it("falha na segunda página não devolve a primeira", async () => {
+    const fetchFalso = prepararRotas({
+      [URL_LISTA]: json(200, pagina([resumo(UUID_COMUNIDADE, "CS de sexta")], "p2")),
+      [`${URL_LISTA}?cursor=p2`]: json(500, { code: "internal_error" }),
+    });
+
+    expect(await listarComunidades(sinal())).toEqual({ tipo: "falha" });
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["403 not_authenticated", "sessao", json(403, { code: "not_authenticated" })],
+    ["403 de outro código", "falha", json(403, { code: "permission_denied" })],
+    ["404", "falha", json(404, { code: "not_found" })],
+    ["500", "falha", json(500, { code: "internal_error" })],
+    ["500 com code not_authenticated", "falha", json(500, { code: "not_authenticated" })],
+    ["200 com HTML", "falha", html()],
+  ])("%s vira %s", async (_nome, tipo, resposta) => {
+    const fetchFalso = prepararRotas({ [URL_LISTA]: resposta });
+
+    expect(await listarComunidades(sinal())).toEqual({ tipo });
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejeição de rede vira falha", async () => {
+    const fetchFalso = prepararRotas({});
+
+    expect(await listarComunidades(sinal())).toEqual({ tipo: "falha" });
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["corpo nulo", null],
+    ["communities que não é lista", pagina("x")],
+    ["item nulo", pagina([null])],
+    ["id que não é UUID", pagina([resumo("../../admin", "X")])],
+    ["id com lixo depois do UUID", pagina([resumo(`${UUID_COMUNIDADE}/../../x`, "X")])],
+    ["id com lixo antes do UUID", pagina([resumo(`../${UUID_COMUNIDADE}`, "X")])],
+    ["name que não é texto", pagina([{ id: UUID_COMUNIDADE, name: 7 }])],
+    ["next_cursor numérico", pagina([], 7)],
+    ["sem next_cursor", { communities: [] }],
+  ])("%s vira falha", async (_nome, corpo) => {
+    const fetchFalso = prepararRotas({ [URL_LISTA]: json(200, corpo) });
+
+    expect(await listarComunidades(sinal())).toEqual({ tipo: "falha" });
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it("aborto com o pedido em voo rejeita em vez de virar falha", async () => {
+    const { fetchFalso } = prepararFetchPreso();
+    const controlador = new AbortController();
+
+    const pedido = listarComunidades(controlador.signal);
+    controlador.abort();
+
+    await expect(pedido).rejects.toThrow();
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it("aborto enquanto lê o corpo do erro rejeita em vez de virar falha", async () => {
+    const controlador = new AbortController();
+    const resposta = new Response("{}", { status: 500 });
+    vi.spyOn(resposta, "json").mockImplementation(() => {
+      controlador.abort();
+      return Promise.reject(new DOMException("Aborted", "AbortError"));
+    });
+    const fetchFalso = prepararRotas({ [URL_LISTA]: () => resposta });
+
+    await expect(listarComunidades(controlador.signal)).rejects.toThrow();
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("carregarComunidade", () => {
+  const semLobby = json(200, []);
+  const carregar = () => carregarComunidade(UUID_COMUNIDADE, sinal());
+
+  it("junta detalhe e lobby", async () => {
+    prepararRotas({
+      [URL_DETALHE]: json(200, detalhe()),
+      [URL_LOBBIES]: json(200, [lobby()]),
+    });
+
+    expect(await carregar()).toEqual({
+      tipo: "ok",
+      comunidade: {
+        name: "CS de sexta",
+        member_id: MEMBRO_1,
+        members: [
+          { member_id: MEMBRO_3, role: "owner" },
+          { member_id: MEMBRO_1, role: "member" },
+          { member_id: MEMBRO_2, role: "member" },
+        ],
+        lobbyId: UUID_LOBBY,
+      },
+    });
+  });
+
+  it("lista de lobbies vazia dá lobbyId nulo", async () => {
+    prepararRotas({ [URL_DETALHE]: json(200, detalhe()), [URL_LOBBIES]: semLobby });
+
+    expect(await carregar()).toMatchObject({ tipo: "ok", comunidade: { lobbyId: null } });
+  });
+
+  const erro500 = json(500, { code: "internal_error" });
+  const erro404 = json(404, { code: "not_found" });
+  const semSessao = json(403, { code: "not_authenticated" });
+  const detalheOk = json(200, detalhe());
+
+  it.each([
+    ["detalhe 500 e lobbies 404", "nao_encontrado", erro500, erro404],
+    ["detalhe 404 e lobbies 500", "nao_encontrado", erro404, erro500],
+    ["detalhe 404 e lobbies sem sessão", "sessao", erro404, semSessao],
+    ["detalhe sem sessão e lobbies 404", "sessao", semSessao, erro404],
+    ["só os lobbies falham", "falha", detalheOk, erro500],
+    ["só o detalhe falha", "falha", erro500, semLobby],
+  ])("%s vira %s", async (_nome, tipo, respostaDetalhe, respostaLobbies) => {
+    const fetchFalso = prepararRotas({
+      [URL_DETALHE]: respostaDetalhe,
+      [URL_LOBBIES]: respostaLobbies,
+    });
+
+    expect(await carregar()).toEqual({ tipo });
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
+  });
+
+  const membro = (sobrescritas: Record<string, unknown>) =>
+    detalhe({ members: [{ member_id: MEMBRO_1, role: "member", ...sobrescritas }] });
+
+  it.each([
+    ["detalhe nulo", null, []],
+    ["name que não é texto", detalhe({ name: null }), []],
+    ["member_id próprio inválido", detalhe({ member_id: "eu" }), []],
+    ["members que não é lista", detalhe({ members: {} }), []],
+    ["membro nulo", detalhe({ members: [null] }), []],
+    ["member_id de membro inválido", membro({ member_id: "1" }), []],
+    ["role desconhecido", membro({ role: "admin" }), []],
+    ["lobbies que não é lista", detalhe(), {}],
+    ["dois lobbies", detalhe(), [lobby(), lobby()]],
+    ["lobby nulo", detalhe(), [null]],
+    ["id de lobby inválido", detalhe(), [{ id: "../x" }]],
+  ])("%s vira falha", async (_nome, corpoDetalhe, corpoLobbies) => {
+    const fetchFalso = prepararRotas({
+      [URL_DETALHE]: json(200, corpoDetalhe),
+      [URL_LOBBIES]: json(200, corpoLobbies),
+    });
+
+    expect(await carregar()).toEqual({ tipo: "falha" });
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
+  });
+});

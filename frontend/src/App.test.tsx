@@ -3,8 +3,18 @@ import { describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 import {
+  URL_DETALHE,
+  URL_LISTA,
+  URL_LOBBIES,
+  detalhe,
+  json,
+  pagina,
+  prepararRotas,
+} from "./test/comunidades";
+import {
   MEMBRO_1,
   MEMBRO_2,
+  UUID_COMUNIDADE,
   UUID_LOBBY,
   UUID_LOBBY_COM_LETRAS,
   assento,
@@ -40,11 +50,15 @@ async function enviar(stream: ReturnType<typeof criarStreamSse>, texto: string) 
 
 describe("rotas", () => {
   it.each([
-    "/",
     "/lobbies/abc",
     `/lobbies/${UUID_LOBBY}/extra`,
     `/lobbies/${UUID_LOBBY}/events/`,
-  ])("em %s mostra página não encontrada e não abre stream", (rota) => {
+    "/communities",
+    "/communities/abc",
+    `/communities/${UUID_COMUNIDADE}/extra`,
+    `/x/communities/${UUID_COMUNIDADE}`,
+    `/x/lobbies/${UUID_LOBBY}`,
+  ])("em %s mostra página não encontrada e não pede nada", (rota) => {
     const fetchFalso = prepararFetch();
 
     abrirNaRota(rota);
@@ -52,6 +66,33 @@ describe("rotas", () => {
     expect(screen.getByText("Página não encontrada.")).toBeInTheDocument();
     expect(fetchFalso).not.toHaveBeenCalled();
   });
+
+  it("em / abre a lista de comunidades", async () => {
+    const fetchFalso = prepararRotas({ [URL_LISTA]: json(200, pagina()) });
+
+    abrirNaRota("/");
+
+    expect(await screen.findByRole("link", { name: "CS de sexta" })).toBeInTheDocument();
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["", "/"])(
+    "abre a comunidade em /communities/<uuid>%s, com o UUID em minúsculas",
+    async (barra) => {
+      const fetchFalso = prepararRotas({
+        [URL_DETALHE]: json(200, detalhe()),
+        [URL_LOBBIES]: json(200, []),
+      });
+
+      abrirNaRota(`/communities/${UUID_COMUNIDADE.toUpperCase()}${barra}`);
+
+      expect(await screen.findByRole("heading", { name: "CS de sexta" })).toBeInTheDocument();
+      expect(fetchFalso.mock.calls.map((chamada) => chamada[0])).toEqual([
+        URL_DETALHE,
+        URL_LOBBIES,
+      ]);
+    },
+  );
 
   it("aceita barra final em /lobbies/<uuid>/", async () => {
     vi.useFakeTimers();
