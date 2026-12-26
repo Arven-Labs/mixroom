@@ -77,7 +77,7 @@ def criar_sessao() -> str:
         lobby_services.set_ready(visita, lobby.pk, True)
 
         cliente = Client()
-        cliente.force_login(dona)
+        cliente.force_login(visita)
         sessao = cliente.session
         sessao.set_expiry(VALIDADE_EM_SEGUNDOS)
         sessao.save()
