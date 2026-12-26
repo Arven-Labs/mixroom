@@ -59,7 +59,6 @@ async function ler(url: string, signal: AbortSignal): Promise<Leitura> {
     if (resposta.ok) return { tipo: "ok", corpo: (await resposta.json()) as unknown };
     const codigo = await lerCodigo(resposta);
     // `lerCodigo` engole o aborto.
-    signal.throwIfAborted();
     if (resposta.status === 404) return { tipo: "nao_encontrado" };
     if (resposta.status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
     return { tipo: "falha" };
