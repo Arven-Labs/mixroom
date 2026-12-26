@@ -2,6 +2,18 @@
 
 Mais recente no topo.
 
+### 2026-12-26 — Sessão 30 (botão de "pronto" no lobby e token CSRF, P-41 parcial, mixroom#511)
+
+- **Pedido:** "segue a recomendação" à primeira ação de escrita do P-41; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** rota própria `GET /api/csrf/`; "Estou pronto" / "Cancelar pronto"; falha "Não foi possível confirmar. Tente de novo."; sessão "Sessão não ativa. Entre novamente."; falha ao achar o assento "Não foi possível verificar se você está neste lobby." com "Tentar de novo"; conexão de tempo real morta sem aviso vira limite registrado.
+- **Fora do que foi mostrado ao dono antes do plano:** a rota responde 200 com o token, em vez de 204 com o JS lendo o cookie (sugestão do arquiteto, no plano aprovado). Depois da revisão, o botão desabilitado ganhou aparência própria (CSS, escolha minha, reversível).
+- **Revisão:** arquiteto e `security-auditor` no plano e no diff, `adversarial-reviewer` no diff: nenhum achado crítico, nem de segurança acima de baixo. Os dois últimos releram o delta até `19deb66` sem achado novo. Não aplicados: teste em StrictMode, texto de espera do assento, foco do teclado, nome do helper no `App.test.tsx`.
+- **CI:** vermelho do esqueleto `79b16ca` (run 51964712030) com 4 falhas no backend e 35 no frontend; 2 testes novos passaram de primeira (um é caracterização do proxy). Implementação `64d8e53` verde (run 51968655643); `19deb66` verde (run 51969495635, 613 testes de backend e 190 de frontend). **Os testes acrescentados ou reforçados na revisão não tiveram rodada vermelha;** a prova deles são as mutações.
+- **Mutações:** 25 em PRs `mut/s30-*` (#512–#536) sobre `19deb66`. 24 caíram nos testes previstos (a m01 derrubou também o teste do POST), sem sobrevivente. A m15 não conta (quebrou na checagem de tipos) e foi refeita como m25. PRs fechados e branches apagadas.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, Vite, Chromium do Playwright 1.66.1) em `19deb66`: marcar e cancelar "pronto" mudou o assento sem recarregar a página, com o PUT passando pelo proxy do Vite e respondendo 200.
+- **Não verificado:** produção (TLS e proxy, P-40); foco do teclado; a aparência do botão desabilitado no navegador.
+- **Próximo:** P-41 restante (as outras ações de escrita; login, P-01), P-40, P-42.
+
 ### 2026-12-26 — Sessão 29 (sessão falsa de desenvolvimento para ver as telas, mixroom#491)
 
 - **Pedido:** "bora continuar" e "sim" à recomendação; plano aprovado. Produto da vez (anchor): nada.
