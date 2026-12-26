@@ -76,7 +76,7 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
-  const desabilitado = emVoo || !conectado;
+  const desabilitado = emVoo || (emVoo && !conectado);
   const sentado = situacao === "pronto" || situacao === "aguardando";
 
   return (
