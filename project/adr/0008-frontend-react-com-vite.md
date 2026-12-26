@@ -37,3 +37,6 @@
 
 ## Implementação (2026-12-26, Sessão 30, mixroom#511 — 3ª fatia do P-41)
 - Primeira escrita: botão de "pronto" na tela do lobby. `GET /api/csrf/` devolve `{"token": ...}` (só para conta autenticada; o cookie é gravado pelo `CsrfViewMiddleware`) e o `PUT` leva o token em `X-CSRFToken`, pedido antes de cada escrita. O SSE continua sendo a única fonte do estado: a resposta do `PUT` não altera a tela. A origem precisa ser a mesma para o navegador e para o Django: o proxy de dev preserva o `Host` (um teste recusa `changeOrigin: true`), e em produção vale o que está no P-40. Limites no P-41.
+
+## Implementação (2026-12-26, Sessão 31, mixroom#537 — 4ª fatia do P-41)
+- Entrar e sair do lobby (`POST .../join/` e `.../leave/`), pela mesma escrita com token do "pronto". O estado do clique mora num componente que não desmonta quando o assento aparece ou some, senão o snapshot que confirma o pedido o abortaria. O aviso de falha guarda o pedido e só some quando o snapshot o atende. Limites no P-41.

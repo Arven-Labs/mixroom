@@ -273,6 +273,22 @@ h2 {
   cursor: pointer;
 }
 
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.acoes .botao {
+  margin-top: 0;
+}
+
+.aviso + .acoes {
+  margin-top: 0.75rem;
+}
+
 .botao:disabled {
   opacity: 0.5;
   cursor: not-allowed;

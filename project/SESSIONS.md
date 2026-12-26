@@ -2,6 +2,18 @@
 
 Mais recente no topo.
 
+### 2026-12-26 — Sessão 31 ("Entrar no lobby" e "Sair do lobby", P-41 parcial, mixroom#537)
+
+- **Pedido:** "bora continuar" e "sim" à recomendação; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** "Lobby cheio." no lugar do botão com 10/10; só eu sentado, o aviso "Se você sair, o lobby será encerrado." e um clique sai; link "Minhas comunidades" em todos os estados. Rótulos "Entrar no lobby" e "Sair do lobby" e o aviso genérico de falha foram assumidos no plano.
+- **Mudança minha em relação ao plano, reversível:** o plano dizia que o aviso de falha some quando a minha situação muda. Os dois revisores acharam que assim a falha ao sair sumia se o meu "pronto" mudasse, e a pessoa seguia sentada sem saber. O aviso agora some quando o snapshot atende o pedido.
+- **Revisão:** arquiteto e `security-auditor` no plano; `security-auditor` e `adversarial-reviewer` no diff e no delta até `4ae7cc8`, sem achado crítico ou importante aberto. `a7e3008` acrescenta só o teste que o revisor pediu (falha ao cancelar o pronto). Não aplicados: tirar as `key` dos botões, ligar o aviso de encerramento ao botão.
+- **CI:** vermelho dos testes `59f2588` (run 51994927542) com 46 falhas, todas as novas ou alteradas; `191de35` verde (run 51995635774); vermelho do teste da falha ao sair `d105c53` (run 51996280894) com 1 falha; `4ae7cc8` verde; `a7e3008` verde (run 51997210816, 613 testes de backend e 238 de frontend). Dois testes acrescentados na revisão passaram de primeira (são caracterização); a prova deles são as mutações.
+- **Mutações:** 21 em PRs `mut/s31-*` (#538–#558) sobre `a7e3008`, todas derrubaram os testes previstos, sem sobrevivente; PRs fechados e branches apagadas.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, Vite, Chromium) em `a7e3008`: sair, entrar, o aviso de quem está só e "Lobby encerrado." sem recarregar. Um clique duplo em "Entrar" não marcou "pronto" (uma tentativa). "Sair" seguido do link, com o token atrasado, não enviou o POST (P-41).
+- **Não verificado:** produção (TLS e proxy, P-40); foco do teclado e leitor de tela; "Lobby cheio." em navegador.
+- **Próximo:** P-41 restante (abrir lobby; encerrar, sortear e times), P-01, P-40.
+
 ### 2026-12-26 — Sessão 30 (botão de "pronto" no lobby e token CSRF, P-41 parcial, mixroom#511)
 
 - **Pedido:** "segue a recomendação" à primeira ação de escrita do P-41; plano aprovado. Produto da vez (anchor): nada.

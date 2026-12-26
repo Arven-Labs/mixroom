@@ -16,12 +16,22 @@ import {
 
 const URL_EVENTOS = `/api/lobbies/${UUID_LOBBY}/events/`;
 const URL_PRONTO = `/api/lobbies/${UUID_LOBBY}/ready/`;
+const URL_ENTRAR = `/api/lobbies/${UUID_LOBBY}/join/`;
+const URL_SAIR = `/api/lobbies/${UUID_LOBBY}/leave/`;
 const URL_CSRF = "/api/csrf/";
 const TOKEN = "t".repeat(64);
 
 const FALHA = "Não foi possível confirmar. Tente de novo.";
 const SESSAO = "Sessão não ativa. Entre novamente.";
 const SEM_ASSENTO = "Não foi possível verificar se você está neste lobby.";
+const CHEIO = "Lobby cheio.";
+const ENCERRA = "Se você sair, o lobby será encerrado.";
+
+/** `quantos` assentos de outras pessoas (nunca o `MEMBRO_1`). */
+const outros = (quantos: number) =>
+  Array.from({ length: quantos }, (_vazio, indice) =>
+    assento(`aaaaaaaa-0000-4000-8000-0000000001${String(indice).padStart(2, "0")}`),
+  );
 
 type Pedido = (init: RequestInit | undefined) => Promise<Response>;
 
@@ -63,6 +73,8 @@ async function abrir(
     detalhes?: Pedido[];
     csrf?: Pedido;
     pronto?: Pedido[];
+    entrar?: Pedido[];
+    sair?: Pedido[];
     comunidade?: string;
   } = {},
 ) {
@@ -74,6 +86,9 @@ async function abrir(
   const conexoes = [stream, segundo];
   const detalhes = [...(opcoes.detalhes ?? [])];
   const prontos = [...(opcoes.pronto ?? [])];
+  const entradas = [...(opcoes.entrar ?? [])];
+  const saidas = [...(opcoes.sair ?? [])];
+  const semCorpo: Pedido = () => Promise.resolve(new Response(null, { status: 204 }));
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
     if (url === URL_EVENTOS) {
@@ -89,6 +104,8 @@ async function abrir(
     // Como o backend: a resposta do PUT traz o lobby já mudado, e a tela não a usa.
     const aplicado = lobby({ seats: [assento(MEMBRO_1, { ready: !(opcoes.meuPronto ?? false) })] });
     if (url === URL_PRONTO) return (prontos.shift() ?? responde(200, aplicado))(init);
+    if (url === URL_ENTRAR) return (entradas.shift() ?? responde(200, aplicado))(init);
+    if (url === URL_SAIR) return (saidas.shift() ?? semCorpo)(init);
     return Promise.reject(new Error(`URL não prevista no teste: ${url}`));
   });
   vi.stubGlobal("fetch", fetchFalso);
@@ -169,16 +186,18 @@ describe("botão de pronto", () => {
     expect(screen.queryByRole("button", { name: "Cancelar pronto" })).not.toBeInTheDocument();
   });
 
-  it("não sentado: sem botão; ao sentar, ele aparece", async () => {
+  it("não sentado: só o botão de entrar; ao sentar, aparece o de pronto", async () => {
     const tela = await abrir({ assentos: [assento(MEMBRO_2)] });
 
     expect(tela.chamadas(URL_DETALHE)).toHaveLength(1);
     expect(screen.getByText("1/10 jogadores")).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(botao("Entrar no lobby")).toBeEnabled();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
 
     await tela.enviar([assento(MEMBRO_2), assento(MEMBRO_1)]);
 
     expect(botao("Estou pronto")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Entrar no lobby" })).not.toBeInTheDocument();
   });
 
   it("a resposta 200 não muda a tela; o snapshot muda", async () => {
@@ -484,5 +503,399 @@ describe("descobrir o meu assento", () => {
 
     expect(sinal?.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+type Acao = "entrar" | "sair";
+
+const ACOES = {
+  // Para entrar não estou sentado; para sair, estou.
+  entrar: {
+    rotulo: "Entrar no lobby",
+    url: URL_ENTRAR,
+    antes: [assento(MEMBRO_2)],
+    feito: [assento(MEMBRO_2), assento(MEMBRO_1)],
+  },
+  sair: {
+    rotulo: "Sair do lobby",
+    url: URL_SAIR,
+    antes: [assento(MEMBRO_2), assento(MEMBRO_1)],
+    feito: [assento(MEMBRO_2)],
+  },
+} as const;
+
+/** Abre a tela no estado anterior à ação, com o pedido dela trocado por `pedidos`. */
+function abrirPara(acao: Acao, pedidos: Pedido[] = [], extras: { csrf?: Pedido } = {}) {
+  return abrir({
+    assentos: [...ACOES[acao].antes],
+    ...(acao === "entrar" ? { entrar: pedidos } : { sair: pedidos }),
+    ...extras,
+  });
+}
+
+describe("entrar e sair do lobby", () => {
+  it.each<Acao>(["entrar", "sair"])(
+    "%s: pede o token e manda o POST sem corpo, com o cabeçalho",
+    async (acao) => {
+      const { rotulo, url } = ACOES[acao];
+      const tela = await abrirPara(acao);
+
+      await clicar(rotulo);
+
+      expect(
+        tela.fetchFalso.mock.calls
+          .map(([alvo]) => String(alvo))
+          .filter((alvo) => alvo === URL_CSRF || alvo === url),
+      ).toEqual([URL_CSRF, url]);
+      const init = tela.chamadas(url)[0]?.[1];
+      expect(init).toMatchObject({ method: "POST", credentials: "same-origin", cache: "no-store" });
+      expect(init?.headers).toEqual({ Accept: "application/json", "X-CSRFToken": TOKEN });
+      expect(init?.body).toBeUndefined();
+      expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+    },
+  );
+
+  it("10/10 sem mim: 'Lobby cheio.' no lugar do botão; alguém sai e ele volta", async () => {
+    const tela = await abrir({ assentos: outros(10) });
+
+    expect(screen.getByText("10/10 jogadores")).toBeInTheDocument();
+    expect(screen.getByText(CHEIO)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+
+    await tela.enviar(outros(9));
+
+    expect(botao("Entrar no lobby")).toBeEnabled();
+    expect(screen.queryByText(CHEIO)).not.toBeInTheDocument();
+  });
+
+  it("10/10 comigo: posso sair, sem 'Lobby cheio.'", async () => {
+    await abrir({ assentos: [assento(MEMBRO_1), ...outros(9)] });
+
+    expect(botao("Sair do lobby")).toBeEnabled();
+    expect(screen.queryByText(CHEIO)).not.toBeInTheDocument();
+  });
+
+  it("entro: a resposta não muda a tela; o snapshot traz o pronto e o sair", async () => {
+    const tela = await abrirPara("entrar");
+
+    await clicar("Entrar no lobby");
+
+    expect(botao("Entrar no lobby")).toBeEnabled();
+
+    await tela.enviar([...ACOES.entrar.feito]);
+
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(botao("Sair do lobby")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Entrar no lobby" })).not.toBeInTheDocument();
+  });
+
+  it("o aviso de encerramento só aparece quando sou a única pessoa sentada", async () => {
+    const tela = await abrir();
+    expect(botao("Sair do lobby")).toBeEnabled();
+    expect(screen.getByText(ENCERRA)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await tela.enviar([assento(MEMBRO_1), assento(MEMBRO_2)]);
+
+    expect(screen.queryByText(ENCERRA)).not.toBeInTheDocument();
+
+    await tela.enviar([assento(MEMBRO_1)]);
+
+    expect(screen.getByText(ENCERRA)).toBeInTheDocument();
+  });
+
+  it("não sentado, com uma pessoa só: sem aviso de encerramento", async () => {
+    await abrir({ assentos: [assento(MEMBRO_2)] });
+
+    expect(botao("Entrar no lobby")).toBeEnabled();
+    expect(screen.queryByText(ENCERRA)).not.toBeInTheDocument();
+  });
+
+  it("saio por último e o lobby é apagado: 'Lobby encerrado.', sem botões", async () => {
+    const tela = await abrir();
+    await clicar("Sair do lobby");
+
+    await act(async () => {
+      tela.stream.enviar(eventoSse({ lobby: null }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(tela.chamadas(URL_SAIR)).toHaveLength(1);
+    expect(screen.getByText("Lobby encerrado.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Minhas comunidades" })).toHaveAttribute("href", "/");
+  });
+
+  const RECUSAS: [string, Pedido][] = [
+    ["403 de CSRF", responde(403, { code: "permission_denied" })],
+    ["404", responde(404, { code: "not_found" })],
+    ["409", responde(409, { code: "lobby_full" })],
+    ["429", responde(429, { code: "throttled" })],
+    ["500", responde(500, { code: "internal_error" })],
+    ["rede", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ];
+
+  describe.each<Acao>(["entrar", "sair"])("falhas ao %s", (acao) => {
+    const { rotulo, url, antes, feito } = ACOES[acao];
+
+    it.each(RECUSAS)("POST recusado (%s): texto genérico e o botão volta", async (_c, pedido) => {
+      const tela = await abrirPara(acao, [pedido]);
+
+      await clicar(rotulo);
+
+      expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+      expect(botao(rotulo)).toBeEnabled();
+      expect(tela.chamadas(url)).toHaveLength(1);
+    });
+
+    it("token não obtido: texto genérico e nenhum POST", async () => {
+      const tela = await abrirPara(acao, [], { csrf: responde(200, {}) });
+
+      await clicar(rotulo);
+
+      expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+      expect(tela.chamadas(url)).toHaveLength(0);
+    });
+
+    it("desiste em 10 s, aborta o pedido e libera o botão", async () => {
+      const tela = await abrirPara(acao, [preso]);
+      await clicar(rotulo);
+
+      await avancar(9_999);
+      expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+      expect(botao(rotulo)).toBeDisabled();
+
+      await avancar(1);
+
+      expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+      expect(botao(rotulo)).toBeEnabled();
+      expect(tela.chamadas(url)[0]?.[1]?.signal?.aborted).toBe(true);
+    });
+
+    it("sessão expirada: o texto toma o lugar dos botões", async () => {
+      await abrirPara(acao, [responde(403, { code: "not_authenticated" })]);
+
+      await clicar(rotulo);
+
+      expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("o aviso some quando o snapshot mostra o pedido, e não volta", async () => {
+      const tela = await abrirPara(acao, [responde(500, {})]);
+      await clicar(rotulo);
+      expect(screen.getByText(FALHA)).toBeInTheDocument();
+
+      await tela.enviar([...feito]);
+      expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+
+      await tela.enviar([...antes]);
+      expect(botao(rotulo)).toBeEnabled();
+      expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+    });
+
+    it("o aviso fica num snapshot que não muda a minha situação", async () => {
+      const tela = await abrirPara(acao, [responde(500, {})]);
+      await clicar(rotulo);
+
+      await tela.enviar([...antes, ...outros(1)]);
+
+      expect(botao(rotulo)).toBeEnabled();
+      expect(screen.getByText(FALHA)).toBeInTheDocument();
+    });
+
+    it("snapshot com o pedido feito antes do erro: o aviso não aparece", async () => {
+      const post = adiado();
+      const tela = await abrirPara(acao, [post.pedido]);
+      await clicar(rotulo);
+      await tela.enviar([...feito]);
+
+      await act(async () => {
+        post.rejeitar(new TypeError("Failed to fetch"));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(screen.getByRole("button", { name: ACOES[acao === "entrar" ? "sair" : "entrar"].rotulo }))
+        .toBeEnabled();
+      expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+    });
+
+    it("desabilitado com o pedido em voo e enquanto o stream reconecta", async () => {
+      const post = adiado();
+      const tela = await abrirPara(acao, [post.pedido]);
+      await clicar(rotulo);
+      for (const um of screen.getAllByRole("button")) expect(um).toBeDisabled();
+
+      await act(async () => {
+        post.resolver(new Response(null, { status: 204 }));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(botao(rotulo)).toBeEnabled();
+
+      await act(async () => {
+        tela.stream.fechar();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(botao(rotulo)).toBeDisabled();
+    });
+
+    it("desmontar com o POST em voo aborta o pedido", async () => {
+      const tela = await abrirPara(acao, [preso]);
+      await clicar(rotulo);
+      const sinal = tela.chamadas(url)[0]?.[1]?.signal;
+      expect(sinal?.aborted).toBe(false);
+
+      tela.unmount();
+      await avancar();
+
+      expect(sinal?.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("o snapshot confirma o pedido com o POST em voo: o pedido não é abortado", async () => {
+      const tela = await abrirPara(acao, [preso]);
+      await clicar(rotulo);
+      const sinal = tela.chamadas(url)[0]?.[1]?.signal;
+
+      await tela.enviar([...feito]);
+
+      expect(sinal?.aborted).toBe(false);
+      for (const um of screen.getAllByRole("button")) expect(um).toBeDisabled();
+    });
+  });
+
+  it("entrar falha e o lobby enche: fica só 'Lobby cheio.'", async () => {
+    const tela = await abrir({
+      assentos: outros(9),
+      entrar: [responde(409, { code: "lobby_full" })],
+    });
+    await clicar("Entrar no lobby");
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await tela.enviar(outros(10));
+
+    expect(screen.getByText(CHEIO)).toBeInTheDocument();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  it("repito a última saída com a tela parada e vem 404: texto genérico", async () => {
+    const tela = await abrir({
+      sair: [
+        () => Promise.resolve(new Response(null, { status: 204 })),
+        responde(404, { code: "not_found" }),
+      ],
+    });
+    await clicar("Sair do lobby");
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+
+    await clicar("Sair do lobby");
+
+    expect(tela.chamadas(URL_SAIR)).toHaveLength(2);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+  });
+
+  it("sair falha e depois marco pronto: o aviso some no clique", async () => {
+    await abrir({ sair: [responde(500, {})], pronto: [preso] });
+    await clicar("Sair do lobby");
+    expect(screen.getByText(FALHA)).toBeInTheDocument();
+
+    await clicar("Estou pronto");
+
+    expect(botao("Sair do lobby")).toBeDisabled();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  it("sair falha depois de o meu pronto mudar: o aviso aparece", async () => {
+    const post = adiado();
+    const tela = await abrir({ sair: [post.pedido] });
+    await clicar("Sair do lobby");
+    await tela.enviar([assento(MEMBRO_1, { ready: true })]);
+
+    await act(async () => {
+      post.rejeitar(new TypeError("Failed to fetch"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao("Sair do lobby")).toBeEnabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+  });
+
+  it("já pronto e só eu: posso sair, e o aviso de encerramento aparece", async () => {
+    const tela = await abrir({ meuPronto: true });
+    expect(botao("Cancelar pronto")).toBeEnabled();
+    expect(screen.getByText(ENCERRA)).toBeInTheDocument();
+
+    await clicar("Sair do lobby");
+
+    expect(tela.chamadas(URL_SAIR)).toHaveLength(1);
+  });
+
+  it("cancelar o pronto falha: o aviso fica até o snapshot mostrar o cancelamento", async () => {
+    const tela = await abrir({ meuPronto: true, pronto: [responde(500, {})] });
+    await clicar("Cancelar pronto");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await tela.enviar([assento(MEMBRO_1, { ready: false })]);
+
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  it("o pronto falha e perco o assento: o aviso some", async () => {
+    const tela = await abrir({ pronto: [responde(500, {})] });
+    await clicar("Estou pronto");
+    expect(screen.getByText(FALHA)).toBeInTheDocument();
+
+    await tela.enviar([assento(MEMBRO_2)]);
+
+    expect(botao("Entrar no lobby")).toBeEnabled();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  it("perco o assento com o pronto em voo: 'Entrar no lobby' espera a resposta", async () => {
+    const tela = await abrir({ pronto: [preso] });
+    await clicar("Estou pronto");
+    const sinal = tela.chamadas(URL_PRONTO)[0]?.[1]?.signal;
+
+    await tela.enviar([assento(MEMBRO_2)]);
+
+    expect(botao("Entrar no lobby")).toBeDisabled();
+    expect(sinal?.aborted).toBe(false);
+  });
+});
+
+describe("volta para as comunidades", () => {
+  const link = () => screen.getByRole("link", { name: "Minhas comunidades" });
+
+  it("aparece conectando e com o lobby aberto", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((_entrada, init) => preso(init)));
+    window.history.replaceState({}, "", `/lobbies/${UUID_LOBBY}`);
+    const tela = render(<App />);
+    await avancar();
+
+    expect(screen.getByText("Conectando ao lobby…")).toBeInTheDocument();
+    expect(link()).toHaveAttribute("href", "/");
+    tela.unmount();
+
+    await abrir();
+
+    expect(screen.getByText("1/10 jogadores")).toBeInTheDocument();
+    expect(link()).toHaveAttribute("href", "/");
+  });
+
+  it("aparece no erro terminal", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(() => Promise.resolve(respostaJson(404, { code: "not_found" }))),
+    );
+    window.history.replaceState({}, "", `/lobbies/${UUID_LOBBY}`);
+    render(<App />);
+    await avancar();
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Lobby não encontrado");
+    expect(link()).toHaveAttribute("href", "/");
   });
 });
