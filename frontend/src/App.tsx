@@ -3,7 +3,7 @@ import { CommunityPage } from "./features/communities/CommunityPage";
 import { LobbyPage } from "./features/lobby/LobbyPage";
 import { PADRAO_UUID } from "./uuid";
 
-const ROTA_LOBBY = new RegExp(`^/lobbies/(${PADRAO_UUID})/?$`, "i");
+const ROTA_LOBBY = new RegExp(`/lobbies/(${PADRAO_UUID})/?$`, "i");
 const ROTA_COMUNIDADE = new RegExp(`^/communities/(${PADRAO_UUID})/?$`, "i");
 
 function idDaRota(rota: RegExp, pathname: string): string | null {
