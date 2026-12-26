@@ -79,7 +79,7 @@ function lerResumo(item: unknown): ResumoDeComunidade | null {
 }
 
 function lerMembro(item: unknown): Membro | null {
-  if (!ehObjeto(item) || !ehUuid(item.member_id)) return null;
+  if (!ehObjeto(item) || typeof item.member_id !== "string") return null;
   if (item.role !== "owner" && item.role !== "member") return null;
   return { member_id: item.member_id, role: item.role };
 }
