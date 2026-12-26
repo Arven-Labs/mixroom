@@ -188,7 +188,8 @@ def test_main_imprime_o_cookie_que_abre_a_lista(
 
 
 def test_o_produto_nao_importa_as_ferramentas_de_desenvolvimento() -> None:
-    fontes = [*(BACKEND / "apps").rglob("*.py"), *(BACKEND / "config").rglob("*.py")]
+    pastas = [*(BACKEND / "apps").rglob("*.py"), *(BACKEND / "config").rglob("*.py")]
+    fontes = [BACKEND / "manage.py", *pastas]
     assert len(fontes) > 20
 
     assert [f.name for f in fontes if "devtools" in f.read_text(encoding="utf-8")] == []

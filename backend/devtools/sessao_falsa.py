@@ -64,7 +64,10 @@ def criar_sessao() -> str:
             try:
                 community_services.redeem_invite(visita, codigo)
             except community_services.Banned:
-                raise Recusada("a visita foi banida; use um banco descartável novo") from None
+                raise Recusada(
+                    "a segunda conta de exemplo (visita) foi banida da comunidade; "
+                    "use um banco descartável novo"
+                ) from None
 
         lobby = lobby_selectors.lobbies_of(community_id).first() or lobby_services.create_lobby(
             dona, community_id
