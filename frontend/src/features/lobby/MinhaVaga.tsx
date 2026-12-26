@@ -51,7 +51,6 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
   // O snapshot atende o pedido (antes ou depois do erro): o aviso é descartado de vez.
-  if (semConfirmacao !== null && atendido(semConfirmacao, situacao)) setSemConfirmacao(null);
 
   const agir = async (
     pedido: Pedido,
@@ -81,7 +80,7 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
 
   return (
     <>
-      {semConfirmacao !== null ? (
+      {semConfirmacao !== null && !atendido(semConfirmacao, situacao) ? (
         <Aviso texto="Não foi possível confirmar. Tente de novo." />
       ) : null}
       <div className="acoes">
