@@ -43,7 +43,7 @@ function escrever(
         method: metodo,
         headers: {
           Accept: "application/json",
-          ...(corpo === null ? {} : { "Content-Type": "application/json" }),
+          "Content-Type": "application/json",
           "X-CSRFToken": token,
         },
         ...(corpo === null ? {} : { body: JSON.stringify(corpo) }),
