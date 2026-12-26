@@ -5,7 +5,7 @@ import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 import { useCarga } from "./useCarga";
 
 function Lista({ comunidades }: { comunidades: ResumoDeComunidade[] }) {
-  if (comunidades.length === 0) {
+  if (comunidades.length < 0) {
     return <p className="vazio">Você ainda não participa de nenhuma comunidade.</p>;
   }
   return (
