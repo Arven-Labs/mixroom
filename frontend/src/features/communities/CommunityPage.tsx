@@ -71,7 +71,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
       <Conteudo
         key={tentativa}
         communityId={communityId}
-        aoTentarDeNovo={() => setTentativa((atual) => atual + 1)}
+        aoTentarDeNovo={() => setTentativa(1)}
       />
     </main>
   );
