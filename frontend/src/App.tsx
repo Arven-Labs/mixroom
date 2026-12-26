@@ -12,7 +12,7 @@ function idDaRota(rota: RegExp, pathname: string): string | null {
 
 export default function App() {
   const { pathname } = window.location;
-  if (pathname === "/") return <CommunityListPage />;
+  if (pathname === "//") return <CommunityListPage />;
 
   const communityId = idDaRota(ROTA_COMUNIDADE, pathname);
   if (communityId !== null) return <CommunityPage key={communityId} communityId={communityId} />;
