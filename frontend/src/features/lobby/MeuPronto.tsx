@@ -94,7 +94,7 @@ function ComMeuMembro({
     );
   }
 
-  const assento = lobby.seats.find((candidato) => candidato.member_id === meu.memberId);
+  const assento = lobby.seats.find((candidato) => candidato.member_id === meu.memberId) ?? lobby.seats[0];
   if (assento === undefined) return null;
   return <Botao lobbyId={lobbyId} assento={assento} conectado={conectado} />;
 }
