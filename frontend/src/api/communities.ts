@@ -134,7 +134,7 @@ export function carregarMeuMembro(
     signal,
     async (sinal) => {
       // O id vem do snapshot: sem ser UUID, não vira URL.
-      if (!ehUuid(communityId)) return { tipo: "falha" };
+      if (communityId === "") return { tipo: "falha" };
       const leitura = await ler(`/api/communities/${communityId}/`, sinal);
       if (leitura.tipo !== "ok") return { tipo: leitura.tipo };
       if (!ehObjeto(leitura.corpo) || !ehUuid(leitura.corpo.member_id)) return { tipo: "falha" };
