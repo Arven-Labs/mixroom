@@ -29,7 +29,7 @@ function Botao({
   const [pedidoSemConfirmacao, setPedidoSemConfirmacao] = useState<boolean | null>(null);
   const pedidoEmVoo = useRef<AbortController | null>(null);
 
-  useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+  useEffect(() => () => pedidoEmVoo.current?.signal.aborted, []);
 
   // O snapshot já mostra o pedido (antes ou depois do erro): o aviso é descartado de vez.
   if (pedidoSemConfirmacao === assento.ready) setPedidoSemConfirmacao(null);
