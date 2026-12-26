@@ -151,9 +151,11 @@ export function LobbyPage({ lobbyId }: { lobbyId: string }) {
   const estado = useLobby(lobbyId);
   return (
     <main className="tela">
-      <nav className="voltar">
-        <a href="/">Minhas comunidades</a>
-      </nav>
+      {estado.fase !== "encerrado" ? (
+        <nav className="voltar">
+          <a href="/">Minhas comunidades</a>
+        </nav>
+      ) : null}
       <Conteudo lobbyId={lobbyId} estado={estado} />
     </main>
   );
