@@ -74,7 +74,7 @@ def criar_sessao() -> str:
         )
         lobby_services.join(dona, lobby.pk)
         lobby_services.join(visita, lobby.pk)
-        lobby_services.set_ready(visita, lobby.pk, True)
+        lobby_services.set_ready(visita, lobby.pk, False)
 
         cliente = Client()
         cliente.force_login(dona)
