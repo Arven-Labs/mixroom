@@ -124,7 +124,8 @@ describe("rotas", () => {
 
 describe("LobbyPage", () => {
   // Com um snapshot, a tela também lê a comunidade (para achar o meu assento). Esse pedido é
-  // respondido à parte: o mock devolvido, e as contagens, são só dos pedidos de `events/`.
+  // respondido à parte: o mock devolvido, e as contagens, são só dos outros pedidos (`events/`).
+  // Encobre de propósito o `prepararFetch` de fora.
   function prepararFetch() {
     const eventos = vi.fn<typeof fetch>();
     vi.stubGlobal(

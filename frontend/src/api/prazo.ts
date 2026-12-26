@@ -4,7 +4,8 @@ export const PRAZO_MS = 10_000;
 
 /**
  * Roda `operacao` com um sinal que aborta no prazo ou quando `externo` aborta. Falha e prazo viram
- * `aoFalhar`; só o aborto externo (desmontagem) rejeita.
+ * `aoFalhar`. Depois de um aborto externo (desmontagem), a falha é relançada; uma `operacao` que
+ * engole o aborto ainda pode resolver, então quem chama confere o próprio sinal.
  */
 export async function comPrazo<T>(
   externo: AbortSignal,

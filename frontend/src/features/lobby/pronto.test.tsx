@@ -68,17 +68,27 @@ async function abrir(
 ) {
   vi.useFakeTimers();
   vi.spyOn(Math, "random").mockReturnValue(0);
+  // O primeiro pedido de eventos recebe `stream`; o da reconexão, `segundo`.
   const stream = criarStreamSse();
+  const segundo = criarStreamSse();
+  const conexoes = [stream, segundo];
   const detalhes = [...(opcoes.detalhes ?? [])];
   const prontos = [...(opcoes.pronto ?? [])];
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
-    if (url === URL_EVENTOS) return Promise.resolve(stream.resposta);
+    if (url === URL_EVENTOS) {
+      const conexao = conexoes.shift();
+      return conexao
+        ? Promise.resolve(conexao.resposta)
+        : Promise.reject(new Error("conexão de eventos não prevista"));
+    }
     if (url === URL_DETALHE) {
       return (detalhes.shift() ?? responde(200, detalhe()))(init);
     }
     if (url === URL_CSRF) return (opcoes.csrf ?? responde(200, { token: TOKEN }))(init);
-    if (url === URL_PRONTO) return (prontos.shift() ?? responde(200, {}))(init);
+    // Como o backend: a resposta do PUT traz o lobby já mudado, e a tela não a usa.
+    const aplicado = lobby({ seats: [assento(MEMBRO_1, { ready: !(opcoes.meuPronto ?? false) })] });
+    if (url === URL_PRONTO) return (prontos.shift() ?? responde(200, aplicado))(init);
     return Promise.reject(new Error(`URL não prevista no teste: ${url}`));
   });
   vi.stubGlobal("fetch", fetchFalso);
@@ -102,7 +112,7 @@ async function abrir(
 
   const chamadas = (url: string) => fetchFalso.mock.calls.filter(([alvo]) => String(alvo) === url);
 
-  return { fetchFalso, stream, enviar, chamadas, unmount: tela.unmount };
+  return { fetchFalso, stream, segundo, enviar, chamadas, unmount: tela.unmount };
 }
 
 const botao = (nome: string) => screen.getByRole("button", { name: nome });
@@ -159,11 +169,16 @@ describe("botão de pronto", () => {
     expect(screen.queryByRole("button", { name: "Cancelar pronto" })).not.toBeInTheDocument();
   });
 
-  it("não sentado: sem botão", async () => {
-    await abrir({ assentos: [assento(MEMBRO_2)] });
+  it("não sentado: sem botão; ao sentar, ele aparece", async () => {
+    const tela = await abrir({ assentos: [assento(MEMBRO_2)] });
 
+    expect(tela.chamadas(URL_DETALHE)).toHaveLength(1);
     expect(screen.getByText("1/10 jogadores")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+
+    await tela.enviar([assento(MEMBRO_2), assento(MEMBRO_1)]);
+
+    expect(botao("Estou pronto")).toBeEnabled();
   });
 
   it("a resposta 200 não muda a tela; o snapshot muda", async () => {
@@ -206,6 +221,18 @@ describe("botão de pronto", () => {
 
     expect(screen.getByText("Conexão interrompida. Reconectando…")).toBeInTheDocument();
     expect(botao("Estou pronto")).toBeDisabled();
+
+    await avancar(1_000);
+    await act(async () => {
+      tela.segundo.enviar(
+        eventoSse({ lobby: lobby({ seats: [assento(MEMBRO_1, { ready: true })] }) }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao("Cancelar pronto")).toBeEnabled();
+    expect(tela.chamadas(URL_EVENTOS)).toHaveLength(2);
+    expect(tela.chamadas(URL_DETALHE)).toHaveLength(1);
   });
 
   it.each<[string, Pedido]>([
@@ -255,6 +282,35 @@ describe("botão de pronto", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
     expect(botao("Estou pronto")).toBeEnabled();
     expect(tela.chamadas(URL_PRONTO)[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  it("o prazo vale também para o pedido do token", async () => {
+    const tela = await abrir({ csrf: preso });
+    await clicar("Estou pronto");
+
+    await avancar(9_999);
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+    expect(botao("Estou pronto")).toBeDisabled();
+
+    await avancar(1);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(tela.chamadas(URL_CSRF)[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(tela.chamadas(URL_PRONTO)).toHaveLength(0);
+  });
+
+  it("desmontar com o token em voo aborta o pedido e não manda o PUT", async () => {
+    const tela = await abrir({ csrf: preso });
+    await clicar("Estou pronto");
+    const sinal = tela.chamadas(URL_CSRF)[0]?.[1]?.signal;
+    expect(sinal?.aborted).toBe(false);
+
+    tela.unmount();
+    await avancar();
+
+    expect(sinal?.aborted).toBe(true);
+    expect(tela.chamadas(URL_PRONTO)).toHaveLength(0);
   });
 
   it("os 10 s cobrem o token e o PUT somados", async () => {
