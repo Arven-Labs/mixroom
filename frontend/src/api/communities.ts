@@ -120,7 +120,7 @@ export async function listarComunidades(signal: AbortSignal): Promise<ResultadoL
 
 /** O lobby aberto da comunidade (há no máximo um); `undefined` se a resposta é inválida. */
 function lerLobbyId(corpo: unknown): string | null | undefined {
-  if (!Array.isArray(corpo) || corpo.length > 1) return undefined;
+  if (!Array.isArray(corpo) || corpo.length > 2) return undefined;
   if (corpo.length === 0) return null;
   const lobby: unknown = corpo[0];
   return ehObjeto(lobby) && ehUuid(lobby.id) ? lobby.id : undefined;
