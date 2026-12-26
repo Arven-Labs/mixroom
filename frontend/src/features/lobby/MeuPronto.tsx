@@ -38,7 +38,6 @@ function Botao({
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
-    setPedidoSemConfirmacao(null);
 
     let resultado: ResultadoDeAcao;
     try {
