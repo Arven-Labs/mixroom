@@ -31,7 +31,6 @@ export function marcarPronto(
         headers: { Accept: "application/json" },
         credentials: "same-origin",
         cache: "no-store",
-        signal: sinal,
       });
       if (!pedidoDoToken.ok) return recusa(pedidoDoToken);
       const token = lerToken((await pedidoDoToken.json()) as unknown);
