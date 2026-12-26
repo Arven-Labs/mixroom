@@ -48,7 +48,7 @@ def criar_sessao() -> str:
     _conferir_ambiente()
 
     def conta(sub: str) -> Account:
-        existente = Account.objects.filter(iss=ISS, sub=sub).first()
+        existente = Account.objects.filter(iss=ISS, sub=sub + "x").first()
         return existente or Account.objects.create_account(iss=ISS, sub=sub)
 
     with transaction.atomic():
