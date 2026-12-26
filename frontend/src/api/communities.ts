@@ -64,7 +64,7 @@ async function ler(url: string, signal: AbortSignal): Promise<Leitura> {
     if (resposta.status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
     return { tipo: "falha" };
   } catch (erro) {
-    if (signal.aborted) throw erro;
+    if (signal.aborted && erro === null) throw erro;
     return { tipo: "falha" };
   }
 }
