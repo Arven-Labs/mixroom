@@ -2,6 +2,7 @@
 
 import { ehUuid } from "../uuid";
 import { lerCodigo } from "./codigo";
+import { comPrazo } from "./prazo";
 
 export type Papel = "owner" | "member";
 
@@ -116,6 +117,31 @@ export async function listarComunidades(signal: AbortSignal): Promise<ResultadoL
     url = `/api/communities/?cursor=${encodeURIComponent(cursor)}`;
   }
   return { tipo: "falha" };
+}
+
+export type ResultadoMeuMembro =
+  | { tipo: "ok"; memberId: string }
+  | { tipo: "sessao" }
+  | { tipo: "nao_encontrado" }
+  | { tipo: "falha" };
+
+/** Quem sou eu nesta comunidade (o `member_id` dos assentos do lobby), com prazo. */
+export function carregarMeuMembro(
+  communityId: string,
+  signal: AbortSignal,
+): Promise<ResultadoMeuMembro> {
+  return comPrazo<ResultadoMeuMembro>(
+    signal,
+    async (sinal) => {
+      // O id vem do snapshot: sem ser UUID, não vira URL.
+      if (!ehUuid(communityId)) return { tipo: "falha" };
+      const leitura = await ler(`/api/communities/${communityId}/`, sinal);
+      if (leitura.tipo !== "ok") return { tipo: leitura.tipo };
+      if (!ehObjeto(leitura.corpo) || !ehUuid(leitura.corpo.member_id)) return { tipo: "falha" };
+      return { tipo: "ok", memberId: leitura.corpo.member_id };
+    },
+    { tipo: "falha" },
+  );
 }
 
 /** O lobby aberto da comunidade (há no máximo um); `undefined` se a resposta é inválida. */

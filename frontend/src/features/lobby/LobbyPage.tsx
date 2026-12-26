@@ -6,6 +6,7 @@ import {
   type ErroTerminal,
   type Lobby,
 } from "./tipos";
+import { MeuPronto } from "./MeuPronto";
 import type { EstadoDoLobby } from "./regras";
 import { useLobby } from "./useLobby";
 
@@ -137,7 +138,17 @@ export function LobbyPage({ lobbyId }: { lobbyId: string }) {
           </p>
         ) : null}
       </header>
-      {estado.lobby !== null ? <Quadro lobby={estado.lobby} /> : null}
+      {estado.lobby !== null ? (
+        <>
+          <MeuPronto
+            key={estado.lobby.community_id}
+            lobbyId={lobbyId}
+            lobby={estado.lobby}
+            conectado={estado.fase === "aberto"}
+          />
+          <Quadro lobby={estado.lobby} />
+        </>
+      ) : null}
     </main>
   );
 }
