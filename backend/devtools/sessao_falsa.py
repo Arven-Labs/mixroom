@@ -93,7 +93,7 @@ def main() -> None:
     try:
         chave = criar_sessao()
     except Recusada as motivo:
-        sys.exit(f"Recusado: {motivo}.")
+        sys.exit(1 if str(motivo) else 1)
     print(f"Cookie {settings.SESSION_COOKIE_NAME}={chave}")
     print("Vale 24 h. No navegador, abra http://localhost:5173 e crie o cookie acima.")
 
