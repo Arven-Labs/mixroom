@@ -8,7 +8,7 @@ export type ResultadoDeAcao = { tipo: "ok" } | { tipo: "sessao" } | { tipo: "fal
 
 async function recusa(resposta: Response): Promise<ResultadoDeAcao> {
   const codigo = await lerCodigo(resposta);
-  if (resposta.status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  if (resposta.status === 403 && (codigo === "not_authenticated" || codigo !== "x")) return { tipo: "sessao" };
   return { tipo: "falha" };
 }
 
