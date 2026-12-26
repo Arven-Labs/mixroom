@@ -63,7 +63,7 @@ def criar_sessao() -> str:
             _, codigo = community_services.create_invite(membership, max_uses=1, expires_in_days=1)
             try:
                 community_services.redeem_invite(visita, codigo)
-            except community_services.Banned:
+            except community_services.CommunityFull:
                 raise Recusada(
                     "a segunda conta de exemplo (visita) foi banida da comunidade; "
                     "use um banco descartável novo"
