@@ -1,12 +1,17 @@
-/** O botão do meu "pronto". O estado mostrado é sempre o do snapshot, nunca o da resposta. */
+/** Minhas ações no lobby. O estado mostrado é sempre o do snapshot, nunca o da resposta. */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { carregarMeuMembro } from "../../api/communities";
-import { marcarPronto, type ResultadoDeAcao } from "../../api/lobbyActions";
+import {
+  entrarNoLobby,
+  marcarPronto,
+  sairDoLobby,
+  type ResultadoDeAcao,
+} from "../../api/lobbyActions";
 import { Aviso, SESSAO_INATIVA } from "../communities/Avisos";
 import { useCarga } from "../communities/useCarga";
-import type { AssentoDoLobby, Lobby } from "./tipos";
+import { MAX_JOGADORES_NO_LOBBY, type Lobby } from "./tipos";
 
 interface Props {
   lobbyId: string;
@@ -14,72 +19,110 @@ interface Props {
   conectado: boolean;
 }
 
-function Botao({
-  lobbyId,
-  assento,
-  conectado,
-}: {
-  lobbyId: string;
-  assento: AssentoDoLobby;
-  conectado: boolean;
-}) {
+/** O que o snapshot diz de mim; é o que uma ação tenta mudar. */
+type Situacao = "pronto" | "aguardando" | "fora" | "cheio";
+
+function situacaoDe(lobby: Lobby, memberId: string): Situacao {
+  const assento = lobby.seats.find((candidato) => candidato.member_id === memberId);
+  if (assento !== undefined) return assento.ready ? "pronto" : "aguardando";
+  return lobby.seats.length >= MAX_JOGADORES_NO_LOBBY ? "cheio" : "fora";
+}
+
+// Não desmonta quando o meu assento aparece ou some: o pedido em voo sobrevive ao snapshot.
+function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: string }) {
   const [emVoo, setEmVoo] = useState(false);
   const [semSessao, setSemSessao] = useState(false);
-  // O valor pedido por um clique que falhou.
-  const [pedidoSemConfirmacao, setPedidoSemConfirmacao] = useState<boolean | null>(null);
+  // A situação em que estava o clique que falhou.
+  const [semConfirmacao, setSemConfirmacao] = useState<Situacao | null>(null);
   const pedidoEmVoo = useRef<AbortController | null>(null);
+  const situacao = situacaoDe(lobby, memberId);
 
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
-  // O snapshot já mostra o pedido (antes ou depois do erro): o aviso é descartado de vez.
-  if (pedidoSemConfirmacao === assento.ready) setPedidoSemConfirmacao(null);
+  // A situação mudou (antes ou depois do erro): o aviso é descartado de vez.
+  if (semConfirmacao !== null && semConfirmacao !== situacao) setSemConfirmacao(null);
 
-  const marcar = async (ready: boolean) => {
+  const agir = async (pedir: (sinal: AbortSignal) => Promise<ResultadoDeAcao>) => {
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
-    setPedidoSemConfirmacao(null);
+    setSemConfirmacao(null);
 
     let resultado: ResultadoDeAcao;
     try {
-      resultado = await marcarPronto(lobbyId, ready, controlador.signal);
+      resultado = await pedir(controlador.signal);
     } catch {
       return; // só rejeita quando o componente saiu da tela
     }
     if (controlador.signal.aborted) return;
     setEmVoo(false);
     if (resultado.tipo === "sessao") setSemSessao(true);
-    if (resultado.tipo === "falha") setPedidoSemConfirmacao(ready);
+    if (resultado.tipo === "falha") setSemConfirmacao(situacao);
   };
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
+  const desabilitado = emVoo || !conectado;
+  const sentado = situacao === "pronto" || situacao === "aguardando";
+
   return (
     <>
-      {pedidoSemConfirmacao !== null ? (
+      {semConfirmacao !== null ? (
         <Aviso texto="Não foi possível confirmar. Tente de novo." />
       ) : null}
-      <button
-        type="button"
-        className="botao"
-        disabled={emVoo || !conectado}
-        onClick={() => void marcar(!assento.ready)}
-      >
-        {assento.ready ? "Cancelar pronto" : "Estou pronto"}
-      </button>
+      <div className="acoes">
+        {sentado ? (
+          <>
+            <button
+              key="pronto"
+              type="button"
+              className="botao"
+              disabled={desabilitado}
+              onClick={() =>
+                void agir((sinal) => marcarPronto(lobbyId, situacao !== "pronto", sinal))
+              }
+            >
+              {situacao === "pronto" ? "Cancelar pronto" : "Estou pronto"}
+            </button>
+            <button
+              key="sair"
+              type="button"
+              className="botao"
+              disabled={desabilitado}
+              onClick={() => void agir((sinal) => sairDoLobby(lobbyId, sinal))}
+            >
+              Sair do lobby
+            </button>
+            {lobby.seats.length === 1 ? (
+              <p className="vazio">Se você sair, o lobby será encerrado.</p>
+            ) : null}
+          </>
+        ) : null}
+        {situacao === "fora" ? (
+          <button
+            key="entrar"
+            type="button"
+            className="botao"
+            disabled={desabilitado}
+            onClick={() => void agir((sinal) => entrarNoLobby(lobbyId, sinal))}
+          >
+            Entrar no lobby
+          </button>
+        ) : null}
+        {situacao === "cheio" ? <p className="vazio">Lobby cheio.</p> : null}
+      </div>
     </>
   );
 }
 
 function ComMeuMembro({
-  lobbyId,
-  lobby,
-  conectado,
   aoTentarDeNovo,
+  ...props
 }: Props & { aoTentarDeNovo: () => void }) {
+  const communityId = props.lobby.community_id;
   const carregar = useCallback(
-    (sinal: AbortSignal) => carregarMeuMembro(lobby.community_id, sinal),
-    [lobby.community_id],
+    (sinal: AbortSignal) => carregarMeuMembro(communityId, sinal),
+    [communityId],
   );
   const meu = useCarga(carregar);
 
@@ -94,9 +137,7 @@ function ComMeuMembro({
     );
   }
 
-  const assento = lobby.seats.find((candidato) => candidato.member_id === meu.memberId);
-  if (assento === undefined) return null;
-  return <Botao lobbyId={lobbyId} assento={assento} conectado={conectado} />;
+  return <Acoes {...props} memberId={meu.memberId} />;
 }
 
 export function MinhaVaga(props: Props) {

@@ -64,3 +64,11 @@ export function marcarPronto(
 ): Promise<ResultadoDeAcao> {
   return escrever(`/api/lobbies/${lobbyId}/ready/`, "PUT", { ready }, signal);
 }
+
+export function entrarNoLobby(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
+  return escrever(`/api/lobbies/${lobbyId}/join/`, "POST", null, signal);
+}
+
+export function sairDoLobby(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
+  return escrever(`/api/lobbies/${lobbyId}/leave/`, "POST", null, signal);
+}

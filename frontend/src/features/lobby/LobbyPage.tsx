@@ -104,32 +104,26 @@ function Quadro({ lobby }: { lobby: Lobby }) {
   );
 }
 
-export function LobbyPage({ lobbyId }: { lobbyId: string }) {
-  const estado = useLobby(lobbyId);
-
+function Conteudo({ lobbyId, estado }: { lobbyId: string; estado: EstadoDoLobby }) {
   if (estado.fase === "encerrado") {
     return (
-      <main className="tela">
-        <p role="status" className="aviso">
-          Lobby encerrado.
-        </p>
-      </main>
+      <p role="status" className="aviso">
+        Lobby encerrado.
+      </p>
     );
   }
 
   if (estado.fase === "erro") {
     return (
-      <main className="tela">
-        <p role="alert" className="aviso">
-          {textoDeErro(estado.erro)}
-        </p>
-      </main>
+      <p role="alert" className="aviso">
+        {textoDeErro(estado.erro)}
+      </p>
     );
   }
 
   const status = textoDeStatus(estado);
   return (
-    <main className="tela">
+    <>
       <header className="cabecalho">
         <h1>Lobby</h1>
         {status !== null ? (
@@ -149,6 +143,18 @@ export function LobbyPage({ lobbyId }: { lobbyId: string }) {
           <Quadro lobby={estado.lobby} />
         </>
       ) : null}
+    </>
+  );
+}
+
+export function LobbyPage({ lobbyId }: { lobbyId: string }) {
+  const estado = useLobby(lobbyId);
+  return (
+    <main className="tela">
+      <nav className="voltar">
+        <a href="/">Minhas comunidades</a>
+      </nav>
+      <Conteudo lobbyId={lobbyId} estado={estado} />
     </main>
   );
 }
