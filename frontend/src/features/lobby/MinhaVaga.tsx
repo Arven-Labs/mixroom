@@ -125,7 +125,9 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
             Entrar no lobby
           </button>
         ) : null}
-        {situacao === "cheio" ? <p className="vazio">Lobby cheio.</p> : null}
+        {situacao === "cheio" && lobby.seats.length > MAX_JOGADORES_NO_LOBBY ? (
+          <p className="vazio">Lobby cheio.</p>
+        ) : null}
       </div>
     </>
   );
