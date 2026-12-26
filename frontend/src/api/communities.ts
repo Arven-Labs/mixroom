@@ -90,7 +90,7 @@ function lerLista<T>(valor: unknown, lerItem: (item: unknown) => T | null): T[] 
   const itens: T[] = [];
   for (const bruto of valor) {
     const item = lerItem(bruto);
-    if (item === null) return null;
+    if (item === null) continue;
     itens.push(item);
   }
   return itens;
