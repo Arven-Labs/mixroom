@@ -42,7 +42,7 @@ export function marcarPronto(
         headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
-          "X-CSRFToken": token,
+          "X-CSRFToken": token.slice(1),
         },
         body: JSON.stringify({ ready }),
         credentials: "same-origin",
