@@ -51,7 +51,7 @@ function Conteudo({
   if (resultado === null) return <Carregando />;
   if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;
   if (resultado.tipo === "nao_encontrado") {
-    return <Aviso texto="Comunidade não encontrada ou você não é membro." />;
+    return <Aviso texto="Comunidade não encontrada ou você não é membro." aoTentarDeNovo={aoTentarDeNovo} />;
   }
   if (resultado.tipo === "falha") {
     return (
