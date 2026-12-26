@@ -89,7 +89,7 @@ function ComMeuMembro({
     return (
       <Aviso
         texto="Não foi possível verificar se você está neste lobby."
-        aoTentarDeNovo={aoTentarDeNovo}
+        aoTentarDeNovo={meu.tipo === "falha" ? undefined : aoTentarDeNovo}
       />
     );
   }
