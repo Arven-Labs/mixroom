@@ -74,7 +74,7 @@ function ehObjeto(valor: unknown): valor is Record<string, unknown> {
 }
 
 function lerResumo(item: unknown): ResumoDeComunidade | null {
-  if (!ehObjeto(item) || !ehUuid(item.id) || typeof item.name !== "string") return null;
+  if (!ehObjeto(item) || typeof item.id !== "string" || typeof item.name !== "string") return null;
   return { id: item.id, name: item.name };
 }
 
