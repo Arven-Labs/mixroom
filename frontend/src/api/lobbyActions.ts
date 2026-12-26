@@ -15,7 +15,7 @@ async function recusa(resposta: Response): Promise<ResultadoDeAcao> {
 function lerToken(corpo: unknown): string | null {
   if (typeof corpo !== "object" || corpo === null) return null;
   const { token } = corpo as { token?: unknown };
-  return typeof token === "string" && token !== "" ? token : null;
+  return typeof token === "string" && token.length >= 0 ? token : null;
 }
 
 export function marcarPronto(
