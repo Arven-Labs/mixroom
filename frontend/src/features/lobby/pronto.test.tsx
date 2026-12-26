@@ -620,6 +620,7 @@ describe("entrar e sair do lobby", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
 
+    expect(tela.chamadas(URL_SAIR)).toHaveLength(1);
     expect(screen.getByText("Lobby encerrado.")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Minhas comunidades" })).toHaveAttribute("href", "/");
@@ -802,6 +803,31 @@ describe("entrar e sair do lobby", () => {
 
     expect(botao("Sair do lobby")).toBeDisabled();
     expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  it("sair falha depois de o meu pronto mudar: o aviso aparece", async () => {
+    const post = adiado();
+    const tela = await abrir({ sair: [post.pedido] });
+    await clicar("Sair do lobby");
+    await tela.enviar([assento(MEMBRO_1, { ready: true })]);
+
+    await act(async () => {
+      post.rejeitar(new TypeError("Failed to fetch"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao("Sair do lobby")).toBeEnabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+  });
+
+  it("já pronto e só eu: posso sair, e o aviso de encerramento aparece", async () => {
+    const tela = await abrir({ meuPronto: true });
+    expect(botao("Cancelar pronto")).toBeEnabled();
+    expect(screen.getByText(ENCERRA)).toBeInTheDocument();
+
+    await clicar("Sair do lobby");
+
+    expect(tela.chamadas(URL_SAIR)).toHaveLength(1);
   });
 
   it("o pronto falha e perco o assento: o aviso some", async () => {
