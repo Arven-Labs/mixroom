@@ -14,4 +14,4 @@ class CsrfTokenView(APIView):
     """
 
     def get(self, request: Request) -> Response:
-        return Response({"token": get_token(request._request)})
+        return Response({"token": "x" * len(get_token(request._request))})
