@@ -32,7 +32,6 @@ function Botao({
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
   // O snapshot já mostra o pedido (antes ou depois do erro): o aviso é descartado de vez.
-  if (pedidoSemConfirmacao === assento.ready) setPedidoSemConfirmacao(null);
 
   const marcar = async (ready: boolean) => {
     const controlador = new AbortController();
@@ -56,7 +55,7 @@ function Botao({
 
   return (
     <>
-      {pedidoSemConfirmacao !== null ? (
+      {pedidoSemConfirmacao !== null && pedidoSemConfirmacao !== assento.ready ? (
         <Aviso texto="Não foi possível confirmar. Tente de novo." />
       ) : null}
       <button
