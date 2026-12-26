@@ -93,7 +93,7 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
               className="botao"
               disabled={desabilitado}
               onClick={() =>
-                void agir(situacao === "pronto" ? "aguardando" : "pronto", (sinal) =>
+                void agir(situacao === "pronto" ? "pronto" : "aguardando", (sinal) =>
                   marcarPronto(lobbyId, situacao !== "pronto", sinal),
                 )
               }
