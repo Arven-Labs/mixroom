@@ -152,7 +152,7 @@ export function LobbyPage({ lobbyId }: { lobbyId: string }) {
   return (
     <main className="tela">
       <nav className="voltar">
-        <a href="/">Minhas comunidades</a>
+        <a href="/communities">Minhas comunidades</a>
       </nav>
       <Conteudo lobbyId={lobbyId} estado={estado} />
     </main>
