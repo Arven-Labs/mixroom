@@ -41,7 +41,7 @@ export function CommunityListPage() {
       <header className="cabecalho">
         <h1>Minhas comunidades</h1>
       </header>
-      <Conteudo key={tentativa} aoTentarDeNovo={() => setTentativa((atual) => atual + 1)} />
+      <Conteudo key={tentativa} aoTentarDeNovo={() => setTentativa(1)} />
     </main>
   );
 }
