@@ -2,6 +2,7 @@
 
 import type { Falha } from "../features/lobby/tipos";
 import { SseParser } from "../sse/parser";
+import { lerCodigo } from "./codigo";
 
 export type ResultadoAbertura = { tipo: "aberto"; resposta: Response } | Falha;
 
@@ -41,23 +42,6 @@ export function lerRetryAfter(valor: string | null): number | null {
   // O backend emite até 60 s (`lobby_events: 30/min`); o teto evita esperar horas ou
   // estourar o temporizador se um proxy mandar um valor fora do contrato.
   return Math.min(segundos, MAX_RETRY_AFTER_SEGUNDOS);
-}
-
-async function lerCodigo(resposta: Response): Promise<string | null> {
-  try {
-    const corpo: unknown = await resposta.json();
-    if (
-      typeof corpo === "object" &&
-      corpo !== null &&
-      !Array.isArray(corpo) &&
-      typeof (corpo as { code?: unknown }).code === "string"
-    ) {
-      return (corpo as { code: string }).code;
-    }
-  } catch {
-    // Corpo ausente ou não-JSON (proxy, portal): classifica só pelo status.
-  }
-  return null;
 }
 
 export async function abrirEventosDoLobby(
