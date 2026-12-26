@@ -72,7 +72,6 @@ def criar_sessao() -> str:
         lobby = lobby_selectors.lobbies_of(community_id).first() or lobby_services.create_lobby(
             dona, community_id
         )
-        lobby_services.join(dona, lobby.pk)
         lobby_services.join(visita, lobby.pk)
         lobby_services.set_ready(visita, lobby.pk, True)
 
