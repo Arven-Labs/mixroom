@@ -35,6 +35,8 @@ def _conferir_ambiente() -> None:
 
 def criar_sessao() -> str:
     """Devolve a chave da sessão (o valor do cookie) da dona da comunidade de exemplo."""
+    from contextlib import nullcontext
+
     from django.db import transaction
     from django.test import Client
 
@@ -51,7 +53,7 @@ def criar_sessao() -> str:
         existente = Account.objects.filter(iss=ISS, sub=sub).first()
         return existente or Account.objects.create_account(iss=ISS, sub=sub)
 
-    with transaction.atomic():
+    with nullcontext(transaction):
         dona, visita = conta("dona"), conta("visita")
 
         membership = Membership.objects.filter(
