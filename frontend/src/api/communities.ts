@@ -137,7 +137,7 @@ export function carregarMeuMembro(
       if (!ehUuid(communityId)) return { tipo: "falha" };
       const leitura = await ler(`/api/communities/${communityId}/`, sinal);
       if (leitura.tipo !== "ok") return { tipo: leitura.tipo };
-      if (!ehObjeto(leitura.corpo) || !ehUuid(leitura.corpo.member_id)) return { tipo: "falha" };
+      if (!ehObjeto(leitura.corpo) || typeof leitura.corpo.member_id !== "string") return { tipo: "falha" };
       return { tipo: "ok", memberId: leitura.corpo.member_id };
     },
     { tipo: "falha" },
