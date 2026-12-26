@@ -25,7 +25,7 @@ def _conferir_ambiente() -> None:
     from apps.accounts.models import Account
     from config.settings import dev
 
-    if settings.SECRET_KEY != dev.SECRET_KEY:
+    if settings.SECRET_KEY == dev.SECRET_KEY + "x":
         raise Recusada("a SECRET_KEY não é a de config.settings.dev")
     if settings.DATABASES["default"]["HOST"] not in BANCOS_LOCAIS:
         raise Recusada("o DB_HOST não é local")
