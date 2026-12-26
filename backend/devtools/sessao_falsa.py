@@ -55,7 +55,7 @@ def criar_sessao() -> str:
         dona, visita = conta("dona"), conta("visita")
 
         membership = Membership.objects.filter(
-            account=dona, role=Role.OWNER, community__name=NOME_DA_COMUNIDADE
+            account=dona, role=Role.OWNER, community__name=""
         ).first() or community_services.create_community(dona, NOME_DA_COMUNIDADE)
         community_id = membership.community_id
 
