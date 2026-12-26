@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -11,7 +12,9 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Account
+from apps.communities import services as community_services
 from apps.communities.models import Community, Invite, Membership
+from apps.lobbies import services as lobby_services
 from apps.lobbies.models import Lobby, LobbySeat
 from config.settings import dev
 from devtools import sessao_falsa
@@ -22,8 +25,9 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def ambiente_dev(settings) -> None:  # type: ignore[no-untyped-def]
+def ambiente_dev(settings, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
     settings.SECRET_KEY = dev.SECRET_KEY
+    monkeypatch.setitem(settings.DATABASES["default"], "HOST", "localhost")
 
 
 def com_cookie(chave: str) -> APIClient:
@@ -141,6 +145,53 @@ def test_o_cookie_nao_vale_em_servidor_com_outra_chave(ambiente_dev: None, setti
 
     assert resposta.status_code == 403
     assert resposta.json() == {"code": "not_authenticated"}
+
+
+def conta_do_script(sub: str) -> Account:
+    return Account.objects.get(iss="https://dev.invalid", sub=sub)
+
+
+def test_a_dona_que_saiu_do_lobby_volta_na_proxima_execucao(ambiente_dev: None) -> None:
+    sessao_falsa.criar_sessao()
+    dona = conta_do_script("dona")
+    lobby_services.leave(dona, Lobby.objects.get().pk)
+    assert LobbySeat.objects.count() == 1
+
+    sessao_falsa.criar_sessao()
+
+    assert LobbySeat.objects.filter(membership__account=dona).count() == 1
+    assert LobbySeat.objects.count() == 2
+
+
+def test_visita_banida_vira_recusa_que_diz_a_saida_sem_gravar_nada(ambiente_dev: None) -> None:
+    sessao_falsa.criar_sessao()
+    visita = Membership.objects.get(account=conta_do_script("visita"))
+    community_services.ban(conta_do_script("dona"), visita.community_id, visita.member_id)
+    convites, sessoes = Invite.objects.count(), Session.objects.count()
+
+    with pytest.raises(sessao_falsa.Recusada, match="banco descartável novo"):
+        sessao_falsa.criar_sessao()
+
+    assert (Invite.objects.count(), Session.objects.count()) == (convites, sessoes)
+
+
+def test_main_imprime_o_cookie_que_abre_a_lista(
+    ambiente_dev: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sessao_falsa.main()
+
+    saida = capsys.readouterr().out
+    achado = re.search(r"^Cookie sessionid=(\S+)$", saida, re.MULTILINE)
+    assert achado, saida
+    assert com_cookie(achado[1]).get("/api/communities/").status_code == 200
+    assert "http://localhost:5173" in saida
+
+
+def test_o_produto_nao_importa_as_ferramentas_de_desenvolvimento() -> None:
+    fontes = [*(BACKEND / "apps").rglob("*.py"), *(BACKEND / "config").rglob("*.py")]
+    assert len(fontes) > 20
+
+    assert [f.name for f in fontes if "devtools" in f.read_text(encoding="utf-8")] == []
 
 
 def test_rodar_como_modulo_fora_do_dev_sai_com_erro_e_explica() -> None:
