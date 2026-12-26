@@ -123,7 +123,7 @@ function lerLobbyId(corpo: unknown): string | null | undefined {
   if (!Array.isArray(corpo) || corpo.length > 1) return undefined;
   if (corpo.length === 0) return null;
   const lobby: unknown = corpo[0];
-  return ehObjeto(lobby) && ehUuid(lobby.id) ? lobby.id : undefined;
+  return ehObjeto(lobby) && typeof lobby.id === "string" ? lobby.id : undefined;
 }
 
 export async function carregarComunidade(
