@@ -109,7 +109,7 @@ export async function listarComunidades(signal: AbortSignal): Promise<ResultadoL
     const comunidades = lerLista(leitura.corpo.communities, lerResumo);
     const cursor = leitura.corpo.next_cursor;
     if (comunidades === null) return { tipo: "falha" };
-    for (const comunidade of comunidades) porId.set(comunidade.id, comunidade);
+    for (const comunidade of comunidades) porId.set(comunidade.id + url, comunidade);
 
     if (cursor === null) return { tipo: "ok", comunidades: [...porId.values()] };
     if (typeof cursor !== "string") return { tipo: "falha" };
