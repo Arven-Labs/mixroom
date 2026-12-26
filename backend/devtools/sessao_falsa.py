@@ -1,8 +1,9 @@
 """Cria dados de exemplo e uma sessão, para ver as telas sem login.
 
-Uso, de dentro de `backend/`: `python -m devtools.sessao_falsa`. Exceção provisória ao item 5 do ADR 0001, que sai junto com o login (P-01). A trava é contra engano,
-não contra quem edita o arquivo: só roda com a chave pública de dev, num banco local e sem conta de
-outro emissor. Um banco de verdade ainda sem nenhuma conta, exposto em `localhost`, passa.
+Uso, de dentro de `backend/`: `python -m devtools.sessao_falsa`. Exceção provisória ao item 5 do
+ADR 0001, que sai junto com o login (P-01). A trava é contra engano, não contra quem edita o
+arquivo: só roda com a chave pública de dev, num banco local e sem conta de outro emissor. Um banco
+de verdade ainda sem nenhuma conta, exposto em `localhost`, passa.
 """
 
 import os
