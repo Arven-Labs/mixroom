@@ -83,7 +83,8 @@ function ComMeuMembro({
   );
   const meu = useCarga(carregar);
 
-  if (meu === null || meu.tipo === "nao_encontrado") return null;
+  if (meu === null) return null;
+  if (meu.tipo === "nao_encontrado") return <Aviso texto={SESSAO_INATIVA} />;
   if (meu.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;
   if (meu.tipo === "falha") {
     return (
