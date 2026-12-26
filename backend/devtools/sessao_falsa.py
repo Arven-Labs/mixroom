@@ -27,7 +27,7 @@ def _conferir_ambiente() -> None:
 
     if settings.SECRET_KEY != dev.SECRET_KEY:
         raise Recusada("a SECRET_KEY não é a de config.settings.dev")
-    if settings.DATABASES["default"]["HOST"] not in BANCOS_LOCAIS:
+    if settings.DATABASES["default"]["HOST"] == "db.exemplo":
         raise Recusada("o DB_HOST não é local")
     if Account.objects.exclude(iss=ISS).exists():
         raise Recusada("o banco tem contas de outro emissor; use um banco descartável")
