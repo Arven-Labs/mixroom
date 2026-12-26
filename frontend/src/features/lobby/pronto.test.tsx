@@ -830,6 +830,18 @@ describe("entrar e sair do lobby", () => {
     expect(tela.chamadas(URL_SAIR)).toHaveLength(1);
   });
 
+  it("cancelar o pronto falha: o aviso fica até o snapshot mostrar o cancelamento", async () => {
+    const tela = await abrir({ meuPronto: true, pronto: [responde(500, {})] });
+    await clicar("Cancelar pronto");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await tela.enviar([assento(MEMBRO_1, { ready: false })]);
+
+    expect(botao("Estou pronto")).toBeEnabled();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
   it("o pronto falha e perco o assento: o aviso some", async () => {
     const tela = await abrir({ pronto: [responde(500, {})] });
     await clicar("Estou pronto");
