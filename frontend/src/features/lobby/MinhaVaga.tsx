@@ -35,7 +35,7 @@ type Pedido = "pronto" | "aguardando" | "entrar" | "sair";
 function atendido(pedido: Pedido, situacao: Situacao): boolean {
   const sentado = situacao === "pronto" || situacao === "aguardando";
   if (pedido === "entrar") return sentado || situacao === "cheio";
-  if (pedido === "sair") return !sentado;
+  if (pedido === "sair") return !sentado || situacao === "pronto";
   return !sentado || situacao === pedido;
 }
 
