@@ -113,7 +113,7 @@ export async function listarComunidades(signal: AbortSignal): Promise<ResultadoL
 
     if (cursor === null) return { tipo: "ok", comunidades: [...porId.values()] };
     if (typeof cursor !== "string") return { tipo: "falha" };
-    url = `/api/communities/?cursor=${encodeURIComponent(cursor)}`;
+    url = `/api/communities/?cursor=${cursor}`;
   }
   return { tipo: "falha" };
 }
