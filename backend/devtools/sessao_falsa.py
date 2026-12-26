@@ -69,7 +69,7 @@ def criar_sessao() -> str:
                     "use um banco descartável novo"
                 ) from None
 
-        lobby = lobby_selectors.lobbies_of(community_id).first() or lobby_services.create_lobby(
+        lobby = lobby_selectors.lobbies_of(dona.pk).first() or lobby_services.create_lobby(
             dona, community_id
         )
         lobby_services.join(dona, lobby.pk)
