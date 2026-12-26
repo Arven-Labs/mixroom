@@ -28,21 +28,35 @@ function situacaoDe(lobby: Lobby, memberId: string): Situacao {
   return lobby.seats.length >= MAX_JOGADORES_NO_LOBBY ? "cheio" : "fora";
 }
 
+/** O que um clique pede: os dois valores do meu "pronto", ou entrar ou sair. */
+type Pedido = "pronto" | "aguardando" | "entrar" | "sair";
+
+/** O snapshot já não deixa nada a confirmar. Outra mudança minha não conta. */
+function atendido(pedido: Pedido, situacao: Situacao): boolean {
+  const sentado = situacao === "pronto" || situacao === "aguardando";
+  if (pedido === "entrar") return sentado || situacao === "cheio";
+  if (pedido === "sair") return !sentado;
+  return !sentado || situacao === pedido;
+}
+
 // Não desmonta quando o meu assento aparece ou some: o pedido em voo sobrevive ao snapshot.
 function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: string }) {
   const [emVoo, setEmVoo] = useState(false);
   const [semSessao, setSemSessao] = useState(false);
-  // A situação em que estava o clique que falhou.
-  const [semConfirmacao, setSemConfirmacao] = useState<Situacao | null>(null);
+  // O pedido de um clique que falhou.
+  const [semConfirmacao, setSemConfirmacao] = useState<Pedido | null>(null);
   const pedidoEmVoo = useRef<AbortController | null>(null);
   const situacao = situacaoDe(lobby, memberId);
 
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
-  // A situação mudou (antes ou depois do erro): o aviso é descartado de vez.
-  if (semConfirmacao !== null && semConfirmacao !== situacao) setSemConfirmacao(null);
+  // O snapshot atende o pedido (antes ou depois do erro): o aviso é descartado de vez.
+  if (semConfirmacao !== null && atendido(semConfirmacao, situacao)) setSemConfirmacao(null);
 
-  const agir = async (pedir: (sinal: AbortSignal) => Promise<ResultadoDeAcao>) => {
+  const agir = async (
+    pedido: Pedido,
+    pedir: (sinal: AbortSignal) => Promise<ResultadoDeAcao>,
+  ) => {
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
@@ -57,7 +71,7 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
     if (controlador.signal.aborted) return;
     setEmVoo(false);
     if (resultado.tipo === "sessao") setSemSessao(true);
-    if (resultado.tipo === "falha") setSemConfirmacao(situacao);
+    if (resultado.tipo === "falha") setSemConfirmacao(pedido);
   };
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
@@ -79,7 +93,9 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
               className="botao"
               disabled={desabilitado}
               onClick={() =>
-                void agir((sinal) => marcarPronto(lobbyId, situacao !== "pronto", sinal))
+                void agir(situacao === "pronto" ? "aguardando" : "pronto", (sinal) =>
+                  marcarPronto(lobbyId, situacao !== "pronto", sinal),
+                )
               }
             >
               {situacao === "pronto" ? "Cancelar pronto" : "Estou pronto"}
@@ -89,7 +105,7 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
               type="button"
               className="botao"
               disabled={desabilitado}
-              onClick={() => void agir((sinal) => sairDoLobby(lobbyId, sinal))}
+              onClick={() => void agir("sair", (sinal) => sairDoLobby(lobbyId, sinal))}
             >
               Sair do lobby
             </button>
@@ -104,7 +120,7 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
             type="button"
             className="botao"
             disabled={desabilitado}
-            onClick={() => void agir((sinal) => entrarNoLobby(lobbyId, sinal))}
+            onClick={() => void agir("entrar", (sinal) => entrarNoLobby(lobbyId, sinal))}
           >
             Entrar no lobby
           </button>
