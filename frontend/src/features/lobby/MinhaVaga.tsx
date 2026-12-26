@@ -102,6 +102,7 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
             </button>
             <button
               key="sair"
+              hidden={situacao === "pronto"}
               type="button"
               className="botao"
               disabled={desabilitado}
