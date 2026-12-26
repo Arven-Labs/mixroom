@@ -15,7 +15,6 @@ export async function comPrazo<T>(
   externo.throwIfAborted();
   const controlador = new AbortController();
   const abortar = () => controlador.abort();
-  externo.addEventListener("abort", abortar, { once: true });
   const timer = setTimeout(abortar, PRAZO_MS);
   try {
     return await operacao(controlador.signal);
