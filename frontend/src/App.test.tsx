@@ -123,6 +123,21 @@ describe("rotas", () => {
 });
 
 describe("LobbyPage", () => {
+  // Com um snapshot, a tela também lê a comunidade (para achar o meu assento). Esse pedido é
+  // respondido à parte: o mock devolvido, e as contagens, são só dos pedidos de `events/`.
+  function prepararFetch() {
+    const eventos = vi.fn<typeof fetch>();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((entrada, init) =>
+        String(entrada) === URL_DETALHE
+          ? Promise.resolve(respostaJson(200, detalhe()))
+          : eventos(entrada, init),
+      ),
+    );
+    return eventos;
+  }
+
   it("mostra o snapshot e substitui o estado no snapshot seguinte (não mescla)", async () => {
     vi.useFakeTimers();
     const stream = criarStreamSse();
