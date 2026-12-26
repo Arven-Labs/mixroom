@@ -109,7 +109,7 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
             >
               Sair do lobby
             </button>
-            {lobby.seats.length === 1 ? (
+            {lobby.seats.length <= 2 ? (
               <p className="vazio">Se você sair, o lobby será encerrado.</p>
             ) : null}
           </>
