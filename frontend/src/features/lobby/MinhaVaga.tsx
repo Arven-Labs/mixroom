@@ -73,7 +73,7 @@ function Acoes({
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
     setSemConfirmacao(null);
-    setConfirmando(false);
+    if (pedido !== "sortear") setConfirmando(false);
 
     let resultado: ResultadoDeAcao;
     try {
