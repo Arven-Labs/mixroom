@@ -44,8 +44,8 @@ export function useResgate() {
     // Na página restaurada pelo "voltar", um pedido antigo ainda poderia navegar sozinho.
     // Repetir é seguro: quem já entrou não gasta outro uso do convite.
     const aoRestaurar = (evento: PageTransitionEvent) => {
-      if (!evento.persisted || pedidoEmVoo.current === null) return;
-      pedidoEmVoo.current.abort();
+      if (!evento.persisted) return;
+      pedidoEmVoo.current?.abort();
       pedidoEmVoo.current = null;
       setEmVoo(false);
       setAviso("falha");
