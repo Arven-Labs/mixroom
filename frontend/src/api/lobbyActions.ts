@@ -7,7 +7,10 @@ import { comPrazo } from "./prazo";
 /** `falha` não diz se o servidor aplicou: a resposta pode ter se perdido. */
 export type ResultadoDeAcao = { tipo: "ok" } | { tipo: "sessao" } | { tipo: "falha" };
 
-async function recusa(resposta: Response): Promise<ResultadoDeAcao> {
+/** O que se sabe de uma recusa sem olhar o que se pediu. */
+type Recusa = { tipo: "sessao" } | { tipo: "falha" };
+
+async function recusa(resposta: Response): Promise<Recusa> {
   const codigo = await lerCodigo(resposta);
   if (resposta.status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
   return { tipo: "falha" };
@@ -23,14 +26,14 @@ function lerToken(corpo: unknown): string | null {
  * O token e a escrita dividem um só prazo. Sem `corpo`, o pedido não tem `Content-Type`. `ler`
  * interpreta a resposta da escrita; o que falha antes dela é `sessao` ou `falha`.
  */
-function escrever<T = ResultadoDeAcao>(
+function escrever<T>(
   caminho: string,
   metodo: "POST" | "PUT",
   corpo: object | null,
   signal: AbortSignal,
   ler: (resposta: Response) => Promise<T>,
-): Promise<T | ResultadoDeAcao> {
-  return comPrazo<T | ResultadoDeAcao>(
+): Promise<T | Recusa> {
+  return comPrazo<T | Recusa>(
     signal,
     async (sinal) => {
       const pedidoDoToken = await fetch("/api/csrf/", {
