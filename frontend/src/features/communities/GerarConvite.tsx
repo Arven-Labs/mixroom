@@ -60,7 +60,9 @@ export function useConvite(communityId: string, aoMudar: () => void) {
     setEmVoo(false);
   }, []);
 
-  return { codigo, aviso, emVoo, gerar, descartar };
+  const limparAviso = () => setAviso(null);
+
+  return { codigo, aviso, emVoo, gerar, descartar, limparAviso };
 }
 
 export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof useConvite>) {
@@ -80,7 +82,16 @@ export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof 
 
   return (
     <section className="convite">
-      <button type="button" className="botao" disabled={emVoo} onClick={() => void gerar()}>
+      <button
+        type="button"
+        className="botao"
+        disabled={emVoo}
+        onClick={(evento) => {
+          // O 2º clique de um clique duplo geraria outro convite e tiraria este da tela.
+          if (evento.detail > 1) return;
+          void gerar();
+        }}
+      >
         Gerar convite
       </button>
       {codigo !== null ? (
@@ -92,6 +103,7 @@ export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof 
             id="codigo-do-convite"
             className="formulario__campo"
             readOnly
+            autoComplete="off"
             value={codigo}
             onFocus={(evento) => evento.target.select()}
           />

@@ -231,7 +231,19 @@ function lerLobbyId(corpo: unknown): string | null | undefined {
   return ehObjeto(lobby) && ehUuid(lobby.id) ? lobby.id : undefined;
 }
 
-export async function carregarComunidade(
+/** Os dois pedidos dividem um só prazo: sem ele, a recarga pode ficar em "Carregando…". */
+export function carregarComunidade(
+  communityId: string,
+  signal: AbortSignal,
+): Promise<ResultadoComunidade> {
+  return comPrazo<ResultadoComunidade>(
+    signal,
+    (sinal) => lerComunidade(communityId, sinal),
+    { tipo: "falha" },
+  );
+}
+
+async function lerComunidade(
   communityId: string,
   signal: AbortSignal,
 ): Promise<ResultadoComunidade> {

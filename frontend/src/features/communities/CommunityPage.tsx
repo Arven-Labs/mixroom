@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
@@ -140,19 +141,29 @@ function Conteudo({
 
 export function CommunityPage({ communityId }: { communityId: string }) {
   const [tentativa, setTentativa] = useState(0);
-  const recarregar = () => setTentativa((atual) => atual + 1);
-  const convite = useConvite(communityId, recarregar);
+  const convite = useConvite(communityId, () => setTentativa((atual) => atual + 1));
   const { descartar } = convite;
+  // O aviso é do estado anterior da página; o código fica.
+  const recarregar = () => {
+    convite.limparAviso();
+    setTentativa((atual) => atual + 1);
+  };
 
-  // Restaurada pelo "voltar", a página não deve trazer de volta o código que estava na tela.
+  // O código não pode voltar com o "voltar": sai da tela antes de o navegador guardar a página
+  // (`flushSync`, senão o quadro guardado ainda o teria) e a restaurada recarrega.
   useEffect(() => {
+    const aoSair = () => flushSync(descartar);
     const aoMostrar = (evento: PageTransitionEvent) => {
       if (!evento.persisted) return;
       descartar();
       setTentativa((atual) => atual + 1);
     };
+    window.addEventListener("pagehide", aoSair);
     window.addEventListener("pageshow", aoMostrar);
-    return () => window.removeEventListener("pageshow", aoMostrar);
+    return () => {
+      window.removeEventListener("pagehide", aoSair);
+      window.removeEventListener("pageshow", aoMostrar);
+    };
   }, [descartar]);
 
   return (
