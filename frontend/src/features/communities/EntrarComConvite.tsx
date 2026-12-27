@@ -68,7 +68,6 @@ export function useResgate() {
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
-    setAviso(null);
 
     let resultado: ResultadoDeResgate;
     try {
