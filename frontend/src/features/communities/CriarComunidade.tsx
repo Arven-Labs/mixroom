@@ -49,7 +49,6 @@ export function CriarComunidade({
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
-    aoAvisar(null);
 
     // Só há aborto quando o formulário é desmontado, mas a página pode seguir viva (restaurada
     // pelo "voltar"): sem saber se criou, o aviso fica para a lista recarregada.
