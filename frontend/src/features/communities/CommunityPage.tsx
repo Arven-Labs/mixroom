@@ -5,7 +5,7 @@ import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { GerarConvite, useConvite } from "./GerarConvite";
-import { SairDaComunidade } from "./SairDaComunidade";
+import { SairDaComunidade, useSaida } from "./SairDaComunidade";
 import { useCarga } from "./useCarga";
 
 const AVISOS_DE_ABERTURA = {
@@ -14,7 +14,16 @@ const AVISOS_DE_ABERTURA = {
 };
 
 /** `aoMudar` recarrega a página quando o servidor diz que ela está velha. */
-function AbrirLobby({ communityId, aoMudar }: { communityId: string; aoMudar: () => void }) {
+function AbrirLobby({
+  communityId,
+  aoMudar,
+  bloqueado,
+}: {
+  communityId: string;
+  aoMudar: () => void;
+  /** A saída da comunidade está em voo: trocar de página agora a cortaria sem aviso. */
+  bloqueado: boolean;
+}) {
   const [emVoo, setEmVoo] = useState(false);
   const [semSessao, setSemSessao] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -49,7 +58,12 @@ function AbrirLobby({ communityId, aoMudar }: { communityId: string; aoMudar: ()
   return (
     <>
       {aviso !== null ? <Aviso texto={aviso} /> : null}
-      <button type="button" className="botao" disabled={emVoo} onClick={() => void abrir()}>
+      <button
+        type="button"
+        className="botao"
+        disabled={emVoo || bloqueado}
+        onClick={() => void abrir()}
+      >
         Abrir lobby
       </button>
     </>
@@ -61,11 +75,13 @@ function Detalhe({
   comunidade,
   aoMudar,
   convite,
+  saida,
 }: {
   communityId: string;
   comunidade: Comunidade;
   aoMudar: () => void;
   convite: ReactNode;
+  saida: ReturnType<typeof useSaida>;
 }) {
   // Só decide o que desenhar: quem autoriza o convite é o servidor.
   const souDona = comunidade.members.some(
@@ -85,7 +101,7 @@ function Detalhe({
       ) : (
         <>
           <p className="vazio">Nenhum lobby aberto no momento.</p>
-          <AbrirLobby communityId={communityId} aoMudar={aoMudar} />
+          <AbrirLobby communityId={communityId} aoMudar={aoMudar} bloqueado={saida.emVoo} />
         </>
       )}
       {souDona ? convite : null}
@@ -101,7 +117,7 @@ function Detalhe({
           </li>
         ))}
       </ul>
-      {souDona ? null : <SairDaComunidade />}
+      {souDona ? null : <SairDaComunidade {...saida} />}
     </>
   );
 }
@@ -111,11 +127,13 @@ function Conteudo({
   aoTentarDeNovo,
   aoMudar,
   convite,
+  saida,
 }: {
   communityId: string;
   aoTentarDeNovo: () => void;
   aoMudar: () => void;
   convite: ReactNode;
+  saida: ReturnType<typeof useSaida>;
 }) {
   const carregar = useCallback(
     (signal: AbortSignal) => carregarComunidade(communityId, signal),
@@ -139,6 +157,7 @@ function Conteudo({
       comunidade={resultado.comunidade}
       aoMudar={aoMudar}
       convite={convite}
+      saida={saida}
     />
   );
 }
@@ -147,11 +166,13 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   const [tentativa, setTentativa] = useState(0);
   const convite = useConvite(communityId, () => setTentativa((atual) => atual + 1));
   const { descartar } = convite;
+  const saida = useSaida(communityId);
   const recarregar = () => setTentativa((atual) => atual + 1);
   // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo"
   // não se limpa: o que houver chegou com a página em falha e ainda não apareceu.
   const aoMudar = () => {
     convite.limparAviso();
+    saida.limparAviso();
     recarregar();
   };
 
@@ -183,6 +204,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         aoTentarDeNovo={recarregar}
         aoMudar={aoMudar}
         convite={<GerarConvite {...convite} />}
+        saida={saida}
       />
     </main>
   );
