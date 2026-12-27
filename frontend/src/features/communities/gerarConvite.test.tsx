@@ -291,6 +291,16 @@ describe("gerar convite: o envio", () => {
     expect(botaoGerar()).toBeEnabled();
   });
 
+  // `detail` é 1 num clique de mouse ou toque e 0 pelo teclado (o `fireEvent` sem opções).
+  it("um clique de mouse gera o convite", async () => {
+    await abrir({ convites: [gerado(CODIGO)] });
+
+    fireEvent.click(botaoGerar(), { detail: 1 });
+    await avancar();
+
+    expect(campo()).toHaveValue(CODIGO);
+  });
+
   it.each([2, 3])("o clique %iº de uma sequência rápida não gera outro", async (detail) => {
     const tela = await abrir({ convites: [gerado(CODIGO), gerado(OUTRO_CODIGO)] });
     await gerar();
@@ -456,6 +466,24 @@ describe("gerar convite: recarga e volta", () => {
 
     expect(tela.cargas()).toBe(2);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("o envio que falha com a página em erro avisa depois de 'Tentar de novo'", async () => {
+    const convite = atrasado();
+    await abrir({
+      convites: [convite.pedido],
+      abrirLobby: jaAberto,
+      cargas: [DONA, responde(500, {}), DONA],
+    });
+    await gerar();
+    await clicar("Abrir lobby");
+    convite.entregar(respostaJson(500, {}));
+    await avancar();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA_DA_PAGINA);
+
+    await clicar("Tentar de novo");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
   });
 
   it("a recarga que não responde desiste em 10 s, e 'Tentar de novo' devolve o código", async () => {
