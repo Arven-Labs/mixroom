@@ -107,10 +107,12 @@ function Detalhe({
 function Conteudo({
   communityId,
   aoTentarDeNovo,
+  aoMudar,
   convite,
 }: {
   communityId: string;
   aoTentarDeNovo: () => void;
+  aoMudar: () => void;
   convite: ReactNode;
 }) {
   const carregar = useCallback(
@@ -133,7 +135,7 @@ function Conteudo({
     <Detalhe
       communityId={communityId}
       comunidade={resultado.comunidade}
-      aoMudar={aoTentarDeNovo}
+      aoMudar={aoMudar}
       convite={convite}
     />
   );
@@ -143,10 +145,12 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   const [tentativa, setTentativa] = useState(0);
   const convite = useConvite(communityId, () => setTentativa((atual) => atual + 1));
   const { descartar } = convite;
-  // O aviso é do estado anterior da página; o código fica.
-  const recarregar = () => {
+  const recarregar = () => setTentativa((atual) => atual + 1);
+  // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo"
+  // não se limpa: o que houver chegou com a página em falha e ainda não apareceu.
+  const aoMudar = () => {
     convite.limparAviso();
-    setTentativa((atual) => atual + 1);
+    recarregar();
   };
 
   // O código não pode voltar com o "voltar": sai da tela antes de o navegador guardar a página
@@ -175,6 +179,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         key={tentativa}
         communityId={communityId}
         aoTentarDeNovo={recarregar}
+        aoMudar={aoMudar}
         convite={<GerarConvite {...convite} />}
       />
     </main>
