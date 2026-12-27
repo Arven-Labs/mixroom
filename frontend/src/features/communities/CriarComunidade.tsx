@@ -68,7 +68,6 @@ export function CriarComunidade({
 
     if (resultado.tipo === "ok") {
       // Antes de navegar: um 2º envio, ou o "voltar", criaria outra, e não há como apagar.
-      aoMudarNome("");
       window.location.assign(`/communities/${resultado.communityId}`);
     } else if (resultado.tipo === "sessao") {
       setSemSessao(true);
