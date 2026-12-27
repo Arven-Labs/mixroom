@@ -77,7 +77,6 @@ export function useResgate() {
       resultado = { tipo: "falha" };
     }
     // Quem aborta já deixou a tela como deve ficar.
-    if (controlador.signal.aborted) return;
     pedidoEmVoo.current = null;
     setEmVoo(false);
 
