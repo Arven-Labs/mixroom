@@ -188,6 +188,22 @@ describe("carregarComunidade", () => {
   const semLobby = json(200, []);
   const carregar = () => carregarComunidade(UUID_COMUNIDADE, sinal());
 
+  it("um só prazo de 10 s para os dois pedidos: passou, é falha", async () => {
+    vi.useFakeTimers();
+    const { sinais } = prepararFetchPreso();
+    let resultado: unknown = "pendente";
+
+    void carregar().then((valor) => {
+      resultado = valor;
+    });
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(resultado).toBe("pendente");
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(resultado).toEqual({ tipo: "falha" });
+    expect(sinais.map((aborto) => aborto.aborted)).toEqual([true, true]);
+  });
+
   it("junta detalhe e lobby", async () => {
     prepararRotas({
       [URL_DETALHE]: json(200, detalhe()),

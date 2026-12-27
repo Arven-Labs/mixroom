@@ -328,8 +328,16 @@ h2 {
   font: inherit;
 }
 
-.formulario .aviso {
+.formulario .aviso,
+.convite .aviso {
   margin-top: 0.75rem;
+}
+
+.convite__prazo,
+.convite__copiado {
+  margin: 0.75rem 0 0;
+  max-width: 34rem;
+  color: var(--tinta-suave);
 }
 
 @media (prefers-reduced-motion: reduce) {
