@@ -216,7 +216,6 @@ const RECUSAS_DO_CONVITE = new Map<string, ResultadoDeResgate>([
   ["409 community_full", { tipo: "cheia" }],
   ["409 banned", { tipo: "banido" }],
   ["409 community_limit_reached", { tipo: "no_limite" }],
-  ["429 throttled", { tipo: "muitas_tentativas" }],
   ["403 not_authenticated", { tipo: "sessao" }],
 ]);
 
