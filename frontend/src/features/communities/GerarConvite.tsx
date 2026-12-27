@@ -57,7 +57,6 @@ export function useConvite(communityId: string, aoMudar: () => void) {
     pedidoEmVoo.current?.abort();
     setCodigo(null);
     setAviso(null);
-    setEmVoo(false);
   }, []);
 
   const limparAviso = () => setAviso(null);
