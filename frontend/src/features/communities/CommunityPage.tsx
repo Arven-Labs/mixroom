@@ -68,7 +68,7 @@ function Detalhe({
 }) {
   // Só decide o que desenhar: quem autoriza o convite é o servidor.
   const souDona = comunidade.members.some(
-    (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
+    (membro) => membro.member_id === comunidade.member_id,
   );
   return (
     <>
