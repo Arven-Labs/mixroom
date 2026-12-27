@@ -5,6 +5,7 @@ import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { GerarConvite, useConvite } from "./GerarConvite";
+import { SairDaComunidade } from "./SairDaComunidade";
 import { useCarga } from "./useCarga";
 
 const AVISOS_DE_ABERTURA = {
@@ -100,6 +101,7 @@ function Detalhe({
           </li>
         ))}
       </ul>
+      {souDona ? null : <SairDaComunidade />}
     </>
   );
 }
