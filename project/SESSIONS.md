@@ -2,6 +2,19 @@
 
 Mais recente no topo.
 
+### 2026-12-27 — Sessão 36 ("Gerar convite" na página da comunidade, P-41 parcial, mixroom#633)
+
+- **Pedido:** "bora continuar" e "sim" para a fatia recomendada; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** a tela entrega só o código (sem link), com "Copiar código"; revogação em fatia própria; textos do prazo, do limite de 10 convites e do resultado da cópia. **Durante a revisão:** prazo de 10 s na carga da comunidade (**muda comportamento:** carga que leve mais de 10 s mostra a falha com "Tentar de novo"). Sobre o #606, o dono aprovou a recarga no "voltar" e o aviso do envio descartado antes do merge.
+- **Antes do plano (`arquiteto`):** o código, o aviso e o pedido moram na página, fora do que a recarga remonta; sessão vencida é aviso abaixo do botão, para não esconder um código já mostrado; a tela manda 10 usos e 7 dias no corpo.
+- **Aplicado da revisão, fora do plano, reversível:** código apagado já no `pagehide`; 2º clique de um clique duplo ignorado; `autoComplete="off"`; "Abrir lobby" recusado limpa o aviso antigo ("Tentar de novo" não).
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `7b51318` e nos deltas até `997c751`, sem achado crítico, alto ou médio aberto. Os baixos que ficaram são os limites do P-41.
+- **CI:** vermelho dos testes `32baa18` (run 52134394255), 43 falhas; passou só "a responsável vê o botão", porque o esqueleto o desenhava. `7b51318` verde. `1c8257d` (run 52137252148), 7 falhas. `82db095` verde. `a411684` (run 52140688396), 1 falha. `997c751` verde (run 52141116203, 418 testes de frontend). Testes novos que passaram de primeira nos deltas: botão com lobby aberto, código com `+`, 404 com a comunidade ainda lá, "voltar" apaga o aviso, clique de mouse (a prova deles são as mutações).
+- **Mutações:** 41 em PRs `mut/s36-*` (#634–#674) sobre `997c751`, todas derrubaram os testes previstos, sem sobrevivente; PRs fechados e branches apagadas.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, build de produção no `vite preview`, Chromium) em `997c751`: clique duplo real gera um convite; a cópia em `localhost` cola o mesmo código; o código não está em `localStorage`, `sessionStorage` nem na URL; continua após "Abrir lobby" recusado; some ao voltar do lobby; dá entrada a outra conta; membro comum não vê o botão; 11º convite mostra o texto do limite; 1280 e 375 px. Em `http` pelo IP da ponte do Docker, **com a API simulada no navegador**, a cópia mostra o aviso de copiar à mão. **O "voltar" não foi restaurado da memória** (`persisted=false`). Contêineres removidos.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; restauração real da memória; leitor de tela.
+- **Próximo:** "Entrar com convite" (`RedeemView`, `backend/apps/communities/views.py:185`), que dá uso ao código; depois listar e revogar convites; P-01, P-40.
+
 ### 2026-12-27 — Sessão 35 ("Criar comunidade" em "Minhas comunidades", P-41 parcial, mixroom#606)
 
 - **Pedido:** "segue com o \"Criar comunidade\""; plano aprovado. Produto da vez (anchor): nada.

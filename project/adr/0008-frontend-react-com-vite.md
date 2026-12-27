@@ -47,6 +47,11 @@
 ## Implementação (2026-12-27, Sessão 33, mixroom#576 — 6ª fatia do P-41)
 - Encerrar lobby (`POST /api/lobbies/<id>/close/`) na tela do lobby, para quem o abriu ou a dona; o papel vem do `role` do detalhe da comunidade e só decide o que desenhar (quem autoriza é o servidor). Confirmação em dois passos na própria tela. "Confirmar encerramento" cobre a borda de baixo de onde estava "Encerrar lobby", então ignora o clique com `detail > 1` (2º de um clique duplo); o jsdom não vê essa sobreposição, medida no Chromium. Limites no P-41.
 
+## Implementação (2026-12-27, Sessão 36, mixroom#633 — 9ª fatia do P-41)
+- "Gerar convite" na página da comunidade (`POST /api/communities/<uuid>/invites/`), para a responsável. O código só existe na memória da aba: o estado mora na página (`useConvite`), fora do trecho que a recarga remonta, e é apagado no `pagehide` e na restauração pelo "voltar". Não vai para URL, armazenamento nem log.
+- A carga da comunidade tem prazo de 10 s (decisão do dono), porque uma recarga presa esconderia um código que não volta. Limites no P-41.
+- A recarga no "voltar" e o aviso do envio descartado da 8ª fatia foram aprovados pelo dono antes do merge do #606.
+
 ## Implementação (2026-12-27, Sessão 35, mixroom#606 — 8ª fatia do P-41)
 - "Criar comunidade" em "Minhas comunidades" (`POST /api/communities/`). O helper de escrita com CSRF passou para `api/escrita.ts`, usado pelo lobby e pelas comunidades.
 - Comunidade não se apaga, então sem confirmação do servidor a tela recarrega a lista antes de a pessoa repetir; o nome e o aviso ficam no estado da página, fora do trecho remontado. A leitura da lista tem prazo de 10 s por ser essa a saída. A página restaurada pelo "voltar" (`pageshow` com `persisted`) também recarrega; esse caminho só tem prova por teste. Limites no P-41.
