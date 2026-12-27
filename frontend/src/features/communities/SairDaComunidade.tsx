@@ -58,7 +58,6 @@ export function useSaida(communityId: string) {
     // Quem aborta já deixou a tela como deve ficar.
     if (controlador.signal.aborted) return;
     pedidoEmVoo.current = null;
-    setEmVoo(false);
 
     // Substitui a entrada: o "voltar" não deve cair na comunidade que a pessoa deixou.
     if (resultado.tipo === "ok") window.location.replace("/");
