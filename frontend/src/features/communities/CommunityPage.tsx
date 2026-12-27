@@ -178,7 +178,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
       <Conteudo
         key={tentativa}
         communityId={communityId}
-        aoTentarDeNovo={recarregar}
+        aoTentarDeNovo={aoMudar}
         aoMudar={aoMudar}
         convite={<GerarConvite {...convite} />}
       />
