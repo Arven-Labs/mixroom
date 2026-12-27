@@ -97,7 +97,7 @@ export function SairDaComunidade({
               onClick={(evento) => {
                 // O 2º clique de um clique duplo em "Sair" poderia cair aqui. `detail` é 1 num
                 // clique e 0 pelo teclado.
-                if (evento.detail > 1) return;
+                if (evento.detail > 0) return;
                 setConfirmando(false);
                 void sair();
               }}
