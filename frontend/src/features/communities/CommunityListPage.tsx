@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { listarComunidades, type ResumoDeComunidade } from "../../api/communities";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 import { CriarComunidade, type AvisoDeCriacao } from "./CriarComunidade";
+import { EntrarComConvite } from "./EntrarComConvite";
 import { useCarga } from "./useCarga";
 
 function Lista({ comunidades }: { comunidades: ResumoDeComunidade[] }) {
@@ -73,13 +74,16 @@ export function CommunityListPage() {
         key={tentativa}
         aoTentarDeNovo={recarregar}
         formulario={
-          <CriarComunidade
-            nome={nome}
-            aoMudarNome={setNome}
-            aviso={aviso}
-            aoAvisar={setAviso}
-            aoRecarregar={recarregar}
-          />
+          <>
+            <CriarComunidade
+              nome={nome}
+              aoMudarNome={setNome}
+              aviso={aviso}
+              aoAvisar={setAviso}
+              aoRecarregar={recarregar}
+            />
+            <EntrarComConvite />
+          </>
         }
       />
     </main>
