@@ -43,3 +43,6 @@
 
 ## Implementação (2026-12-26, Sessão 32, mixroom#559 — 5ª fatia do P-41)
 - Abrir lobby (`POST /api/communities/<id>/lobbies/`) na página da comunidade, pela mesma escrita com token. Aqui o `id` da resposta é usado, só para navegar até `/lobbies/<id>`, e precisa ser UUID. 409 `lobby_already_open` e 404 recarregam a página em vez de mostrar erro. Limites no P-41.
+
+## Implementação (2026-12-27, Sessão 33, mixroom#576 — 6ª fatia do P-41)
+- Encerrar lobby (`POST /api/lobbies/<id>/close/`) na tela do lobby, para quem o abriu ou a dona; o papel vem do `role` do detalhe da comunidade e só decide o que desenhar (quem autoriza é o servidor). Confirmação em dois passos na própria tela. "Confirmar encerramento" cobre a borda de baixo de onde estava "Encerrar lobby", então ignora o clique com `detail > 1` (2º de um clique duplo); o jsdom não vê essa sobreposição, medida no Chromium. Limites no P-41.
