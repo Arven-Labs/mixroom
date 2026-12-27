@@ -149,7 +149,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo"
   // não se limpa: o que houver chegou com a página em falha e ainda não apareceu.
   const aoMudar = () => {
-    convite.limparAviso();
+    descartar();
     recarregar();
   };
 
