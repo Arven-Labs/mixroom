@@ -142,14 +142,18 @@ function Acoes({
         <div className="acoes">
           {confirmando ? (
             <>
-              {/* A frase ocupa o lugar do botão: um clique duplo não chega a confirmar. */}
               <p className="vazio acoes__frase">Encerrar apaga o lobby para todos.</p>
               <button
                 key="confirmar"
                 type="button"
                 className="botao"
                 disabled={desabilitado}
-                onClick={() => void agir("encerrar", (sinal) => encerrarLobby(lobbyId, sinal))}
+                onClick={(evento) => {
+                  // "Confirmar" cobre a borda de baixo do "Encerrar lobby": o 2º clique de um
+                  // clique duplo cairia aqui. `detail` é 1 num clique e 0 pelo teclado.
+                  if (evento.detail > 1) return;
+                  void agir("encerrar", (sinal) => encerrarLobby(lobbyId, sinal));
+                }}
               >
                 Confirmar encerramento
               </button>
