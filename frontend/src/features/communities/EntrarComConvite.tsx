@@ -38,7 +38,6 @@ export function useResgate() {
       pedidoEmVoo.current?.abort();
       flushSync(() => {
         setCodigo("");
-        setAviso(null);
       });
     };
     // Na página restaurada pelo "voltar", um pedido antigo ainda poderia navegar sozinho.
