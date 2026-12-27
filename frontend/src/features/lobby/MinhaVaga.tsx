@@ -173,7 +173,6 @@ function Acoes({
               className="botao"
               disabled={desabilitado}
               onClick={() => {
-                setSemConfirmacao(null);
                 setConfirmando(true);
               }}
             >
