@@ -144,13 +144,22 @@ async function criarQueFalha() {
   await avancar();
 }
 
-async function voltar(persisted: boolean) {
+async function mostrar(persisted: boolean) {
   const evento = new Event("pageshow");
   Object.defineProperty(evento, "persisted", { value: persisted });
   await act(async () => {
     window.dispatchEvent(evento);
     await vi.advanceTimersByTimeAsync(0);
   });
+}
+
+/** Como no navegador: a página é escondida ao sair e mostrada de novo pelo "voltar". */
+async function sairEVoltar() {
+  await act(async () => {
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  await mostrar(true);
 }
 
 function vemDepois(antes: HTMLElement, depois: HTMLElement) {
@@ -167,7 +176,9 @@ describe("entrar com convite: o formulário", () => {
     expect(campo()).toHaveAttribute("autocomplete", "off");
     expect(campo()).toHaveAttribute("autocapitalize", "off");
     expect(campo()).toHaveAttribute("spellcheck", "false");
+    expect(campo()).toHaveAttribute("autocorrect", "off");
     expect(campo()).not.toHaveAttribute("maxlength");
+    expect(campo()).not.toHaveAttribute("readonly");
   });
 
   it.each<[string, Pedido, string]>([
@@ -276,6 +287,29 @@ describe("entrar com convite: o envio", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("o aviso some quando o código muda", async () => {
+    await abrir({ resgates: [responde(409, { code: "invite_expired" })] });
+    await entrar();
+    expect(screen.getByRole("alert")).toHaveTextContent(VENCIDO);
+
+    digitar("outro");
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(campo()).toHaveValue("outro");
+  });
+
+  it("o campo não aceita edição enquanto envia, e volta a aceitar na resposta", async () => {
+    const resgate = atrasado();
+    await abrir({ resgates: [resgate.pedido] });
+
+    await entrar();
+    expect(campo()).toHaveAttribute("readonly");
+    resgate.entregar(respostaJson(409, { code: "invite_expired" }));
+    await avancar();
+
+    expect(campo()).not.toHaveAttribute("readonly");
+  });
+
   it("sair da tela com o pedido em voo aborta, e a resposta atrasada não navega", async () => {
     const resgate = atrasado();
     const tela = await abrir({ resgates: [resgate.pedido] });
@@ -311,6 +345,28 @@ describe("entrar com convite: a lista recarrega", () => {
     expect(tela.assign).toHaveBeenCalledExactlyOnceWith(`/communities/${UUID_ESCOLA}`);
   });
 
+  it("a recusa que chega com a lista carregando aparece quando ela carrega", async () => {
+    const resgate = atrasado();
+    const lista = atrasado();
+    await abrir({
+      resgates: [resgate.pedido],
+      criar: criarFalha,
+      listas: [uma, lista.pedido],
+    });
+    await entrar();
+    await criarQueFalha();
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
+    resgate.entregar(respostaJson(409, { code: "invite_expired" }));
+    await avancar();
+    semFormulario();
+
+    lista.entregar(respostaJson(200, pagina([])));
+    await avancar();
+
+    expect(screen.getByText(VENCIDO)).toBeInTheDocument();
+    expect(campo()).toHaveValue(CODIGO);
+  });
+
   it("a recusa que chega com a lista em falha aparece depois de 'Tentar de novo'", async () => {
     const resgate = atrasado();
     await abrir({
@@ -342,45 +398,55 @@ describe("entrar com convite: 'voltar' do navegador", () => {
     const tela = await abrir({ resgates: [ignora ? resgate.pedido : preso] });
     await entrar();
 
-    await voltar(true);
+    await sairEVoltar();
+    expect(campo()).toHaveValue("");
     resgate.entregar(respostaJson(200, comunidade));
     await avancar();
 
     expect(tela.posts()[0]?.[1]?.signal?.aborted).toBe(true);
     expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
-    expect(campo()).toHaveValue(CODIGO);
+    expect(campo()).not.toHaveAttribute("readonly");
+    digitar(CODIGO);
     expect(botao()).toBeEnabled();
     expect(tela.assign).not.toHaveBeenCalled();
   });
 
-  it("sem pedido em voo, não inventa aviso", async () => {
+  it("sair da página apaga o código e o aviso na hora, antes de o navegador guardá-la", async () => {
+    await abrir({ resgates: [responde(409, { code: "invite_expired" })] });
+    await entrar();
+    expect(campo()).toHaveValue(CODIGO);
+    expect(screen.getByRole("alert")).toHaveTextContent(VENCIDO);
+
+    // Sem `act` nem espera: o quadro guardado não pode ter o código.
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(campo()).toHaveValue("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await avancar();
+  });
+
+  it("sem pedido em voo, volta com o campo vazio e sem inventar aviso", async () => {
     const tela = await abrir();
     digitar(CODIGO);
 
-    await voltar(true);
+    await sairEVoltar();
 
     expect(tela.cargas()).toBe(2);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(campo()).toHaveValue(CODIGO);
-  });
-
-  it("depois de um envio já respondido, o aviso dele fica como está", async () => {
-    await abrir({ resgates: [responde(409, { code: "invite_expired" })] });
-    await entrar();
-
-    await voltar(true);
-
-    expect(screen.getByRole("alert")).toHaveTextContent(VENCIDO);
+    expect(campo()).toHaveValue("");
   });
 
   it("depois do sucesso, a página restaurada aceita outro código", async () => {
-    await abrir({ resgates: [entrou] });
+    const tela = await abrir({ resgates: [entrou] });
     await entrar();
+    expect(tela.assign).toHaveBeenCalledOnce();
+    expect(campo()).toHaveValue("");
 
-    await voltar(true);
+    await sairEVoltar();
     digitar(CODIGO);
 
     expect(botao()).toBeEnabled();
+    expect(campo()).not.toHaveAttribute("readonly");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -388,9 +454,10 @@ describe("entrar com convite: 'voltar' do navegador", () => {
     const tela = await abrir({ resgates: [preso] });
     await entrar();
 
-    await voltar(false);
+    await mostrar(false);
 
     expect(tela.posts()[0]?.[1]?.signal?.aborted).toBe(false);
     expect(botao()).toBeDisabled();
+    expect(campo()).toHaveValue(CODIGO);
   });
 });
