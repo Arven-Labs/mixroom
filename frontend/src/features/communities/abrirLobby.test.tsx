@@ -125,19 +125,22 @@ describe("abrir lobby", () => {
   });
 
   it("com o pedido em voo o botão fica desabilitado e não repete o POST", async () => {
-    const { posts } = await montar({ abrir: [preso] });
+    const { fetchFalso, posts } = await montar({ abrir: [preso] });
+    // O token é pedido já no clique; o POST só depois dele.
+    const tokens = () => fetchFalso.mock.calls.filter(([url]) => url === URL_CSRF);
 
     clicar();
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(botao()).toBeDisabled();
     clicar();
 
-    expect(posts()).toHaveLength(1);
+    expect(tokens()).toHaveLength(1);
   });
 
   it.each<[string, Pedido]>([
     ["sem id", responde(201, {})],
     ["id que é caminho", responde(201, { id: "../x" })],
+    ["UUID seguido de caminho", responde(201, { id: `${UUID_LOBBY_COM_LETRAS}/../x` })],
     ["id numérico", responde(201, { id: 5 })],
     ["corpo nulo", responde(201, null)],
     ["corpo que não é JSON", () => Promise.resolve(new Response("<html>", { status: 201 }))],
@@ -199,6 +202,7 @@ describe("abrir lobby", () => {
     clicar();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao()).toBeEnabled();
   });
 
   it.each<[string, Opcoes]>([
@@ -263,6 +267,26 @@ describe("abrir lobby", () => {
     unmount();
 
     expect(sinal?.aborted).toBe(true);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("resposta que chega depois de sair da tela não navega", async () => {
+    // Ignora o aborto, como um pedido cuja resposta já estava a caminho.
+    const tardia = adiado();
+    const { assign, posts, unmount } = await montar({ abrir: [tardia.pedido] });
+    clicar();
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    const resposta = respostaJson(201, lobby({ id: UUID_LOBBY_COM_LETRAS }));
+    const corpo = vi.spyOn(resposta, "json");
+
+    unmount();
+    tardia.resolver(resposta);
+    await waitFor(() => expect(corpo).toHaveBeenCalled());
+    await act(async () => {
+      await corpo.mock.results[0]?.value;
+      await new Promise((resolver) => setTimeout(resolver, 0));
+    });
+
     expect(assign).not.toHaveBeenCalled();
   });
 
