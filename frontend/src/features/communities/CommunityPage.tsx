@@ -17,7 +17,7 @@ function AbrirLobby({ communityId, aoMudar }: { communityId: string; aoMudar: ()
   const [aviso, setAviso] = useState<string | null>(null);
   const pedidoEmVoo = useRef<AbortController | null>(null);
 
-  useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+  useEffect(() => () => undefined, []);
 
   const abrir = async () => {
     const controlador = new AbortController();
