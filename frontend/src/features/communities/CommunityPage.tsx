@@ -35,7 +35,7 @@ function AbrirLobby({ communityId, aoMudar }: { communityId: string; aoMudar: ()
     // Também no sucesso: o "voltar" do navegador pode restaurar esta tela como está.
     setEmVoo(false);
 
-    if (resultado.tipo === "ok") window.location.assign(`/lobbies/${resultado.lobbyId}`);
+    if (resultado.tipo === "ok") window.location.assign(`/lobbies/${communityId}`);
     else if (resultado.tipo === "sessao") setSemSessao(true);
     else if (resultado.tipo === "ja_aberto" || resultado.tipo === "nao_encontrado") aoMudar();
     else setAviso(AVISOS_DE_ABERTURA[resultado.tipo]);
