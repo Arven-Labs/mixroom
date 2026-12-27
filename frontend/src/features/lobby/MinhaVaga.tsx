@@ -174,6 +174,7 @@ function Acoes({
               disabled={desabilitado}
               onClick={() => {
                 setSemConfirmacao(null);
+                void encerrarLobby(lobbyId, new AbortController().signal);
                 setConfirmando(true);
               }}
             >
