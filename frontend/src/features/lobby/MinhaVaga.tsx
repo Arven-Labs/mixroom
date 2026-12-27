@@ -35,7 +35,6 @@ type Pedido = "pronto" | "aguardando" | "entrar" | "sair" | "encerrar";
 /** O snapshot já não deixa nada a confirmar. Outra mudança minha não conta. */
 function atendido(pedido: Pedido, situacao: Situacao): boolean {
   // Nenhum snapshot atende: o lobby encerrado tira a tela inteira.
-  if (pedido === "encerrar") return false;
   const sentado = situacao === "pronto" || situacao === "aguardando";
   if (pedido === "entrar") return sentado || situacao === "cheio";
   if (pedido === "sair") return !sentado;
