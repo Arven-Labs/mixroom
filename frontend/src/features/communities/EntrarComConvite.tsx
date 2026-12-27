@@ -37,7 +37,6 @@ export function useResgate() {
     const aoSair = () => {
       pedidoEmVoo.current?.abort();
       flushSync(() => {
-        setCodigo("");
         setAviso(null);
       });
     };
