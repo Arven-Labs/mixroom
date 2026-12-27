@@ -4,7 +4,7 @@
 export const MAX_JOGADORES_NO_LOBBY = 10;
 
 /** Espelha `MIN_TO_SHUFFLE` de `rules.py`. */
-export const MIN_PARA_SORTEAR: number = 0;
+export const MIN_PARA_SORTEAR = 2;
 
 export interface AssentoDoLobby {
   member_id: string;
