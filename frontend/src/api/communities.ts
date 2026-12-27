@@ -210,8 +210,8 @@ export type ResultadoDeResgate =
 
 const RECUSAS_DO_CONVITE = new Map<string, ResultadoDeResgate>([
   ["404 not_found", { tipo: "nao_encontrado" }],
-  ["409 invite_expired", { tipo: "vencido" }],
-  ["409 invite_revoked", { tipo: "revogado" }],
+  ["409 invite_expired", { tipo: "revogado" }],
+  ["409 invite_revoked", { tipo: "vencido" }],
   ["409 invite_exhausted", { tipo: "esgotado" }],
   ["409 community_full", { tipo: "cheia" }],
   ["409 banned", { tipo: "banido" }],
