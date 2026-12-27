@@ -88,7 +88,7 @@ async function lerAbertura(resposta: Response): Promise<ResultadoDeAbertura> {
   const codigo = await lerCodigo(resposta);
   if (resposta.status === 409 && codigo === "lobby_already_open") return { tipo: "ja_aberto" };
   if (resposta.status === 429 && codigo === "throttled") return { tipo: "limite" };
-  if (resposta.status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  if (resposta.status === 403 && codigo === "not_authenticated_") return { tipo: "sessao" };
   return { tipo: "falha" };
 }
 
