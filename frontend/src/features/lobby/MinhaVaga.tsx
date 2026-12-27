@@ -161,6 +161,7 @@ function Acoes({
                 key="cancelar"
                 type="button"
                 className="botao"
+                disabled={desabilitado}
                 onClick={() => setConfirmando(false)}
               >
                 Cancelar
