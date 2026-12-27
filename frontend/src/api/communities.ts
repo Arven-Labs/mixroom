@@ -245,7 +245,7 @@ export type ResultadoDeSaida =
   | { tipo: "falha" };
 
 async function lerSaida(resposta: Response): Promise<ResultadoDeSaida> {
-  if (resposta.status === 204) return { tipo: "ok" };
+  if (resposta.ok) return { tipo: "ok" };
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
   // Já não ser membro é o que se pedia.
