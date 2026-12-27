@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { URL_DETALHE, URL_LOBBIES, detalhe } from "../../test/comunidades";
-import { MEMBRO_1, MEMBRO_3, UUID_COMUNIDADE, respostaJson } from "../../test/lobby";
+import { MEMBRO_1, MEMBRO_3, UUID_COMUNIDADE, lobby, respostaJson } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 import { DIAS_DO_CONVITE, MAX_CONVITES_ATIVOS, USOS_DO_CONVITE } from "./limites";
 
@@ -80,6 +80,8 @@ interface Opcoes {
   cargas?: Pedido[];
   csrf?: Pedido;
   abrirLobby?: Pedido;
+  /** Os lobbies abertos a cada carga; a última lista se repete. */
+  lobbies?: unknown[][];
 }
 
 async function avancar(ms = 0) {
@@ -94,6 +96,8 @@ async function abrir(opcoes: Opcoes = {}) {
   const convites = [...(opcoes.convites ?? [])];
   const cargas = [...(opcoes.cargas ?? [DONA])];
 
+  const lobbies = [...(opcoes.lobbies ?? [[]])];
+
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
     const metodo = init?.method;
@@ -102,7 +106,10 @@ async function abrir(opcoes: Opcoes = {}) {
       const carga = cargas.length > 1 ? cargas.shift() : cargas[0];
       return carga ? carga(init) : inesperado();
     }
-    if (url === URL_LOBBIES && metodo === "GET") return Promise.resolve(respostaJson(200, []));
+    if (url === URL_LOBBIES && metodo === "GET") {
+      const abertos = lobbies.length > 1 ? lobbies.shift() : lobbies[0];
+      return Promise.resolve(respostaJson(200, abertos));
+    }
     if (url === URL_LOBBIES) return opcoes.abrirLobby?.(init) ?? inesperado();
     if (url === URL_CSRF) return (opcoes.csrf ?? responde(200, { token: TOKEN }))(init);
     if (url === URL_CONVITES && metodo === "POST") return convites.shift()?.(init) ?? inesperado();
@@ -179,6 +186,12 @@ describe("gerar convite: quem vê", () => {
     expect(screen.queryByRole("button", { name: COPIAR })).toBeNull();
   });
 
+  it("a responsável também vê o botão com um lobby aberto", async () => {
+    await abrir({ lobbies: [[lobby()]] });
+
+    vemDepois(screen.getByRole("link", { name: "Ver lobby aberto" }), botaoGerar());
+  });
+
   it("membro comum não vê o botão", async () => {
     await abrir({ cargas: [MEMBRO] });
 
@@ -233,6 +246,7 @@ describe("gerar convite: o envio", () => {
     ["código longo", { convites: [gerado("a".repeat(23))] }, FALHA],
     ["código com espaço", { convites: [gerado(`${"a".repeat(21)} `)] }, FALHA],
     ["código que não é texto", { convites: [responde(201, { invite_code: 1 })] }, FALHA],
+    ["código com +", { convites: [gerado(`${"a".repeat(21)}+`)] }, FALHA],
     ["sem token", { csrf: responde(500, {}) }, FALHA],
   ])("falha (%s): o texto próprio abaixo do botão e nenhum código", async (_caso, opcoes, texto) => {
     const tela = await abrir(opcoes);
@@ -266,6 +280,26 @@ describe("gerar convite: o envio", () => {
 
     expect(screen.getByText(NAO_ENCONTRADA)).toBeInTheDocument();
     expect(tela.cargas()).toBe(2);
+  });
+
+  it("404 com a comunidade ainda lá: recarrega e o botão volta", async () => {
+    const tela = await abrir({ convites: [responde(404, { code: "not_found" })] });
+
+    await gerar();
+
+    expect(tela.cargas()).toBe(2);
+    expect(botaoGerar()).toBeEnabled();
+  });
+
+  it.each([2, 3])("o clique %iº de uma sequência rápida não gera outro", async (detail) => {
+    const tela = await abrir({ convites: [gerado(CODIGO), gerado(OUTRO_CODIGO)] });
+    await gerar();
+
+    fireEvent.click(botaoGerar(), { detail });
+    await avancar();
+
+    expect(tela.posts()).toHaveLength(1);
+    expect(campo()).toHaveValue(CODIGO);
   });
 
   it("gerar outro troca o código só quando o novo chega", async () => {
@@ -325,6 +359,16 @@ describe("gerar convite: copiar", () => {
     await abrir({ convites });
     await gerar();
   }
+
+  it("o campo seleciona o código ao receber o foco, sem histórico do navegador", async () => {
+    await comCodigo();
+    const elemento = campo() as HTMLInputElement;
+    expect(elemento).toHaveAttribute("autocomplete", "off");
+
+    fireEvent.focus(elemento);
+
+    expect([elemento.selectionStart, elemento.selectionEnd]).toEqual([0, CODIGO.length]);
+  });
 
   it("copia o código e confirma", async () => {
     const writeText = vi.fn(() => Promise.resolve());
@@ -388,14 +432,69 @@ describe("gerar convite: recarga e volta", () => {
   const jaAberto = responde(409, { code: "lobby_already_open" });
 
   it("o código continua quando 'Abrir lobby' recarrega a página", async () => {
-    const tela = await abrir({ convites: [gerado(CODIGO)], abrirLobby: jaAberto });
+    const tela = await abrir({
+      convites: [gerado(CODIGO)],
+      abrirLobby: jaAberto,
+      lobbies: [[], [lobby()]],
+    });
     await gerar();
     expect(campo()).toHaveValue(CODIGO);
 
     await clicar("Abrir lobby");
 
     expect(tela.cargas()).toBe(2);
+    expect(screen.getByRole("link", { name: "Ver lobby aberto" })).toBeInTheDocument();
     expect(campo()).toHaveValue(CODIGO);
+  });
+
+  it("a recarga apaga o aviso do envio anterior", async () => {
+    const tela = await abrir({ convites: [responde(500, {})], abrirLobby: jaAberto });
+    await gerar();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await clicar("Abrir lobby");
+
+    expect(tela.cargas()).toBe(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a recarga que não responde desiste em 10 s, e 'Tentar de novo' devolve o código", async () => {
+    await abrir({
+      convites: [gerado(CODIGO)],
+      abrirLobby: jaAberto,
+      cargas: [DONA, preso, DONA],
+    });
+    await gerar();
+    await clicar("Abrir lobby");
+    await avancar(10_000);
+    expect(screen.getByText(FALHA_DA_PAGINA)).toBeInTheDocument();
+
+    await clicar("Tentar de novo");
+
+    expect(campo()).toHaveValue(CODIGO);
+  });
+
+  it("ao sair da página o código some na hora, antes de o navegador guardá-la", async () => {
+    const tela = await abrir({ convites: [gerado(CODIGO), preso] });
+    await gerar();
+    await gerar();
+    expect(campo()).toHaveValue(CODIGO);
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    semCampo();
+    expect(tela.posts()[1]?.[1]?.signal?.aborted).toBe(true);
+    await avancar();
+  });
+
+  it("o 'voltar' apaga também o aviso", async () => {
+    await abrir({ convites: [responde(500, {})] });
+    await gerar();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await voltar(true);
+
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("a recarga falha e 'Tentar de novo' devolve o código", async () => {
