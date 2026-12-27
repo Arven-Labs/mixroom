@@ -345,6 +345,35 @@ describe("criar comunidade: o envio", () => {
     expect(tela.cargas()).toBe(1);
   });
 
+  it.each<[string, boolean]>([
+    ["o pedido rejeita no aborto", false],
+    ["o 201 chega depois do aborto", true],
+  ])("página restaurada com o envio em voo (%s): avisa em vez de calar", async (_caso, ignora) => {
+    let responder: (resposta: Response) => void = () => undefined;
+    const atrasada: Pedido = () =>
+      new Promise<Response>((resolver) => {
+        responder = resolver;
+      });
+    const tela = await abrir({ criar: [ignora ? atrasada : preso] });
+    await criar();
+    const evento = new Event("pageshow");
+    Object.defineProperty(evento, "persisted", { value: true });
+
+    await act(async () => {
+      window.dispatchEvent(evento);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    responder(respostaJson(201, resumo(UUID_ESCOLA, "Escola nova")));
+    await avancar();
+
+    expect(tela.posts()[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(campo()).toHaveValue("Escola nova");
+    expect(botao()).toBeEnabled();
+    expect(tela.cargas()).toBe(2);
+    expect(tela.assign).not.toHaveBeenCalled();
+  });
+
   it("sair da tela com o pedido em voo aborta, e a resposta atrasada não navega", async () => {
     let responder: (resposta: Response) => void = () => undefined;
     // Ignora o aborto, como um 201 que já vinha a caminho.
