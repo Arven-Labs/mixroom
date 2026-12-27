@@ -184,7 +184,6 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   // não se limpa: o que houver chegou com a página em falha e ainda não apareceu.
   const aoMudar = () => {
     convite.limparAviso();
-    saida.limparAviso();
     recarregar();
   };
 
