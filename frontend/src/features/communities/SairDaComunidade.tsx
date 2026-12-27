@@ -61,7 +61,7 @@ export function useSaida(communityId: string) {
     setEmVoo(false);
 
     // Substitui a entrada: o "voltar" não deve cair na comunidade que a pessoa deixou.
-    if (resultado.tipo === "ok") window.location.replace("/");
+    if (resultado.tipo === "ok") window.location.assign("/");
     else setAviso(resultado.tipo);
   };
 
