@@ -139,7 +139,7 @@ function Acoes({
         ) : null}
         {situacao === "cheio" ? <p className="vazio">Lobby cheio.</p> : null}
       </div>
-      {mando ? (
+      {lobby.created_by === memberId || (mando && lobby.seats.length > 99) ? (
         <div className="acoes">
           <button
             type="button"
