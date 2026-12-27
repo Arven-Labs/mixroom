@@ -289,8 +289,8 @@ h2 {
   flex-basis: 100%;
 }
 
-.aviso + .acoes {
-  margin-top: 0.75rem;
+.acoes + .aviso {
+  margin-bottom: 1rem;
 }
 
 .botao:disabled {

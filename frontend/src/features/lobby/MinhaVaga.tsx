@@ -96,9 +96,6 @@ function Acoes({
 
   return (
     <>
-      {semConfirmacao !== null ? (
-        <Aviso texto="Não foi possível confirmar. Tente de novo." />
-      ) : null}
       <div className="acoes">
         {sentado ? (
           <>
@@ -200,6 +197,10 @@ function Acoes({
             </button>
           )}
         </div>
+      ) : null}
+      {/* Abaixo dos botões: acima, o aviso os empurraria e o clique repetido cairia em outro. */}
+      {semConfirmacao !== null ? (
+        <Aviso texto="Não foi possível confirmar. Tente de novo." />
       ) : null}
     </>
   );
