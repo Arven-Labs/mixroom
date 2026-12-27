@@ -38,7 +38,6 @@ function AbrirLobby({
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
-    aoEnviar(true);
     setAviso(null);
 
     let resultado: ResultadoDeAbertura;
