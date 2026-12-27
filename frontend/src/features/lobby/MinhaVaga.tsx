@@ -92,7 +92,7 @@ function Acoes({
   const desabilitado = emVoo || !conectado;
   const sentado = situacao === "pronto" || situacao === "aguardando";
   const mando = dono || lobby.created_by === memberId;
-  const faltaGente = lobby.seats.length < MIN_PARA_SORTEAR;
+  const faltaGente = sentado && lobby.seats.length < MIN_PARA_SORTEAR;
 
   return (
     <>
