@@ -12,7 +12,7 @@ type Recusa = { tipo: "sessao" } | { tipo: "falha" };
 
 async function recusa(resposta: Response): Promise<Recusa> {
   const codigo = await lerCodigo(resposta);
-  if (resposta.status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  if (resposta.status === 403 && codigo === "not_authenticated_") return { tipo: "sessao" };
   return { tipo: "falha" };
 }
 
