@@ -146,7 +146,7 @@ async function lerCriacao(resposta: Response): Promise<ResultadoDeCriacao> {
   const { status } = resposta;
   if (status === 400 && codigo === "invalid_request") return { tipo: "nome_recusado" };
   if (status === 409 && codigo === "community_limit_reached") return { tipo: "no_limite" };
-  if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
+  if (status === 429) return { tipo: "muitas_tentativas" };
   if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
   return { tipo: "falha" };
 }
