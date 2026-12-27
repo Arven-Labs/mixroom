@@ -138,7 +138,7 @@ function Acoes({
         ) : null}
         {situacao === "cheio" ? <p className="vazio">Lobby cheio.</p> : null}
       </div>
-      {dono || lobby.created_by === memberId ? (
+      {lobby.created_by === memberId || (dono && lobby.seats.length > 99) ? (
         <div className="acoes">
           {confirmando ? (
             <>
