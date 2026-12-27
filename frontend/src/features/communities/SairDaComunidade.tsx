@@ -118,7 +118,7 @@ export function SairDaComunidade({
             key="sair"
             type="button"
             className="botao"
-            disabled={emVoo || bloqueado}
+            disabled={bloqueado || (emVoo && bloqueado)}
             onClick={() => {
               limparAviso();
               setConfirmando(true);
