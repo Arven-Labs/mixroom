@@ -84,7 +84,7 @@ export function useResgate() {
     if (resultado.tipo === "ok") {
       // Antes de navegar: o "voltar" não deve reencontrar o código.
       setCodigo("");
-      window.location.assign(`/communities/${resultado.communityId}`);
+      window.location.assign(`/communities/${resultado.communityId}/`);
     } else {
       setAviso(resultado.tipo);
     }
