@@ -61,7 +61,6 @@ export function CriarComunidade({
       return;
     }
     if (controlador.signal.aborted) {
-      aoAvisar("falha");
       return;
     }
     setEmVoo(false);
