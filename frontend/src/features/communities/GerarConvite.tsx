@@ -103,7 +103,6 @@ export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof 
             id="codigo-do-convite"
             className="formulario__campo"
             readOnly
-            autoComplete="off"
             value={codigo}
             onFocus={(evento) => evento.target.select()}
           />
