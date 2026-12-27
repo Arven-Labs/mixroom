@@ -2,6 +2,19 @@
 
 Mais recente no topo.
 
+### 2026-12-27 — Sessão 37 ("Entrar com convite" em "Minhas comunidades", P-41 parcial, mixroom#675)
+
+- **Pedido:** "bora continaur"; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** só o código, sem link; um texto para cada recusa. **Durante a revisão:** o aviso some quando o código muda e o campo fica somente leitura em voo; sair da página apaga o código e o aviso (o plano dizia "código mantido", o que passa a valer só com a pessoa na página).
+- **Antes do plano (`arquiteto`):** o estado mora na página (`useResgate`), fora do que a recarga da lista remonta; "voltar" com o envio em voo aborta e avisa.
+- **Aplicado da revisão, fora do plano, reversível:** o envio é abortado já no `pagehide`, para uma resposta que chegue antes do "voltar" não mostrar recusa sob campo vazio nem navegar.
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `4fd8f1e` e nos deltas até `db8bd8b`, sem achado crítico, alto ou médio aberto. Os 2 achados importantes do revisor foram resolvidos.
+- **CI:** vermelho `2fa2c0b` (run 52155073377), 36 de 40 falharam; os 4 que passaram: três "não aparece com a lista em..." e "depois do sucesso, a página restaurada aceita outro código" (reforçado depois). `e54cfaf` não compilou (o componente ficou fora do commit) e não conta. `4fd8f1e` verde. `4c455bf` (run 52161729506), 6 falhas; `b342c3d` verde; `413c71d` (run 52162694043), 2 falhas; `db8bd8b` verde (run 52162972676, 463 testes de frontend). Testes novos que passaram de primeira: recusa com a lista carregando e `autocorrect`.
+- **Mutações:** 32 em PRs `mut/s37-*` (#676–#707) sobre `db8bd8b`, todas derrubaram os testes previstos, sem sobrevivente; a `m21` derrubou também 2 testes de "Criar comunidade" (o aviso inventado cria um segundo alerta). O `abort()` do `pageshow` ficou redundante com o do `pagehide` e não foi mutado. PRs fechados e branches apagadas.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, build de produção no `vite preview`, Chromium com bfcache não desligado) em `db8bd8b`: vencido, revogado, esgotado, banido, inexistente e código curto mostram o texto de cada um; editar apaga o aviso; em voo o campo fica somente leitura; colado com espaços, pelo Enter, entra na comunidade; o código não aparece em URL pedida, `localStorage` nem `sessionStorage`; 1280 e 375 px. **O "voltar" não foi restaurado da memória** (`persisted=false`): o campo voltou vazio por carga nova. Contêineres removidos.
+- **Não verificado:** restauração real da memória; produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; leitor de tela; limite de 20 comunidades, comunidade cheia e 429 no navegador (só em teste).
+- **Próximo:** listar e revogar convites (`backend/apps/communities/views.py`, `InviteView`, não lida nesta sessão); sair de comunidade; P-01, P-40.
+
 ### 2026-12-27 — Sessão 36 ("Gerar convite" na página da comunidade, P-41 parcial, mixroom#633)
 
 - **Pedido:** "bora continuar" e "sim" para a fatia recomendada; plano aprovado. Produto da vez (anchor): nada.
