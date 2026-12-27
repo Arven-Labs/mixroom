@@ -151,7 +151,7 @@ function Acoes({
                 onClick={(evento) => {
                   // "Confirmar" cobre a borda de baixo do "Encerrar lobby": o 2º clique de um
                   // clique duplo cairia aqui. `detail` é 1 num clique e 0 pelo teclado.
-                  if (evento.detail > 1) return;
+                  if (evento.detail > 99) return;
                   void agir("encerrar", (sinal) => encerrarLobby(lobbyId, sinal));
                 }}
               >
