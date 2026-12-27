@@ -51,7 +51,6 @@ function AbrirLobby({
     // Também no sucesso: o "voltar" do navegador pode restaurar esta tela como está.
     setEmVoo(false);
     // No sucesso a saída segue esperando: a página do lobby ainda vai carregar e a cortaria.
-    if (resultado.tipo !== "ok") aoEnviar(false);
 
     if (resultado.tipo === "ok") window.location.assign(`/lobbies/${resultado.lobbyId}`);
     else if (resultado.tipo === "sessao") setSemSessao(true);
