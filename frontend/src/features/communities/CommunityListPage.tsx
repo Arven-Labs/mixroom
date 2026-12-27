@@ -76,6 +76,7 @@ export function CommunityListPage() {
         aoTentarDeNovo={recarregar}
         formulario={
           <>
+            <EntrarComConvite resgate={resgate} />
             <CriarComunidade
               nome={nome}
               aoMudarNome={setNome}
@@ -83,7 +84,6 @@ export function CommunityListPage() {
               aoAvisar={setAviso}
               aoRecarregar={recarregar}
             />
-            <EntrarComConvite resgate={resgate} />
           </>
         }
       />
