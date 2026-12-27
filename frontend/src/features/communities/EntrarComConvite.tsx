@@ -60,7 +60,7 @@ export function useResgate() {
   }, []);
 
   const limpo = codigo.trim();
-  const bloqueado = emVoo || limpo === "";
+  const bloqueado = limpo === "";
 
   const enviar = async () => {
     // O botão apagado não basta: o formulário também pode ser enviado pelo teclado.
