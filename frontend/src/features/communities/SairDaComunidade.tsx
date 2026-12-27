@@ -8,7 +8,7 @@ type AvisoDeSaida = Exclude<ResultadoDeSaida["tipo"], "ok">;
 const AVISOS: Record<AvisoDeSaida, string> = {
   muitas_tentativas: MUITAS_TENTATIVAS,
   sessao: SESSAO_INATIVA,
-  falha: "Não foi possível confirmar. Tente de novo.",
+  falha: "Não foi possível confirmar.",
 };
 
 /**
