@@ -152,7 +152,7 @@ async function lerCriacao(resposta: Response): Promise<ResultadoDeCriacao> {
 }
 
 export function criarComunidade(nome: string, signal: AbortSignal): Promise<ResultadoDeCriacao> {
-  return escrever("/api/communities/", "POST", { name: nome }, signal, lerCriacao);
+  return escrever("/api/communities/", "POST", { nome }, signal, lerCriacao);
 }
 
 export type ResultadoMeuMembro =
