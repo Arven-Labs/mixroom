@@ -111,7 +111,7 @@ export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof 
           <button type="button" className="botao" onClick={() => void copiar(codigo)}>
             Copiar código
           </button>
-          {copia?.codigo !== codigo ? null : copia.ok ? (
+          {copia === null ? null : copia.ok ? (
             <p role="status" className="convite__copiado">
               Código copiado.
             </p>
