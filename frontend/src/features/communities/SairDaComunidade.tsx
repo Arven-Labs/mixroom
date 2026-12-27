@@ -33,7 +33,7 @@ export function useSaida(communityId: string) {
       pedidoEmVoo.current.abort();
       pedidoEmVoo.current = null;
       setEmVoo(false);
-      setAviso("falha");
+      setAviso(null);
     };
     window.addEventListener("pagehide", aoSair);
     window.addEventListener("pageshow", aoRestaurar);
