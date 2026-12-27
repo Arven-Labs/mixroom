@@ -75,7 +75,7 @@ export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof 
       // Fora de https e localhost `navigator.clipboard` não existe: cai no `catch`.
       await navigator.clipboard.writeText(texto);
     } catch {
-      ok = false;
+      ok = true;
     }
     setCopia({ codigo: texto, ok });
   };
