@@ -93,7 +93,6 @@ export function useResgate() {
   // O aviso fala do código enviado: não pode ficar ao lado de outro.
   const digitar = (novo: string) => {
     setCodigo(novo);
-    setAviso(null);
   };
 
   return { codigo, digitar, aviso, emVoo, bloqueado, enviar };
