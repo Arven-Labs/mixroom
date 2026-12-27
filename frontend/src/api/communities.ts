@@ -234,7 +234,7 @@ async function lerResgate(resposta: Response): Promise<ResultadoDeResgate> {
 
 /** O código vai só no corpo do pedido: nunca na URL. */
 export function entrarComConvite(codigo: string, signal: AbortSignal): Promise<ResultadoDeResgate> {
-  return escrever("/api/invites/redeem/", "POST", { invite_code: codigo }, signal, lerResgate);
+  return escrever("/api/invites/redeem/", "POST", { code: codigo }, signal, lerResgate);
 }
 
 export type ResultadoMeuMembro =
