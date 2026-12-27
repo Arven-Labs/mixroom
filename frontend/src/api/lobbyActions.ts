@@ -52,7 +52,6 @@ function escrever<T>(
         headers: {
           Accept: "application/json",
           ...(corpo === null ? {} : { "Content-Type": "application/json" }),
-          "X-CSRFToken": token,
         },
         ...(corpo === null ? {} : { body: JSON.stringify(corpo) }),
         credentials: "same-origin",
