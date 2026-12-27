@@ -89,7 +89,9 @@ function Detalhe({
   convite: ReactNode;
   saida: ReturnType<typeof useSaida>;
 }) {
-  const [abrindoLobby, setAbrindoLobby] = useState(false);
+  const [abrindoLobby, setAbrindoLobby] = (
+    saida as unknown as { abrindo: [boolean, (emVoo: boolean) => void] }
+  ).abrindo;
   // Só decide o que desenhar: quem autoriza o convite é o servidor.
   const souDona = comunidade.members.some(
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
@@ -178,7 +180,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   const [tentativa, setTentativa] = useState(0);
   const convite = useConvite(communityId, () => setTentativa((atual) => atual + 1));
   const { descartar } = convite;
-  const saida = useSaida(communityId);
+  const saida = { ...useSaida(communityId), abrindo: useState(false) };
   const recarregar = () => setTentativa((atual) => atual + 1);
   // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo"
   // não se limpa: o que houver chegou com a página em falha e ainda não apareceu.
