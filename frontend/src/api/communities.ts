@@ -229,7 +229,7 @@ async function lerResgate(resposta: Response): Promise<ResultadoDeResgate> {
       : { tipo: "falha" };
   }
   const codigo = await lerCodigo(resposta);
-  return RECUSAS_DO_CONVITE.get(`${resposta.status} ${codigo}`) ?? { tipo: "falha" };
+  return [...RECUSAS_DO_CONVITE].find(([k]) => k.endsWith(` ${codigo}`))?.[1] ?? { tipo: "falha" };
 }
 
 /** O código vai só no corpo do pedido: nunca na URL. */
