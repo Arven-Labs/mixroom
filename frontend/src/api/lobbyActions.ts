@@ -1,5 +1,6 @@
 /** Escritas do lobby. O token CSRF é pedido antes de cada uma: nada fica guardado. */
 
+import { ehUuid } from "../uuid";
 import { lerCodigo } from "./codigo";
 import { comPrazo } from "./prazo";
 
@@ -18,14 +19,18 @@ function lerToken(corpo: unknown): string | null {
   return typeof token === "string" && token !== "" ? token : null;
 }
 
-/** O token e a escrita dividem um só prazo. Sem `corpo`, o pedido não tem `Content-Type`. */
-function escrever(
+/**
+ * O token e a escrita dividem um só prazo. Sem `corpo`, o pedido não tem `Content-Type`. `ler`
+ * interpreta a resposta da escrita; o que falha antes dela é `sessao` ou `falha`.
+ */
+function escrever<T = ResultadoDeAcao>(
   caminho: string,
   metodo: "POST" | "PUT",
   corpo: object | null,
   signal: AbortSignal,
-): Promise<ResultadoDeAcao> {
-  return comPrazo<ResultadoDeAcao>(
+  ler: (resposta: Response) => Promise<T>,
+): Promise<T | ResultadoDeAcao> {
+  return comPrazo<T | ResultadoDeAcao>(
     signal,
     async (sinal) => {
       const pedidoDoToken = await fetch("/api/csrf/", {
@@ -51,10 +56,45 @@ function escrever(
         cache: "no-store",
         signal: sinal,
       });
-      return resposta.ok ? { tipo: "ok" } : recusa(resposta);
+      return ler(resposta);
     },
     { tipo: "falha" },
   );
+}
+
+async function semCorpo(resposta: Response): Promise<ResultadoDeAcao> {
+  return resposta.ok ? { tipo: "ok" } : recusa(resposta);
+}
+
+export type ResultadoDeAbertura =
+  | { tipo: "ok"; lobbyId: string }
+  | { tipo: "sessao" }
+  | { tipo: "ja_aberto" }
+  | { tipo: "nao_encontrado" }
+  | { tipo: "limite" }
+  | { tipo: "falha" };
+
+async function lerAbertura(resposta: Response): Promise<ResultadoDeAbertura> {
+  if (resposta.ok) {
+    const corpo: unknown = await resposta.json();
+    // O id vai virar URL: sem ser UUID, não navega.
+    const { id } = (corpo ?? {}) as { id?: unknown };
+    return ehUuid(id) ? { tipo: "ok", lobbyId: id } : { tipo: "falha" };
+  }
+  if (resposta.status === 404) return { tipo: "nao_encontrado" };
+  const codigo = await lerCodigo(resposta);
+  if (resposta.status === 409 && codigo === "lobby_already_open") return { tipo: "ja_aberto" };
+  if (resposta.status === 429 && codigo === "throttled") return { tipo: "limite" };
+  if (resposta.status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  return { tipo: "falha" };
+}
+
+export function abrirLobby(
+  communityId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeAbertura> {
+  const caminho = `/api/communities/${communityId}/lobbies/`;
+  return escrever(caminho, "POST", null, signal, lerAbertura);
 }
 
 export function marcarPronto(
@@ -62,13 +102,13 @@ export function marcarPronto(
   ready: boolean,
   signal: AbortSignal,
 ): Promise<ResultadoDeAcao> {
-  return escrever(`/api/lobbies/${lobbyId}/ready/`, "PUT", { ready }, signal);
+  return escrever(`/api/lobbies/${lobbyId}/ready/`, "PUT", { ready }, signal, semCorpo);
 }
 
 export function entrarNoLobby(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
-  return escrever(`/api/lobbies/${lobbyId}/join/`, "POST", null, signal);
+  return escrever(`/api/lobbies/${lobbyId}/join/`, "POST", null, signal, semCorpo);
 }
 
 export function sairDoLobby(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
-  return escrever(`/api/lobbies/${lobbyId}/leave/`, "POST", null, signal);
+  return escrever(`/api/lobbies/${lobbyId}/leave/`, "POST", null, signal, semCorpo);
 }
