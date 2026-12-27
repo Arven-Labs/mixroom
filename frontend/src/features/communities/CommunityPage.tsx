@@ -117,6 +117,7 @@ function Detalhe({
         </>
       )}
       {souDona ? convite : null}
+      {souDona ? null : <SairDaComunidade {...saida} bloqueado={abrindoLobby} />}
       <h2>Membros</h2>
       <ul className="lista">
         {comunidade.members.map((membro, indice) => (
@@ -129,7 +130,6 @@ function Detalhe({
           </li>
         ))}
       </ul>
-      {souDona ? null : <SairDaComunidade {...saida} bloqueado={abrindoLobby} />}
     </>
   );
 }
