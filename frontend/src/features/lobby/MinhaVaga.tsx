@@ -8,11 +8,12 @@ import {
   entrarNoLobby,
   marcarPronto,
   sairDoLobby,
+  sortearTimes,
   type ResultadoDeAcao,
 } from "../../api/lobbyActions";
 import { Aviso, SESSAO_INATIVA } from "../communities/Avisos";
 import { useCarga } from "../communities/useCarga";
-import { MAX_JOGADORES_NO_LOBBY, type Lobby } from "./tipos";
+import { MAX_JOGADORES_NO_LOBBY, MIN_PARA_SORTEAR, type Lobby } from "./tipos";
 
 interface Props {
   lobbyId: string;
@@ -29,13 +30,14 @@ function situacaoDe(lobby: Lobby, memberId: string): Situacao {
   return lobby.seats.length >= MAX_JOGADORES_NO_LOBBY ? "cheio" : "fora";
 }
 
-/** O que um clique pede: os dois valores do meu "pronto", entrar, sair ou encerrar. */
-type Pedido = "pronto" | "aguardando" | "entrar" | "sair" | "encerrar";
+/** O que um clique pede: os dois valores do meu "pronto", entrar, sair, sortear ou encerrar. */
+type Pedido = "pronto" | "aguardando" | "entrar" | "sair" | "sortear" | "encerrar";
 
 /** O snapshot já não deixa nada a confirmar. Outra mudança minha não conta. */
 function atendido(pedido: Pedido, situacao: Situacao): boolean {
-  // Nenhum snapshot atende: o lobby encerrado tira a tela inteira.
-  if (pedido === "encerrar") return false;
+  // Nenhum snapshot atende: o lobby encerrado tira a tela inteira, e times novos não provam
+  // que foi o meu sorteio.
+  if (pedido === "encerrar" || pedido === "sortear") return false;
   const sentado = situacao === "pronto" || situacao === "aguardando";
   if (pedido === "entrar") return sentado || situacao === "cheio";
   if (pedido === "sair") return !sentado;
@@ -89,12 +91,11 @@ function Acoes({
 
   const desabilitado = emVoo || !conectado;
   const sentado = situacao === "pronto" || situacao === "aguardando";
+  const mando = dono || lobby.created_by === memberId;
+  const faltaGente = lobby.seats.length < MIN_PARA_SORTEAR;
 
   return (
     <>
-      {semConfirmacao !== null ? (
-        <Aviso texto="Não foi possível confirmar. Tente de novo." />
-      ) : null}
       <div className="acoes">
         {sentado ? (
           <>
@@ -138,7 +139,22 @@ function Acoes({
         ) : null}
         {situacao === "cheio" ? <p className="vazio">Lobby cheio.</p> : null}
       </div>
-      {dono || lobby.created_by === memberId ? (
+      {mando ? (
+        <div className="acoes">
+          <button
+            type="button"
+            className="botao"
+            disabled={desabilitado || faltaGente}
+            onClick={() => void agir("sortear", (sinal) => sortearTimes(lobbyId, sinal))}
+          >
+            Sortear times
+          </button>
+          {faltaGente ? (
+            <p className="vazio">O sorteio precisa de {MIN_PARA_SORTEAR} jogadores.</p>
+          ) : null}
+        </div>
+      ) : null}
+      {mando ? (
         <div className="acoes">
           {confirmando ? (
             <>
@@ -181,6 +197,10 @@ function Acoes({
             </button>
           )}
         </div>
+      ) : null}
+      {/* Abaixo dos botões: acima, o aviso os empurraria e o clique repetido cairia em outro. */}
+      {semConfirmacao !== null ? (
+        <Aviso texto="Não foi possível confirmar. Tente de novo." />
       ) : null}
     </>
   );
