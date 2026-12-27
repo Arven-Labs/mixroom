@@ -56,7 +56,6 @@ export function useConvite(communityId: string, aoMudar: () => void) {
   const descartar = useCallback(() => {
     pedidoEmVoo.current?.abort();
     setCodigo(null);
-    setAviso(null);
     setEmVoo(false);
   }, []);
 
