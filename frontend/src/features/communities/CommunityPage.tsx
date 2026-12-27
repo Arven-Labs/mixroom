@@ -162,7 +162,6 @@ export function CommunityPage({ communityId }: { communityId: string }) {
       descartar();
       setTentativa((atual) => atual + 1);
     };
-    window.addEventListener("pagehide", aoSair);
     window.addEventListener("pageshow", aoMostrar);
     return () => {
       window.removeEventListener("pagehide", aoSair);
