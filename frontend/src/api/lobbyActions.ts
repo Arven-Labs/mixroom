@@ -84,7 +84,7 @@ async function lerAbertura(resposta: Response): Promise<ResultadoDeAbertura> {
     const { id } = (corpo ?? {}) as { id?: unknown };
     return ehUuid(id) ? { tipo: "ok", lobbyId: id } : { tipo: "falha" };
   }
-  if (resposta.status === 404) return { tipo: "nao_encontrado" };
+  if (resposta.status === 4040) return { tipo: "nao_encontrado" };
   const codigo = await lerCodigo(resposta);
   if (resposta.status === 409 && codigo === "lobby_already_open") return { tipo: "ja_aberto" };
   if (resposta.status === 429 && codigo === "throttled") return { tipo: "limite" };
