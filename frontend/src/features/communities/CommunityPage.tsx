@@ -34,16 +34,11 @@ function AbrirLobby({
 
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
-  useEffect(() => {
-    aoEnviar(emVoo);
-    // A recarga desmonta este botão com o que ele tiver em voo.
-    return () => aoEnviar(false);
-  }, [emVoo, aoEnviar]);
-
   const abrir = async () => {
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
+    aoEnviar(true);
     setAviso(null);
 
     let resultado: ResultadoDeAbertura;
@@ -55,6 +50,8 @@ function AbrirLobby({
     if (controlador.signal.aborted) return;
     // Também no sucesso: o "voltar" do navegador pode restaurar esta tela como está.
     setEmVoo(false);
+    // No sucesso a saída segue esperando: a página do lobby ainda vai carregar e a cortaria.
+    if (resultado.tipo !== "ok") aoEnviar(false);
 
     if (resultado.tipo === "ok") window.location.assign(`/lobbies/${resultado.lobbyId}`);
     else if (resultado.tipo === "sessao") setSemSessao(true);

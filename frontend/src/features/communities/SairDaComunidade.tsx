@@ -12,8 +12,8 @@ const AVISOS: Record<AvisoDeSaida, string> = {
 };
 
 /**
- * O estado do "Sair da comunidade". Mora na página para sobreviver à recarga, que desmonta o
- * botão: o pedido em voo segue, e o resultado não se perde.
+ * O estado do "Sair da comunidade". Mora na página para o aviso do `pageshow` sobreviver à
+ * recarga do "voltar", que desmonta o botão.
  */
 export function useSaida(communityId: string) {
   const [aviso, setAviso] = useState<AvisoDeSaida | null>(null);
@@ -48,7 +48,6 @@ export function useSaida(communityId: string) {
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
-    setAviso(null);
 
     let resultado: ResultadoDeSaida;
     try {
@@ -79,7 +78,7 @@ export function SairDaComunidade({
   limparAviso,
   bloqueado,
 }: ReturnType<typeof useSaida> & {
-  /** O lobby está abrindo: se ele responder, a página troca e corta a saída. */
+  /** O lobby está abrindo: se ele abrir, a página troca e corta a saída. */
   bloqueado: boolean;
 }) {
   const [confirmando, setConfirmando] = useState(false);
