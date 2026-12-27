@@ -31,7 +31,6 @@ function AbrirLobby({ communityId, aoMudar }: { communityId: string; aoMudar: ()
     } catch {
       return; // só rejeita quando o componente saiu da tela
     }
-    if (controlador.signal.aborted) return;
     // Também no sucesso: o "voltar" do navegador pode restaurar esta tela como está.
     setEmVoo(false);
 
