@@ -23,7 +23,6 @@ function AbrirLobby({ communityId, aoMudar }: { communityId: string; aoMudar: ()
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
-    setAviso(null);
 
     let resultado: ResultadoDeAbertura;
     try {
