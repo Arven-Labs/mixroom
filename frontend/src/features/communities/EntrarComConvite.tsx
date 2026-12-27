@@ -35,7 +35,6 @@ export function useResgate() {
     // (`flushSync`, senão o quadro guardado ainda o teria).
     // O pedido é abortado já na saída; a referência fica, para o `pageshow` avisar.
     const aoSair = () => {
-      pedidoEmVoo.current?.abort();
       flushSync(() => {
         setCodigo("");
         setAviso(null);
