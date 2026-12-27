@@ -2,7 +2,13 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { URL_DETALHE, URL_LOBBIES, detalhe } from "../../test/comunidades";
-import { MEMBRO_3, UUID_COMUNIDADE, respostaJson } from "../../test/lobby";
+import {
+  MEMBRO_3,
+  UUID_COMUNIDADE,
+  UUID_LOBBY_COM_LETRAS,
+  lobby,
+  respostaJson,
+} from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 
 const URL_CSRF = "/api/csrf/";
@@ -333,6 +339,33 @@ describe("sair da comunidade: com o lobby abrindo", () => {
     await clicar(CONFIRMAR);
 
     expect(tela.posts()).toHaveLength(0);
+  });
+
+  const criado = responde(201, lobby({ id: UUID_LOBBY_COM_LETRAS }));
+
+  it("com o lobby criado, a saída segue apagada enquanto a página dele carrega", async () => {
+    const tela = await abrir({ abrir: criado, saidas: [saiu] });
+    await clicar(SAIR);
+
+    await clicar(ABRIR);
+    expect(tela.assign).toHaveBeenCalledExactlyOnceWith(`/lobbies/${UUID_LOBBY_COM_LETRAS}`);
+    expect(botao(CONFIRMAR)).toBeDisabled();
+    await clicar(CONFIRMAR);
+    await clicar(CANCELAR);
+
+    expect(botao(SAIR)).toBeDisabled();
+    expect(tela.posts()).toHaveLength(0);
+  });
+
+  it("restaurada pelo 'voltar' depois de o lobby abrir, 'Sair' acende", async () => {
+    await abrir({ abrir: criado });
+    await clicar(ABRIR);
+    expect(botao(SAIR)).toBeDisabled();
+
+    await esconder();
+    await mostrar(true);
+
+    expect(botao(SAIR)).toBeEnabled();
   });
 
   it("a recarga depois da recusa não deixa 'Sair' preso", async () => {
