@@ -21,8 +21,12 @@ export function useSaida(communityId: string) {
   const pedidoEmVoo = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    // O pedido é abortado já na saída; a referência fica, para o `pageshow` avisar.
-    const aoSair = () => pedidoEmVoo.current?.abort();
+    // O pedido é abortado já na saída; a referência fica, para o `pageshow` avisar. O aviso que
+    // estava na tela é antigo e não volta com a página restaurada.
+    const aoSair = () => {
+      pedidoEmVoo.current?.abort();
+      setAviso(null);
+    };
     // Repetir é seguro: quem já saiu recebe "não encontrada", que vale como saída.
     const aoRestaurar = (evento: PageTransitionEvent) => {
       if (!evento.persisted || pedidoEmVoo.current === null) return;
@@ -67,8 +71,17 @@ export function useSaida(communityId: string) {
   return { aviso, emVoo, sair, limparAviso };
 }
 
-/** Dois passos: a saída só se desfaz com outro convite. */
-export function SairDaComunidade({ aviso, emVoo, sair }: ReturnType<typeof useSaida>) {
+/** Dois passos: para voltar é preciso um convite ainda válido, e o assento no lobby se perde. */
+export function SairDaComunidade({
+  aviso,
+  emVoo,
+  sair,
+  limparAviso,
+  bloqueado,
+}: ReturnType<typeof useSaida> & {
+  /** O lobby está abrindo: se ele responder, a página troca e corta a saída. */
+  bloqueado: boolean;
+}) {
   const [confirmando, setConfirmando] = useState(false);
 
   return (
@@ -81,6 +94,7 @@ export function SairDaComunidade({ aviso, emVoo, sair }: ReturnType<typeof useSa
               key="confirmar"
               type="button"
               className="botao"
+              disabled={bloqueado}
               onClick={(evento) => {
                 // O 2º clique de um clique duplo em "Sair" poderia cair aqui. `detail` é 1 num
                 // clique e 0 pelo teclado.
@@ -105,8 +119,11 @@ export function SairDaComunidade({ aviso, emVoo, sair }: ReturnType<typeof useSa
             key="sair"
             type="button"
             className="botao"
-            disabled={emVoo}
-            onClick={() => setConfirmando(true)}
+            disabled={emVoo || bloqueado}
+            onClick={() => {
+              limparAviso();
+              setConfirmando(true);
+            }}
           >
             Sair da comunidade
           </button>

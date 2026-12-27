@@ -18,11 +18,14 @@ function AbrirLobby({
   communityId,
   aoMudar,
   bloqueado,
+  aoEnviar,
 }: {
   communityId: string;
   aoMudar: () => void;
   /** A saída da comunidade está em voo: trocar de página agora a cortaria sem aviso. */
   bloqueado: boolean;
+  /** E o contrário: enquanto o lobby abre, a saída espera. */
+  aoEnviar: (emVoo: boolean) => void;
 }) {
   const [emVoo, setEmVoo] = useState(false);
   const [semSessao, setSemSessao] = useState(false);
@@ -30,6 +33,12 @@ function AbrirLobby({
   const pedidoEmVoo = useRef<AbortController | null>(null);
 
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+
+  useEffect(() => {
+    aoEnviar(emVoo);
+    // A recarga desmonta este botão com o que ele tiver em voo.
+    return () => aoEnviar(false);
+  }, [emVoo, aoEnviar]);
 
   const abrir = async () => {
     const controlador = new AbortController();
@@ -83,6 +92,7 @@ function Detalhe({
   convite: ReactNode;
   saida: ReturnType<typeof useSaida>;
 }) {
+  const [abrindoLobby, setAbrindoLobby] = useState(false);
   // Só decide o que desenhar: quem autoriza o convite é o servidor.
   const souDona = comunidade.members.some(
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
@@ -101,7 +111,12 @@ function Detalhe({
       ) : (
         <>
           <p className="vazio">Nenhum lobby aberto no momento.</p>
-          <AbrirLobby communityId={communityId} aoMudar={aoMudar} bloqueado={saida.emVoo} />
+          <AbrirLobby
+            communityId={communityId}
+            aoMudar={aoMudar}
+            bloqueado={saida.emVoo}
+            aoEnviar={setAbrindoLobby}
+          />
         </>
       )}
       {souDona ? convite : null}
@@ -117,7 +132,7 @@ function Detalhe({
           </li>
         ))}
       </ul>
-      {souDona ? null : <SairDaComunidade {...saida} />}
+      {souDona ? null : <SairDaComunidade {...saida} bloqueado={abrindoLobby} />}
     </>
   );
 }
