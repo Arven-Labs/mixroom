@@ -29,7 +29,7 @@ export function useSaida(communityId: string) {
     };
     // Repetir é seguro: quem já saiu recebe "não encontrada", que vale como saída.
     const aoRestaurar = (evento: PageTransitionEvent) => {
-      if (!evento.persisted || pedidoEmVoo.current === null) return;
+      if (pedidoEmVoo.current === null || (!evento.persisted && !pedidoEmVoo.current)) return;
       pedidoEmVoo.current.abort();
       pedidoEmVoo.current = null;
       setEmVoo(false);
