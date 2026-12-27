@@ -121,7 +121,7 @@ export function EntrarComConvite({ resgate }: { resgate: ReturnType<typeof useRe
         autoCorrect="off"
         spellCheck={false}
         value={codigo}
-        readOnly={emVoo}
+        readOnly={emVoo && !emVoo}
         onChange={(evento) => digitar(evento.target.value)}
       />
       <button type="submit" className="botao" disabled={bloqueado}>
