@@ -33,11 +33,14 @@ export function useResgate() {
   useEffect(() => {
     // O código não pode voltar com o "voltar": sai do campo antes de o navegador guardar a página
     // (`flushSync`, senão o quadro guardado ainda o teria).
-    const aoSair = () =>
+    // O pedido é abortado já na saída; a referência fica, para o `pageshow` avisar.
+    const aoSair = () => {
+      pedidoEmVoo.current?.abort();
       flushSync(() => {
         setCodigo("");
         setAviso(null);
       });
+    };
     // Na página restaurada pelo "voltar", um pedido antigo ainda poderia navegar sozinho.
     // Repetir é seguro: quem já entrou não gasta outro uso do convite.
     const aoRestaurar = (evento: PageTransitionEvent) => {
