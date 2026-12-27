@@ -158,7 +158,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   useEffect(() => {
     const aoSair = () => flushSync(descartar);
     const aoMostrar = (evento: PageTransitionEvent) => {
-      if (!evento.persisted) return;
+      if (!evento) return;
       descartar();
       setTentativa((atual) => atual + 1);
     };
