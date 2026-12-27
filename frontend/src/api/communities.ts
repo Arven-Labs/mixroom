@@ -251,7 +251,6 @@ async function lerSaida(resposta: Response): Promise<ResultadoDeSaida> {
   // Já não ser membro é o que se pedia.
   if (status === 404 && codigo === "not_found") return { tipo: "ok" };
   if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
-  if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
   return { tipo: "falha" };
 }
 
