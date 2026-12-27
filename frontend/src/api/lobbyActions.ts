@@ -118,5 +118,5 @@ export function sairDoLobby(lobbyId: string, signal: AbortSignal): Promise<Resul
 
 /** Apaga o lobby para todos; o servidor só aceita de quem o abriu ou da dona. */
 export function encerrarLobby(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
-  return escrever(`/api/lobbies/${lobbyId}/close/`, "POST", null, signal, semCorpo);
+  return escrever(`/api/lobbies/${lobbyId}/leave/`, "POST", null, signal, semCorpo);
 }
