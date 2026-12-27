@@ -1,7 +1,8 @@
-/** Leituras de comunidade. A resposta é dado externo: só passa o que a tela usa, já validado. */
+/** Comunidades. A resposta é dado externo: só passa o que a tela usa, já validado. */
 
 import { ehUuid } from "../uuid";
 import { lerCodigo } from "./codigo";
+import { escrever } from "./escrita";
 import { comPrazo } from "./prazo";
 
 export type Papel = "owner" | "member";
@@ -97,7 +98,12 @@ function lerLista<T>(valor: unknown, lerItem: (item: unknown) => T | null): T[] 
   return itens;
 }
 
-export async function listarComunidades(signal: AbortSignal): Promise<ResultadoLista> {
+/** Com prazo, um só para todas as páginas: a lista também é a saída de uma criação sem resposta. */
+export function listarComunidades(signal: AbortSignal): Promise<ResultadoLista> {
+  return comPrazo<ResultadoLista>(signal, lerPaginas, { tipo: "falha" });
+}
+
+async function lerPaginas(signal: AbortSignal): Promise<ResultadoLista> {
   // Por id: sair e voltar entre duas páginas poria a mesma comunidade nas duas.
   const porId = new Map<string, ResumoDeComunidade>();
   let url = "/api/communities/";
@@ -117,6 +123,36 @@ export async function listarComunidades(signal: AbortSignal): Promise<ResultadoL
     url = `/api/communities/?cursor=${encodeURIComponent(cursor)}`;
   }
   return { tipo: "falha" };
+}
+
+/** `falha` não diz se o servidor criou: a resposta pode ter se perdido. */
+export type ResultadoDeCriacao =
+  | { tipo: "ok"; communityId: string }
+  | { tipo: "sessao" }
+  | { tipo: "nome_recusado" }
+  | { tipo: "no_limite" }
+  | { tipo: "muitas_tentativas" }
+  | { tipo: "falha" };
+
+async function lerCriacao(resposta: Response): Promise<ResultadoDeCriacao> {
+  if (resposta.ok) {
+    const corpo: unknown = await resposta.json();
+    // O id vai virar URL: sem ser UUID, não navega.
+    return ehObjeto(corpo) && ehUuid(corpo.id)
+      ? { tipo: "ok", communityId: corpo.id }
+      : { tipo: "falha" };
+  }
+  const codigo = await lerCodigo(resposta);
+  const { status } = resposta;
+  if (status === 400 && codigo === "invalid_request") return { tipo: "nome_recusado" };
+  if (status === 409 && codigo === "community_limit_reached") return { tipo: "no_limite" };
+  if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
+  if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  return { tipo: "falha" };
+}
+
+export function criarComunidade(nome: string, signal: AbortSignal): Promise<ResultadoDeCriacao> {
+  return escrever("/api/communities/", "POST", { name: nome }, signal, lerCriacao);
 }
 
 export type ResultadoMeuMembro =

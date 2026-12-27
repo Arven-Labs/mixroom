@@ -2,6 +2,20 @@
 
 Mais recente no topo.
 
+### 2026-12-27 — Sessão 35 ("Criar comunidade" em "Minhas comunidades", P-41 parcial, mixroom#606)
+
+- **Pedido:** "segue com o \"Criar comunidade\""; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** depois de criar, ir para a comunidade; "Esse nome não foi aceito. Use até 60 caracteres visíveis."; "Você chegou ao limite: 5 comunidades como responsável ou 20 no total."; sem confirmação do servidor, recarregar a lista e mostrar "Não foi possível confirmar. Confira a lista antes de tentar de novo.", com o nome mantido (comunidade não se apaga).
+- **Assumido no plano:** o texto de limite de tentativas e o de sessão que as telas já usam; botão apagado com nome vazio ou em voo; aviso abaixo do botão.
+- **Aplicado antes do plano (`arquiteto`):** o nome é limpo antes de navegar; a leitura da lista ganhou prazo de 10 s (**muda comportamento:** lista que leve mais de 10 s mostra a falha com "Tentar de novo"); `api/escrita.ts` recebeu o helper de escrita com CSRF, só movimento.
+- **Mudanças minhas, fora do plano, reversíveis** (achados da revisão): a lista é recarregada quando o "voltar" restaura a página da memória (custo: sem rede, quem volta vê a falha em vez da lista antiga); o envio descartado por essa recarga mostra o aviso de falha; borda do campo mais escura e respiro do aviso depois da lista.
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `8887b6d` e nos deltas até `f9a8e66`, sem achado crítico, alto ou médio aberto.
+- **CI:** vermelho dos testes `62751c7` (run 52119710343) com 32 falhas: 28 por não existir o campo, 3 pelas constantes em 0 e 1 pelo prazo da lista, então **nenhuma asserção de comportamento do formulário rodou no vermelho** (a prova delas são as mutações); os 3 casos "não aparece" passaram de primeira. `548c96e` (só o movimento do helper) com as mesmas 32. `8887b6d` verde. Vermelho do "voltar" `686edd1` (run 52121080993) com 1 falha; os outros testes mudados nele passaram de primeira. `6847da9` verde. Vermelho do envio em voo `c14cb5a` (run 52121857510) com 2 falhas. `f9a8e66` verde (run 52122887744, 361 testes de frontend e 613 de backend).
+- **Mutações:** 26 em PRs `mut/s35-*` (#607–#632) sobre `f9a8e66`, todas derrubaram os testes previstos, sem sobrevivente; m02 e m16 derrubaram testes a mais pela mesma causa; PRs fechados e branches apagadas.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, **build de produção** servido pelo `vite preview`, Chromium) em `6847da9`, antes da correção do envio em voo: nome só de espaços fica apagado; Enter cria e leva à comunidade; nome invisível recusado; limite de comunidades e de tentativas com os textos; com a resposta do 201 descartada, a comunidade apareceu na lista recarregada; 1280 e 375 px. **O "voltar" não foi restaurado da memória** (`persisted=false`, a página carregou de novo), então o tratamento de `pageshow` só tem prova por teste com evento simulado. Contêineres removidos.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; foco do teclado e leitor de tela.
+- **Próximo:** P-41 restante (convites; mover jogador entre times), P-01, P-40.
+
 ### 2026-12-27 — Sessão 34 ("Sortear times" na tela do lobby, P-41 parcial, mixroom#592)
 
 - **Pedido:** começar o sorteio dos times; plano aprovado. Produto da vez (anchor): nada.
