@@ -1214,9 +1214,52 @@ describe("sortear os times", () => {
   });
 
   it("a dona sorteia em lobby de outra pessoa", async () => {
-    await abrir({ assentos: DOIS, detalhes: [responde(200, detalhe({ role: "owner" }))] });
+    const tela = await abrir({
+      assentos: DOIS,
+      detalhes: [responde(200, detalhe({ role: "owner" }))],
+    });
 
-    expect(botao(SORTEAR)).toBeEnabled();
+    await clicar(SORTEAR);
+
+    expect(tela.chamadas(URL_SORTEAR)).toHaveLength(1);
+  });
+
+  it("abri e estou fora com uma pessoa só: apagado com a frase", async () => {
+    await abrirParaSortear({ assentos: [assento(MEMBRO_2)] });
+
+    expect(botao(SORTEAR)).toBeDisabled();
+    expect(screen.getByText(FALTA_GENTE)).toBeInTheDocument();
+  });
+
+  it("a outra pessoa sai antes do clique valer: aviso, frase e botão apagado juntos", async () => {
+    const post = adiado();
+    const tela = await abrirParaSortear({ sortear: [post.pedido] });
+    await clicar(SORTEAR);
+    await tela.enviar([assento(MEMBRO_1)]);
+
+    await act(async () => {
+      post.resolver(respostaJson(409, { code: "not_enough_players" }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(screen.getByText(FALTA_GENTE)).toBeInTheDocument();
+    expect(botao(SORTEAR)).toBeDisabled();
+  });
+
+  // Acima dos botões, o aviso os empurraria e o clique repetido cairia em outro.
+  it.each<[string, Parameters<typeof abrir>[0]]>([
+    ["quem manda", { sortear: [responde(500, {})] }],
+    ["membro comum", { criadoPor: MEMBRO_2, pronto: [responde(500, {})] }],
+  ])("o aviso de falha vem depois de todos os botões (%s)", async (quem, opcoes) => {
+    await abrirParaSortear(opcoes);
+
+    await clicar(quem === "quem manda" ? SORTEAR : "Estou pronto");
+
+    const aviso = screen.getByRole("alert");
+    for (const um of screen.getAllByRole("button")) {
+      expect(um.compareDocumentPosition(aviso)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
   });
 
   it("membro comum não vê o botão nem a frase", async () => {
