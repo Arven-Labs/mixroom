@@ -24,7 +24,6 @@ export function useSaida(communityId: string) {
     // O pedido é abortado já na saída; a referência fica, para o `pageshow` avisar. O aviso que
     // estava na tela é antigo e não volta com a página restaurada.
     const aoSair = () => {
-      pedidoEmVoo.current?.abort();
       setAviso(null);
     };
     // Repetir é seguro: quem já saiu recebe "não encontrada", que vale como saída.
