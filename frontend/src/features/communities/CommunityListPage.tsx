@@ -32,7 +32,13 @@ function Conteudo({
 }) {
   const resultado = useCarga(listarComunidades);
 
-  if (resultado === null) return <Carregando />;
+  if (resultado === null)
+    return (
+      <>
+        <Carregando />
+        {formulario}
+      </>
+    );
   if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;
   if (resultado.tipo === "falha") {
     return (
