@@ -280,35 +280,19 @@ describe("sair da comunidade: o envio", () => {
   });
 
   it("o aviso some no envio seguinte", async () => {
-    await abrir({ saidas: [responde(500, {}), preso] });
+    const tela = await abrir({ saidas: [responde(500, {}), preso] });
     await sair();
     expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
 
     await sair();
 
+    expect(tela.posts()).toHaveLength(2);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
 describe("sair da comunidade: a página recarrega", () => {
   const jaAberto = () => respostaJson(409, { code: "lobby_already_open" });
-
-  it("com a saída em voo, o envio segue e o resultado aparece", async () => {
-    const lobby = atrasado();
-    const saida = atrasado();
-    const tela = await abrir({ abrir: lobby.pedido, saidas: [saida.pedido] });
-    await clicar(ABRIR);
-    await sair();
-
-    lobby.entregar(jaAberto());
-    await avancar();
-    expect(tela.posts()[0]?.[1]?.signal?.aborted).toBe(false);
-    expect(botao(SAIR)).toBeDisabled();
-    saida.entregar(semConteudo());
-    await avancar();
-
-    expect(tela.replace).toHaveBeenCalledExactlyOnceWith("/");
-  });
 
   it("'Abrir lobby' recusado limpa o aviso antigo da saída", async () => {
     await abrir({ abrir: () => Promise.resolve(jaAberto()), saidas: [responde(500, {})] });
@@ -320,26 +304,67 @@ describe("sair da comunidade: a página recarrega", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(botao(SAIR)).toBeEnabled();
   });
+});
 
-  it("a falha que chega com a página em erro aparece depois de 'Tentar de novo'", async () => {
+describe("sair da comunidade: com o lobby abrindo", () => {
+  const jaAberto = () => respostaJson(409, { code: "lobby_already_open" });
+
+  it("'Sair' espera a resposta de 'Abrir lobby' e volta quando ela chega", async () => {
     const lobby = atrasado();
-    const saida = atrasado();
+    await abrir({ abrir: lobby.pedido });
+    expect(botao(SAIR)).toBeEnabled();
+
+    await clicar(ABRIR);
+    expect(botao(SAIR)).toBeDisabled();
+    lobby.entregar(respostaJson(500, {}));
+    await avancar();
+
+    expect(botao(SAIR)).toBeEnabled();
+  });
+
+  it("com a confirmação já aberta, 'Confirmar saída' espera e 'Cancelar' não", async () => {
+    const tela = await abrir({ abrir: preso, saidas: [saiu] });
+    await clicar(SAIR);
+    expect(botao(CONFIRMAR)).toBeEnabled();
+
+    await clicar(ABRIR);
+    expect(botao(CONFIRMAR)).toBeDisabled();
+    expect(botao(CANCELAR)).toBeEnabled();
+    await clicar(CONFIRMAR);
+
+    expect(tela.posts()).toHaveLength(0);
+  });
+
+  it("a recarga depois da recusa não deixa 'Sair' preso", async () => {
+    await abrir({ abrir: () => Promise.resolve(jaAberto()) });
+
+    await clicar(ABRIR);
+
+    expect(botao(SAIR)).toBeEnabled();
+  });
+
+  it("a recarga em falha no meio não deixa 'Sair' preso depois de 'Tentar de novo'", async () => {
     await abrir({
-      abrir: lobby.pedido,
-      saidas: [saida.pedido],
+      abrir: () => Promise.resolve(jaAberto()),
       detalhes: [responde(200, detalhe()), responde(500, {}), responde(200, detalhe())],
     });
     await clicar(ABRIR);
-    await sair();
-    lobby.entregar(jaAberto());
-    await avancar();
     expect(screen.getByText(FALHA_DA_PAGINA)).toBeInTheDocument();
-    saida.entregar(respostaJson(500, {}));
-    await avancar();
 
     await clicar("Tentar de novo");
 
+    expect(botao(SAIR)).toBeEnabled();
+  });
+
+  it("abrir a confirmação limpa o aviso antigo", async () => {
+    await abrir({ saidas: [responde(500, {})] });
+    await sair();
     expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await clicar(SAIR);
+
+    expect(screen.getByText(FRASE)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
@@ -390,14 +415,17 @@ describe("sair da comunidade: fora da página", () => {
     semBotao(SAIR);
   });
 
-  it("restaurada depois de um envio respondido, não troca o aviso dele", async () => {
+  it("sair da página apaga o aviso antigo, e a restaurada não o traz de volta", async () => {
     await abrir({ saidas: [responde(429, { code: "throttled" })] });
     await sair();
+    expect(screen.getByRole("alert")).toHaveTextContent(MUITAS);
 
     await esconder();
+    expect(screen.queryByRole("alert")).toBeNull();
     await mostrar(true);
 
-    expect(screen.getByRole("alert")).toHaveTextContent(MUITAS);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(botao(SAIR)).toBeEnabled();
   });
 
   it("carga normal (persisted falso) não interrompe nem avisa", async () => {
