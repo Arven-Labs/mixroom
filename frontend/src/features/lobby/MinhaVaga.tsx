@@ -37,7 +37,7 @@ type Pedido = "pronto" | "aguardando" | "entrar" | "sair" | "sortear" | "encerra
 function atendido(pedido: Pedido, situacao: Situacao): boolean {
   // Nenhum snapshot atende: o lobby encerrado tira a tela inteira, e times novos não provam
   // que foi o meu sorteio.
-  if (pedido === "encerrar" || pedido === "sortear") return false;
+  if (pedido === "encerrar") return false;
   const sentado = situacao === "pronto" || situacao === "aguardando";
   if (pedido === "entrar") return sentado || situacao === "cheio";
   if (pedido === "sair") return !sentado;
