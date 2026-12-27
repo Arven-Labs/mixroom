@@ -40,7 +40,6 @@ export function useSaida(communityId: string) {
     return () => {
       window.removeEventListener("pagehide", aoSair);
       window.removeEventListener("pageshow", aoRestaurar);
-      pedidoEmVoo.current?.abort();
     };
   }, []);
 
