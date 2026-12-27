@@ -179,7 +179,7 @@ async function lerConvite(resposta: Response): Promise<ResultadoDeConvite> {
   if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
   if (status === 409 && codigo === "invite_limit_reached") return { tipo: "no_limite" };
   if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
-  if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  if (status === 403) return { tipo: "sessao" };
   return { tipo: "falha" };
 }
 
