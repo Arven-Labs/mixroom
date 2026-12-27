@@ -32,6 +32,7 @@ export function useConvite(communityId: string, aoMudar: () => void) {
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
     setAviso(null);
+    setCodigo(null);
 
     let resultado: ResultadoDeConvite;
     try {
