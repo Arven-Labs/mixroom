@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
-import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
+import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { useCarga } from "./useCarga";
 
 const AVISOS_DE_ABERTURA = {
   falha: "Não foi possível confirmar. Tente de novo.",
-  limite: "Muitas tentativas. Espere um minuto e tente de novo.",
+  limite: MUITAS_TENTATIVAS,
 };
 
 /** `aoMudar` recarrega a página quando o servidor diz que ela está velha. */

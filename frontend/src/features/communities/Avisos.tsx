@@ -24,3 +24,5 @@ export function Aviso({ texto, aoTentarDeNovo }: { texto: string; aoTentarDeNovo
 }
 
 export const SESSAO_INATIVA = "Sessão não ativa. Entre novamente.";
+
+export const MUITAS_TENTATIVAS = "Muitas tentativas. Espere um minuto e tente de novo.";

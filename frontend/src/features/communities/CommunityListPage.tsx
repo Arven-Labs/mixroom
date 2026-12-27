@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { listarComunidades, type ResumoDeComunidade } from "../../api/communities";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
+import { CriarComunidade, type AvisoDeCriacao } from "./CriarComunidade";
 import { useCarga } from "./useCarga";
 
 function Lista({ comunidades }: { comunidades: ResumoDeComunidade[] }) {
@@ -21,7 +22,14 @@ function Lista({ comunidades }: { comunidades: ResumoDeComunidade[] }) {
   );
 }
 
-function Conteudo({ aoTentarDeNovo }: { aoTentarDeNovo: () => void }) {
+/** `formulario` só aparece com a lista carregada. */
+function Conteudo({
+  aoTentarDeNovo,
+  formulario,
+}: {
+  aoTentarDeNovo: () => void;
+  formulario: ReactNode;
+}) {
   const resultado = useCarga(listarComunidades);
 
   if (resultado === null) return <Carregando />;
@@ -31,17 +39,38 @@ function Conteudo({ aoTentarDeNovo }: { aoTentarDeNovo: () => void }) {
       <Aviso texto="Não foi possível carregar as comunidades." aoTentarDeNovo={aoTentarDeNovo} />
     );
   }
-  return <Lista comunidades={resultado.comunidades} />;
+  return (
+    <>
+      <Lista comunidades={resultado.comunidades} />
+      {formulario}
+    </>
+  );
 }
 
 export function CommunityListPage() {
   const [tentativa, setTentativa] = useState(0);
+  // Fora de `Conteudo`, que a `key` remonta: o nome e o aviso sobrevivem à recarga.
+  const [nome, setNome] = useState("");
+  const [aviso, setAviso] = useState<AvisoDeCriacao | null>(null);
+  const recarregar = () => setTentativa((atual) => atual + 1);
   return (
     <main className="tela">
       <header className="cabecalho">
         <h1>Minhas comunidades</h1>
       </header>
-      <Conteudo key={tentativa} aoTentarDeNovo={() => setTentativa((atual) => atual + 1)} />
+      <Conteudo
+        key={tentativa}
+        aoTentarDeNovo={recarregar}
+        formulario={
+          <CriarComunidade
+            nome={nome}
+            aoMudarNome={setNome}
+            aviso={aviso}
+            aoAvisar={setAviso}
+            aoRecarregar={recarregar}
+          />
+        }
+      />
     </main>
   );
 }
