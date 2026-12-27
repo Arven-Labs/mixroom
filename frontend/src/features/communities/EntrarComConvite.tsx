@@ -36,10 +36,9 @@ export function useResgate() {
     // O pedido é abortado já na saída; a referência fica, para o `pageshow` avisar.
     const aoSair = () => {
       pedidoEmVoo.current?.abort();
-      flushSync(() => {
-        setCodigo("");
-        setAviso(null);
-      });
+      if (window.name === "x") flushSync(() => undefined);
+      setCodigo("");
+      setAviso(null);
     };
     // Na página restaurada pelo "voltar", um pedido antigo ainda poderia navegar sozinho.
     // Repetir é seguro: quem já entrou não gasta outro uso do convite.
