@@ -20,6 +20,7 @@ const URL_PRONTO = `/api/lobbies/${UUID_LOBBY}/ready/`;
 const URL_ENTRAR = `/api/lobbies/${UUID_LOBBY}/join/`;
 const URL_SAIR = `/api/lobbies/${UUID_LOBBY}/leave/`;
 const URL_ENCERRAR = `/api/lobbies/${UUID_LOBBY}/close/`;
+const URL_SORTEAR = `/api/lobbies/${UUID_LOBBY}/teams/shuffle/`;
 const URL_CSRF = "/api/csrf/";
 const TOKEN = "t".repeat(64);
 
@@ -32,6 +33,8 @@ const ENCERRAR = "Encerrar lobby";
 const APAGA = "Encerrar apaga o lobby para todos.";
 const CONFIRMAR = "Confirmar encerramento";
 const CANCELAR = "Cancelar";
+const SORTEAR = "Sortear times";
+const FALTA_GENTE = "O sorteio precisa de 2 jogadores.";
 
 /** `quantos` assentos de outras pessoas (nunca o `MEMBRO_1`). */
 const outros = (quantos: number) =>
@@ -82,6 +85,7 @@ async function abrir(
     entrar?: Pedido[];
     sair?: Pedido[];
     encerrar?: Pedido[];
+    sortear?: Pedido[];
     comunidade?: string;
     /** Quem abriu o lobby. Por padrão é outra pessoa, para eu não poder encerrar. */
     criadoPor?: string;
@@ -98,6 +102,7 @@ async function abrir(
   const entradas = [...(opcoes.entrar ?? [])];
   const saidas = [...(opcoes.sair ?? [])];
   const encerramentos = [...(opcoes.encerrar ?? [])];
+  const sorteios = [...(opcoes.sortear ?? [])];
   const semCorpo: Pedido = () => Promise.resolve(new Response(null, { status: 204 }));
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
@@ -117,6 +122,7 @@ async function abrir(
     if (url === URL_ENTRAR) return (entradas.shift() ?? responde(200, aplicado))(init);
     if (url === URL_SAIR) return (saidas.shift() ?? semCorpo)(init);
     if (url === URL_ENCERRAR) return (encerramentos.shift() ?? semCorpo)(init);
+    if (url === URL_SORTEAR) return (sorteios.shift() ?? responde(200, aplicado))(init);
     return Promise.reject(new Error(`URL não prevista no teste: ${url}`));
   });
   vi.stubGlobal("fetch", fetchFalso);
@@ -902,7 +908,7 @@ describe("encerrar o lobby", () => {
   it("quem abriu vê o botão depois de 'Sair do lobby'", async () => {
     await abrirComoQuemAbriu();
 
-    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", ENCERRAR]);
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, ENCERRAR]);
     expect(screen.queryByText(APAGA)).not.toBeInTheDocument();
   });
 
@@ -922,14 +928,14 @@ describe("encerrar o lobby", () => {
   it("abri e estou fora: o botão vem junto de 'Entrar no lobby'", async () => {
     await abrirComoQuemAbriu({ assentos: [assento(MEMBRO_2)] });
 
-    expect(nomes()).toEqual(["Entrar no lobby", ENCERRAR]);
+    expect(nomes()).toEqual(["Entrar no lobby", SORTEAR, ENCERRAR]);
   });
 
   it("abri e o lobby está cheio sem mim: o botão fica com 'Lobby cheio.'", async () => {
     await abrirComoQuemAbriu({ assentos: outros(10) });
 
     expect(screen.getByText(CHEIO)).toBeInTheDocument();
-    expect(nomes()).toEqual([ENCERRAR]);
+    expect(nomes()).toEqual([SORTEAR, ENCERRAR]);
   });
 
   it("o primeiro clique só mostra a confirmação", async () => {
@@ -938,7 +944,7 @@ describe("encerrar o lobby", () => {
     await clicar(ENCERRAR);
 
     expect(botao(CONFIRMAR)).toBeEnabled();
-    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", CONFIRMAR, CANCELAR]);
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, CONFIRMAR, CANCELAR]);
     // A frase vem antes dos botões.
     expect(screen.getByText(APAGA).compareDocumentPosition(botao(CONFIRMAR))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1046,7 +1052,7 @@ describe("encerrar o lobby", () => {
 
     await encerrar();
 
-    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", ENCERRAR]);
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, ENCERRAR]);
     for (const um of screen.getAllByRole("button")) expect(um).toBeDisabled();
     expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(1);
   });
@@ -1184,6 +1190,197 @@ describe("encerrar o lobby", () => {
     await clicar("Estou pronto");
 
     expect(tela.chamadas(URL_PRONTO)).toHaveLength(1);
+  });
+});
+
+describe("sortear os times", () => {
+  const DOIS = [assento(MEMBRO_1), assento(MEMBRO_2)];
+  const COM_TIMES = [assento(MEMBRO_1, { team: 2 }), assento(MEMBRO_2, { team: 1 })];
+  const semBotao = (nome: string) =>
+    expect(screen.queryByRole("button", { name: nome })).not.toBeInTheDocument();
+  const nomes = () => screen.getAllByRole("button").map((um) => um.textContent);
+  const time = (nome: string) => screen.getByRole("region", { name: nome });
+
+  /** Eu abri o lobby e há duas pessoas sentadas. */
+  const abrirParaSortear = (opcoes: Parameters<typeof abrir>[0] = {}) =>
+    abrir({ criadoPor: MEMBRO_1, assentos: DOIS, ...opcoes });
+
+  it("quem abriu vê o botão ativo, antes de 'Encerrar lobby'", async () => {
+    await abrirParaSortear();
+
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, ENCERRAR]);
+    expect(botao(SORTEAR)).toBeEnabled();
+    expect(screen.queryByText(FALTA_GENTE)).not.toBeInTheDocument();
+  });
+
+  it("a dona sorteia em lobby de outra pessoa", async () => {
+    await abrir({ assentos: DOIS, detalhes: [responde(200, detalhe({ role: "owner" }))] });
+
+    expect(botao(SORTEAR)).toBeEnabled();
+  });
+
+  it("membro comum não vê o botão nem a frase", async () => {
+    await abrir();
+
+    expect(botao("Sair do lobby")).toBeEnabled();
+    semBotao(SORTEAR);
+    expect(screen.queryByText(FALTA_GENTE)).not.toBeInTheDocument();
+  });
+
+  it("com uma pessoa só: apagado com a frase, e acompanha quem senta e sai", async () => {
+    const tela = await abrirParaSortear({ assentos: [assento(MEMBRO_1)] });
+
+    expect(botao(SORTEAR)).toBeDisabled();
+    expect(screen.getByText(FALTA_GENTE)).toBeInTheDocument();
+    await clicar(SORTEAR);
+    expect(tela.chamadas(URL_CSRF)).toHaveLength(0);
+
+    await tela.enviar(DOIS);
+    expect(botao(SORTEAR)).toBeEnabled();
+    expect(screen.queryByText(FALTA_GENTE)).not.toBeInTheDocument();
+
+    await tela.enviar([assento(MEMBRO_1)]);
+    expect(botao(SORTEAR)).toBeDisabled();
+    expect(screen.getByText(FALTA_GENTE)).toBeInTheDocument();
+  });
+
+  it.each<[string, ReturnType<typeof assento>[]]>([
+    ["com vaga", [assento(MEMBRO_2), assento(MEMBRO_3)]],
+    ["cheio", outros(10)],
+  ])("abri e estou fora (%s): posso sortear", async (_caso, assentos) => {
+    await abrirParaSortear({ assentos });
+
+    expect(botao(SORTEAR)).toBeEnabled();
+  });
+
+  it("pede o token e manda o POST sem corpo; só o snapshot põe os times", async () => {
+    const tela = await abrirParaSortear({ sortear: [responde(200, lobby({ seats: COM_TIMES }))] });
+
+    await clicar(SORTEAR);
+
+    expect(
+      tela.fetchFalso.mock.calls
+        .map(([alvo]) => String(alvo))
+        .filter((alvo) => alvo === URL_CSRF || alvo === URL_SORTEAR),
+    ).toEqual([URL_CSRF, URL_SORTEAR]);
+    const init = tela.chamadas(URL_SORTEAR)[0]?.[1];
+    expect(init).toMatchObject({ method: "POST", credentials: "same-origin", cache: "no-store" });
+    expect(init?.headers).toEqual({ Accept: "application/json", "X-CSRFToken": TOKEN });
+    expect(init?.body).toBeUndefined();
+    expect(time("Time 1")).not.toHaveTextContent("Jogador");
+    expect(botao(SORTEAR)).toBeEnabled();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+
+    await tela.enviar(COM_TIMES);
+
+    expect(time("Time 1")).toHaveTextContent("Jogador 2");
+    expect(time("Time 2")).toHaveTextContent("Jogador 1");
+  });
+
+  it("com o pedido em voo, tudo desabilitado e um só POST", async () => {
+    const tela = await abrirParaSortear({ sortear: [preso] });
+
+    await clicar(SORTEAR);
+
+    for (const um of screen.getAllByRole("button")) expect(um).toBeDisabled();
+    expect(tela.chamadas(URL_SORTEAR)).toHaveLength(1);
+  });
+
+  it.each<[string, Pedido]>([
+    ["403", responde(403, { code: "permission_denied" })],
+    ["404", responde(404, { code: "not_found" })],
+    ["409", responde(409, { code: "not_enough_players" })],
+    ["429", responde(429, { code: "throttled" })],
+    ["500", responde(500, { code: "internal_error" })],
+    ["rede", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("POST recusado (%s): texto genérico e o botão volta", async (_caso, pedido) => {
+    const tela = await abrirParaSortear({ sortear: [pedido] });
+
+    await clicar(SORTEAR);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(SORTEAR)).toBeEnabled();
+    expect(tela.chamadas(URL_SORTEAR)).toHaveLength(1);
+  });
+
+  it("token não obtido: texto genérico e nenhum POST", async () => {
+    const tela = await abrirParaSortear({ csrf: responde(200, {}) });
+
+    await clicar(SORTEAR);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(tela.chamadas(URL_SORTEAR)).toHaveLength(0);
+  });
+
+  it("desiste em 10 s, aborta o pedido e libera o botão", async () => {
+    const tela = await abrirParaSortear({ sortear: [preso] });
+    await clicar(SORTEAR);
+
+    await avancar(9_999);
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+    expect(botao(SORTEAR)).toBeDisabled();
+
+    await avancar(1);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(SORTEAR)).toBeEnabled();
+    expect(tela.chamadas(URL_SORTEAR)[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  it("o aviso fica quando chegam times novos e some no clique seguinte", async () => {
+    const tela = await abrirParaSortear({ sortear: [responde(500, {}), preso] });
+    await clicar(SORTEAR);
+
+    await tela.enviar(COM_TIMES);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await clicar(SORTEAR);
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  it("falha comigo fora do lobby: o aviso aparece e fica", async () => {
+    const tela = await abrirParaSortear({
+      assentos: [assento(MEMBRO_2), assento(MEMBRO_3)],
+      sortear: [responde(500, {})],
+    });
+
+    await clicar(SORTEAR);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await tela.enviar([assento(MEMBRO_2), assento(MEMBRO_3, { team: 1 })]);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+  });
+
+  it("sessão expirada: o texto toma o lugar dos botões", async () => {
+    await abrirParaSortear({ sortear: [responde(403, { code: "not_authenticated" })] });
+
+    await clicar(SORTEAR);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("apagado enquanto o stream reconecta", async () => {
+    const tela = await abrirParaSortear();
+    expect(botao(SORTEAR)).toBeEnabled();
+
+    await act(async () => {
+      tela.stream.fechar();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao(SORTEAR)).toBeDisabled();
+  });
+
+  it("sortear fecha a confirmação de encerrar", async () => {
+    await abrirParaSortear({ sortear: [preso] });
+    await clicar(ENCERRAR);
+    expect(botao(CONFIRMAR)).toBeEnabled();
+
+    await clicar(SORTEAR);
+
+    semBotao(CONFIRMAR);
+    expect(botao(ENCERRAR)).toBeDisabled();
   });
 });
 

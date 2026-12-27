@@ -4,9 +4,16 @@ import { cwd } from "node:process";
 
 import { describe, expect, it } from "vitest";
 
-import { MAX_JOGADORES_NO_LOBBY } from "./tipos";
+import { MAX_JOGADORES_NO_LOBBY, MIN_PARA_SORTEAR } from "./tipos";
 
 describe("constantes do contrato", () => {
+  it("MIN_PARA_SORTEAR acompanha MIN_TO_SHUFFLE do backend", () => {
+    const regras = readFileSync(resolve(cwd(), "../backend/apps/lobbies/rules.py"), "utf8");
+    const achado = /^MIN_TO_SHUFFLE\s*=\s*(\d+)\s*$/m.exec(regras);
+
+    expect(achado?.[1]).toBe(String(MIN_PARA_SORTEAR));
+  });
+
   it("MAX_JOGADORES_NO_LOBBY acompanha MAX_SEATS do backend", () => {
     const regras = readFileSync(resolve(cwd(), "../backend/apps/lobbies/rules.py"), "utf8");
     const achado = /^MAX_SEATS\s*=\s*(\d+)\s*$/m.exec(regras);
