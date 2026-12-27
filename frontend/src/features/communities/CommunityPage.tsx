@@ -46,7 +46,7 @@ function AbrirLobby({ communityId, aoMudar }: { communityId: string; aoMudar: ()
   return (
     <>
       {aviso !== null ? <Aviso texto={aviso} /> : null}
-      <button type="button" className="botao" disabled={emVoo} onClick={() => void abrir()}>
+      <button type="button" className="botao" disabled={emVoo && aviso !== null} onClick={() => void abrir()}>
         Abrir lobby
       </button>
     </>
