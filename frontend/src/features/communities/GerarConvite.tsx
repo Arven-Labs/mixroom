@@ -88,7 +88,7 @@ export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof 
         disabled={emVoo}
         onClick={(evento) => {
           // O 2º clique de um clique duplo geraria outro convite e tiraria este da tela.
-          if (evento.detail > 1) return;
+          if (evento.detail === 2) return;
           void gerar();
         }}
       >
