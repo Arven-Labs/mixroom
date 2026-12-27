@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { carregarMeuMembro } from "../../api/communities";
 import {
+  encerrarLobby,
   entrarNoLobby,
   marcarPronto,
   sairDoLobby,
@@ -28,11 +29,13 @@ function situacaoDe(lobby: Lobby, memberId: string): Situacao {
   return lobby.seats.length >= MAX_JOGADORES_NO_LOBBY ? "cheio" : "fora";
 }
 
-/** O que um clique pede: os dois valores do meu "pronto", ou entrar ou sair. */
-type Pedido = "pronto" | "aguardando" | "entrar" | "sair";
+/** O que um clique pede: os dois valores do meu "pronto", entrar, sair ou encerrar. */
+type Pedido = "pronto" | "aguardando" | "entrar" | "sair" | "encerrar";
 
 /** O snapshot já não deixa nada a confirmar. Outra mudança minha não conta. */
 function atendido(pedido: Pedido, situacao: Situacao): boolean {
+  // Nenhum snapshot atende: o lobby encerrado tira a tela inteira.
+  if (pedido === "encerrar") return false;
   const sentado = situacao === "pronto" || situacao === "aguardando";
   if (pedido === "entrar") return sentado || situacao === "cheio";
   if (pedido === "sair") return !sentado;
@@ -40,8 +43,15 @@ function atendido(pedido: Pedido, situacao: Situacao): boolean {
 }
 
 // Não desmonta quando o meu assento aparece ou some: o pedido em voo sobrevive ao snapshot.
-function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: string }) {
+function Acoes({
+  lobbyId,
+  lobby,
+  conectado,
+  memberId,
+  dono,
+}: Props & { memberId: string; dono: boolean }) {
   const [emVoo, setEmVoo] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
   const [semSessao, setSemSessao] = useState(false);
   // O pedido de um clique que falhou.
   const [semConfirmacao, setSemConfirmacao] = useState<Pedido | null>(null);
@@ -61,6 +71,7 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
     setSemConfirmacao(null);
+    setConfirmando(false);
 
     let resultado: ResultadoDeAcao;
     try {
@@ -127,6 +138,50 @@ function Acoes({ lobbyId, lobby, conectado, memberId }: Props & { memberId: stri
         ) : null}
         {situacao === "cheio" ? <p className="vazio">Lobby cheio.</p> : null}
       </div>
+      {dono || lobby.created_by === memberId ? (
+        <div className="acoes">
+          {confirmando ? (
+            <>
+              <p className="vazio acoes__frase">Encerrar apaga o lobby para todos.</p>
+              <button
+                key="confirmar"
+                type="button"
+                className="botao"
+                disabled={desabilitado}
+                onClick={(evento) => {
+                  // "Confirmar" cobre a borda de baixo do "Encerrar lobby": o 2º clique de um
+                  // clique duplo cairia aqui. `detail` é 1 num clique e 0 pelo teclado.
+                  if (evento.detail > 1) return;
+                  void agir("encerrar", (sinal) => encerrarLobby(lobbyId, sinal));
+                }}
+              >
+                Confirmar encerramento
+              </button>
+              <button
+                key="cancelar"
+                type="button"
+                className="botao"
+                onClick={() => setConfirmando(false)}
+              >
+                Cancelar
+              </button>
+            </>
+          ) : (
+            <button
+              key="encerrar"
+              type="button"
+              className="botao"
+              disabled={desabilitado}
+              onClick={() => {
+                setSemConfirmacao(null);
+                setConfirmando(true);
+              }}
+            >
+              Encerrar lobby
+            </button>
+          )}
+        </div>
+      ) : null}
     </>
   );
 }
@@ -153,7 +208,7 @@ function ComMeuMembro({
     );
   }
 
-  return <Acoes {...props} memberId={meu.memberId} />;
+  return <Acoes {...props} memberId={meu.memberId} dono={meu.dono} />;
 }
 
 export function MinhaVaga(props: Props) {

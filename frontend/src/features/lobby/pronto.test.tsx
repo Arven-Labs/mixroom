@@ -6,6 +6,7 @@ import { URL_DETALHE, detalhe } from "../../test/comunidades";
 import {
   MEMBRO_1,
   MEMBRO_2,
+  MEMBRO_3,
   UUID_LOBBY,
   assento,
   criarStreamSse,
@@ -18,6 +19,7 @@ const URL_EVENTOS = `/api/lobbies/${UUID_LOBBY}/events/`;
 const URL_PRONTO = `/api/lobbies/${UUID_LOBBY}/ready/`;
 const URL_ENTRAR = `/api/lobbies/${UUID_LOBBY}/join/`;
 const URL_SAIR = `/api/lobbies/${UUID_LOBBY}/leave/`;
+const URL_ENCERRAR = `/api/lobbies/${UUID_LOBBY}/close/`;
 const URL_CSRF = "/api/csrf/";
 const TOKEN = "t".repeat(64);
 
@@ -26,6 +28,10 @@ const SESSAO = "Sessão não ativa. Entre novamente.";
 const SEM_ASSENTO = "Não foi possível verificar se você está neste lobby.";
 const CHEIO = "Lobby cheio.";
 const ENCERRA = "Se você sair, o lobby será encerrado.";
+const ENCERRAR = "Encerrar lobby";
+const APAGA = "Encerrar apaga o lobby para todos.";
+const CONFIRMAR = "Confirmar encerramento";
+const CANCELAR = "Cancelar";
 
 /** `quantos` assentos de outras pessoas (nunca o `MEMBRO_1`). */
 const outros = (quantos: number) =>
@@ -75,7 +81,10 @@ async function abrir(
     pronto?: Pedido[];
     entrar?: Pedido[];
     sair?: Pedido[];
+    encerrar?: Pedido[];
     comunidade?: string;
+    /** Quem abriu o lobby. Por padrão é outra pessoa, para eu não poder encerrar. */
+    criadoPor?: string;
   } = {},
 ) {
   vi.useFakeTimers();
@@ -88,6 +97,7 @@ async function abrir(
   const prontos = [...(opcoes.pronto ?? [])];
   const entradas = [...(opcoes.entrar ?? [])];
   const saidas = [...(opcoes.sair ?? [])];
+  const encerramentos = [...(opcoes.encerrar ?? [])];
   const semCorpo: Pedido = () => Promise.resolve(new Response(null, { status: 204 }));
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
@@ -106,6 +116,7 @@ async function abrir(
     if (url === URL_PRONTO) return (prontos.shift() ?? responde(200, aplicado))(init);
     if (url === URL_ENTRAR) return (entradas.shift() ?? responde(200, aplicado))(init);
     if (url === URL_SAIR) return (saidas.shift() ?? semCorpo)(init);
+    if (url === URL_ENCERRAR) return (encerramentos.shift() ?? semCorpo)(init);
     return Promise.reject(new Error(`URL não prevista no teste: ${url}`));
   });
   vi.stubGlobal("fetch", fetchFalso);
@@ -113,6 +124,7 @@ async function abrir(
   const enviar = async (assentos: ReturnType<typeof assento>[]) => {
     const snapshot = lobby({
       seats: assentos,
+      created_by: opcoes.criadoPor ?? MEMBRO_2,
       ...(opcoes.comunidade !== undefined ? { community_id: opcoes.comunidade } : {}),
     });
     await act(async () => {
@@ -862,6 +874,316 @@ describe("entrar e sair do lobby", () => {
 
     expect(botao("Entrar no lobby")).toBeDisabled();
     expect(sinal?.aborted).toBe(false);
+  });
+});
+
+describe("encerrar o lobby", () => {
+  const semBotao = (nome: string) =>
+    expect(screen.queryByRole("button", { name: nome })).not.toBeInTheDocument();
+  const nomes = () => screen.getAllByRole("button").map((um) => um.textContent);
+  const donaDaComunidade = responde(200, detalhe({ role: "owner" }));
+
+  /** Eu abri o lobby e estou sozinho nele. */
+  const abrirComoQuemAbriu = (opcoes: Parameters<typeof abrir>[0] = {}) =>
+    abrir({ criadoPor: MEMBRO_1, ...opcoes });
+
+  async function encerrar() {
+    await clicar(ENCERRAR);
+    await clicar(CONFIRMAR);
+  }
+
+  async function apagarLobby(tela: Awaited<ReturnType<typeof abrir>>) {
+    await act(async () => {
+      tela.stream.enviar(eventoSse({ lobby: null }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  it("quem abriu vê o botão depois de 'Sair do lobby'", async () => {
+    await abrirComoQuemAbriu();
+
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", ENCERRAR]);
+    expect(screen.queryByText(APAGA)).not.toBeInTheDocument();
+  });
+
+  it("a dona da comunidade vê o botão em lobby de outra pessoa", async () => {
+    await abrir({ detalhes: [donaDaComunidade] });
+
+    expect(botao(ENCERRAR)).toBeEnabled();
+  });
+
+  it("membro comum que não abriu não vê o botão", async () => {
+    await abrir();
+
+    expect(botao("Sair do lobby")).toBeEnabled();
+    semBotao(ENCERRAR);
+  });
+
+  it("abri e estou fora: o botão vem junto de 'Entrar no lobby'", async () => {
+    await abrirComoQuemAbriu({ assentos: [assento(MEMBRO_2)] });
+
+    expect(nomes()).toEqual(["Entrar no lobby", ENCERRAR]);
+  });
+
+  it("abri e o lobby está cheio sem mim: o botão fica com 'Lobby cheio.'", async () => {
+    await abrirComoQuemAbriu({ assentos: outros(10) });
+
+    expect(screen.getByText(CHEIO)).toBeInTheDocument();
+    expect(nomes()).toEqual([ENCERRAR]);
+  });
+
+  it("o primeiro clique só mostra a confirmação", async () => {
+    const tela = await abrirComoQuemAbriu();
+
+    await clicar(ENCERRAR);
+
+    expect(botao(CONFIRMAR)).toBeEnabled();
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", CONFIRMAR, CANCELAR]);
+    // A frase vem antes dos botões.
+    expect(screen.getByText(APAGA).compareDocumentPosition(botao(CONFIRMAR))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    semBotao(ENCERRAR);
+    expect(tela.chamadas(URL_CSRF)).toHaveLength(0);
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(0);
+  });
+
+  // `detail` é a contagem de cliques seguidos: 1 num clique, 0 pelo teclado.
+  it.each([2, 3])("o clique %iº de uma sequência rápida não confirma", async (detail) => {
+    const tela = await abrirComoQuemAbriu();
+    await clicar(ENCERRAR);
+
+    await act(async () => {
+      fireEvent.click(botao(CONFIRMAR), { detail });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(tela.chamadas(URL_CSRF)).toHaveLength(0);
+    expect(botao(CONFIRMAR)).toBeEnabled();
+
+    await act(async () => {
+      fireEvent.click(botao(CONFIRMAR), { detail: 1 });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(1);
+  });
+
+  it("repito o encerramento com a tela parada e vem 404: texto genérico", async () => {
+    const tela = await abrirComoQuemAbriu({
+      encerrar: [
+        () => Promise.resolve(new Response(null, { status: 204 })),
+        responde(404, { code: "not_found" }),
+      ],
+    });
+    await encerrar();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+
+    await encerrar();
+
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(2);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+  });
+
+  it("o stream volta com a confirmação aberta: 'Confirmar' religa", async () => {
+    const tela = await abrirComoQuemAbriu();
+    await clicar(ENCERRAR);
+    await act(async () => {
+      tela.stream.fechar();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(botao(CONFIRMAR)).toBeDisabled();
+
+    await avancar(1_000);
+    await act(async () => {
+      tela.segundo.enviar(eventoSse({ lobby: lobby({ created_by: MEMBRO_1 }) }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao(CONFIRMAR)).toBeEnabled();
+  });
+
+  it("'Cancelar' volta atrás sem pedir nada", async () => {
+    const tela = await abrirComoQuemAbriu();
+    await clicar(ENCERRAR);
+
+    await clicar(CANCELAR);
+
+    expect(botao(ENCERRAR)).toBeEnabled();
+    semBotao(CONFIRMAR);
+    expect(screen.queryByText(APAGA)).not.toBeInTheDocument();
+    expect(tela.chamadas(URL_CSRF)).toHaveLength(0);
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(0);
+  });
+
+  it("confirmar pede o token e manda o POST sem corpo; só o snapshot muda a tela", async () => {
+    const tela = await abrirComoQuemAbriu();
+
+    await encerrar();
+
+    expect(
+      tela.fetchFalso.mock.calls
+        .map(([alvo]) => String(alvo))
+        .filter((alvo) => alvo === URL_CSRF || alvo === URL_ENCERRAR),
+    ).toEqual([URL_CSRF, URL_ENCERRAR]);
+    const init = tela.chamadas(URL_ENCERRAR)[0]?.[1];
+    expect(init).toMatchObject({ method: "POST", credentials: "same-origin", cache: "no-store" });
+    expect(init?.headers).toEqual({ Accept: "application/json", "X-CSRFToken": TOKEN });
+    expect(init?.body).toBeUndefined();
+    expect(botao(ENCERRAR)).toBeEnabled();
+    semBotao(CONFIRMAR);
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+    expect(screen.queryByText("Lobby encerrado.")).not.toBeInTheDocument();
+
+    await apagarLobby(tela);
+
+    expect(screen.getByText("Lobby encerrado.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("com o pedido em voo, tudo desabilitado e um só POST", async () => {
+    const tela = await abrirComoQuemAbriu({ encerrar: [preso] });
+
+    await encerrar();
+
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", ENCERRAR]);
+    for (const um of screen.getAllByRole("button")) expect(um).toBeDisabled();
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(1);
+  });
+
+  it.each<[string, Pedido]>([
+    ["403", responde(403, { code: "permission_denied" })],
+    ["404", responde(404, { code: "not_found" })],
+    ["429", responde(429, { code: "throttled" })],
+    ["500", responde(500, { code: "internal_error" })],
+    ["rede", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("POST recusado (%s): texto genérico e o botão volta", async (_caso, pedido) => {
+    const tela = await abrirComoQuemAbriu({ encerrar: [pedido] });
+
+    await encerrar();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(ENCERRAR)).toBeEnabled();
+    semBotao(CONFIRMAR);
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(1);
+  });
+
+  it("token não obtido: texto genérico e nenhum POST", async () => {
+    const tela = await abrirComoQuemAbriu({ csrf: responde(200, {}) });
+
+    await encerrar();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(0);
+  });
+
+  it("desiste em 10 s, aborta o pedido e libera o botão", async () => {
+    const tela = await abrirComoQuemAbriu({ encerrar: [preso] });
+    await encerrar();
+
+    await avancar(9_999);
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+    expect(botao(ENCERRAR)).toBeDisabled();
+
+    await avancar(1);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(ENCERRAR)).toBeEnabled();
+    expect(tela.chamadas(URL_ENCERRAR)[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  it("falha comigo fora do lobby: o aviso aparece e fica após outro snapshot", async () => {
+    const tela = await abrirComoQuemAbriu({
+      assentos: [assento(MEMBRO_2)],
+      encerrar: [responde(500, {})],
+    });
+
+    await encerrar();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await tela.enviar([assento(MEMBRO_2), assento(MEMBRO_3)]);
+
+    expect(screen.getByText("2/10 jogadores")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+  });
+
+  it("sessão expirada: o texto toma o lugar dos botões", async () => {
+    await abrirComoQuemAbriu({ encerrar: [responde(403, { code: "not_authenticated" })] });
+
+    await encerrar();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("stream cai com a confirmação aberta: só 'Cancelar' fica ativo", async () => {
+    const tela = await abrirComoQuemAbriu();
+    await clicar(ENCERRAR);
+    expect(botao(CONFIRMAR)).toBeEnabled();
+
+    await act(async () => {
+      tela.stream.fechar();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao(CONFIRMAR)).toBeDisabled();
+    expect(botao(CANCELAR)).toBeEnabled();
+
+    await clicar(CANCELAR);
+
+    expect(botao(ENCERRAR)).toBeDisabled();
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(0);
+  });
+
+  it("o snapshot nulo chega com o POST em voo: 'Lobby encerrado.', sem aviso", async () => {
+    const tela = await abrirComoQuemAbriu({ encerrar: [preso] });
+    await encerrar();
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(1);
+
+    await apagarLobby(tela);
+
+    expect(screen.getByText("Lobby encerrado.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("depois de uma falha, o clique seguinte tira o aviso", async () => {
+    await abrirComoQuemAbriu({ encerrar: [responde(500, {})] });
+    await encerrar();
+    expect(screen.getByText(FALHA)).toBeInTheDocument();
+
+    await clicar(ENCERRAR);
+
+    expect(botao(CONFIRMAR)).toBeEnabled();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  it.each<[string, ReturnType<typeof assento>[]]>([
+    ["Estou pronto", [assento(MEMBRO_1)]],
+    ["Sair do lobby", [assento(MEMBRO_1)]],
+    ["Entrar no lobby", [assento(MEMBRO_2)]],
+  ])("clicar em '%s' fecha a confirmação", async (rotulo, assentos) => {
+    await abrirComoQuemAbriu({ assentos, pronto: [preso], sair: [preso], entrar: [preso] });
+    await clicar(ENCERRAR);
+    expect(botao(CONFIRMAR)).toBeEnabled();
+
+    await clicar(rotulo);
+
+    semBotao(CONFIRMAR);
+    semBotao(CANCELAR);
+    expect(botao(ENCERRAR)).toBeDisabled();
+  });
+
+  it.each<[string, unknown]>([
+    ["sem role", undefined],
+    ["role desconhecido", "admin"],
+  ])("resposta %s: sem botão, e o pronto continua", async (_caso, role) => {
+    const tela = await abrir({ detalhes: [responde(200, detalhe({ role }))] });
+
+    semBotao(ENCERRAR);
+    await clicar("Estou pronto");
+
+    expect(tela.chamadas(URL_PRONTO)).toHaveLength(1);
   });
 });
 

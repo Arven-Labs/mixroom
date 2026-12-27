@@ -120,12 +120,15 @@ export async function listarComunidades(signal: AbortSignal): Promise<ResultadoL
 }
 
 export type ResultadoMeuMembro =
-  | { tipo: "ok"; memberId: string }
+  | { tipo: "ok"; memberId: string; dono: boolean }
   | { tipo: "sessao" }
   | { tipo: "nao_encontrado" }
   | { tipo: "falha" };
 
-/** Quem sou eu nesta comunidade (o `member_id` dos assentos do lobby), com prazo. */
+/**
+ * Quem sou eu nesta comunidade (o `member_id` dos assentos do lobby) e se sou a dona, com prazo.
+ * O papel só decide o que desenhar; sem ele, vale como membro comum.
+ */
 export function carregarMeuMembro(
   communityId: string,
   signal: AbortSignal,
@@ -138,7 +141,8 @@ export function carregarMeuMembro(
       const leitura = await ler(`/api/communities/${communityId}/`, sinal);
       if (leitura.tipo !== "ok") return { tipo: leitura.tipo };
       if (!ehObjeto(leitura.corpo) || !ehUuid(leitura.corpo.member_id)) return { tipo: "falha" };
-      return { tipo: "ok", memberId: leitura.corpo.member_id };
+      const { member_id, role } = leitura.corpo;
+      return { tipo: "ok", memberId: member_id, dono: role === "owner" };
     },
     { tipo: "falha" },
   );

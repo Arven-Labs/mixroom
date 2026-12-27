@@ -2,6 +2,20 @@
 
 Mais recente no topo.
 
+### 2026-12-27 — Sessão 33 ("Encerrar lobby" na tela do lobby, P-41 parcial, mixroom#576)
+
+- **Pedido:** "segue com o \"Encerrar lobby\""; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** confirmação em dois passos na tela, com a frase "Encerrar apaga o lobby para todos.", "Confirmar encerramento" e "Cancelar".
+- **Assumido no plano:** toda recusa usa o aviso que a tela já tem; no sucesso só o snapshot nulo muda a tela; `role` ausente ou desconhecido vale como membro comum.
+- **Mudança minha, fora do plano, reversível:** `security-auditor` e `adversarial-reviewer` acharam que um clique duplo na borda de baixo de "Encerrar lobby" confirmava o encerramento (o comentário que eu escrevi afirmava o contrário). "Confirmar encerramento" passou a ignorar o clique com `detail > 1`; o custo é ignorar um clique legítimo dado no mesmo ponto dentro do intervalo de clique duplo, e o seguinte funciona.
+- **Revisão:** os dois no diff até `2fda37e` e no delta até `93b2e7f`, sem achado crítico, alto ou médio aberto; um baixo no toque (limite 1 do P-41). O plano não foi lido por `arquiteto` (sem módulo novo).
+- **Não aplicado, registrado como limite no P-41:** os cinco limites da 6ª fatia.
+- **CI:** vermelho dos testes `7715303` (run 52050216679) com 23 falhas e 3 casos de caracterização verdes de primeira; `2fda37e` verde (run 52050513139); vermelho do clique em sequência `35f6e8e` (run 52051068540) com 2 falhas, junto de 2 testes de caracterização novos verdes de primeira; `93b2e7f` verde (run 52051314450, 296 testes de frontend).
+- **Mutações:** 15 em PRs `mut/s33-*` (#577–#591) sobre `93b2e7f`, todas derrubaram exatamente os testes previstos, sem sobrevivente; PRs fechados e branches apagadas.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, Vite, Chromium) em `93b2e7f`: o segundo usuário, que não abriu o lobby, não vê o botão; encerrar levou as duas telas a "Lobby encerrado."; o caminho por teclado (Enter e Enter) funcionou; em 1280 e 375 px, 20 cliques duplos por largura, 4 com o 2º em "Confirmar", e nenhum POST; toque duplo emulado (40, 120 e 300 ms) sem POST. Contêineres removidos.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho com toque real, Firefox e Safari; foco do teclado e leitor de tela; a tela da dona num lobby aberto por outra pessoa em navegador (só em teste).
+- **Próximo:** P-41 restante (sortear e times; comunidade e convites), P-01, P-40.
+
 ### 2026-12-26 — Sessão 32 ("Abrir lobby" na página da comunidade, P-41 parcial, mixroom#559)
 
 - **Pedido:** "sim, segue com o \"Abrir lobby\""; plano aprovado. Produto da vez (anchor): nada.
