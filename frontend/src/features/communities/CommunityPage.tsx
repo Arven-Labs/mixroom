@@ -87,7 +87,7 @@ function Detalhe({
           <AbrirLobby communityId={communityId} aoMudar={aoMudar} />
         </>
       )}
-      {souDona ? convite : null}
+      {souDona && comunidade.lobbyId === null ? convite : null}
       <h2>Membros</h2>
       <ul className="lista">
         {comunidade.members.map((membro, indice) => (
