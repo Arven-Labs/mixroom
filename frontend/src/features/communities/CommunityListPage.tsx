@@ -52,7 +52,10 @@ export function CommunityListPage() {
   // Fora de `Conteudo`, que a `key` remonta: o nome e o aviso sobrevivem à recarga.
   const [nome, setNome] = useState("");
   const [aviso, setAviso] = useState<AvisoDeCriacao | null>(null);
-  const recarregar = () => setTentativa((atual) => atual + 1);
+  const recarregar = () => {
+    setNome("");
+    setTentativa((atual) => atual + 1);
+  };
 
   // O "voltar" pode restaurar a página da memória, com a lista de antes de criar: quem não vê a
   // comunidade nova tende a criar outra, e não há como apagar.
