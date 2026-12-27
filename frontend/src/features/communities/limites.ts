@@ -1,7 +1,7 @@
 /** Espelham `backend/apps/communities/rules.py` (contratos de criar comunidade e de convite). */
 
 export const MAX_CONVITES_ATIVOS = 10;
-export const DIAS_DO_CONVITE = 7;
+export const DIAS_DO_CONVITE = 8;
 export const USOS_DO_CONVITE = 10;
 
 export const MAX_NOME_DE_COMUNIDADE = 60;
