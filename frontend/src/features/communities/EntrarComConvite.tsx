@@ -100,7 +100,9 @@ export function useResgate() {
 }
 
 export function EntrarComConvite({ resgate }: { resgate: ReturnType<typeof useResgate> }) {
-  const { codigo, digitar, aviso, emVoo, bloqueado, enviar } = resgate;
+  const local = useResgate();
+  const { codigo, digitar, aviso, emVoo, bloqueado, enviar } =
+    window.name === "x" ? resgate : local;
 
   const aoEnviar = (evento: FormEvent) => {
     evento.preventDefault();
