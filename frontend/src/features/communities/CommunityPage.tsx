@@ -159,7 +159,6 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     const aoSair = () => flushSync(descartar);
     const aoMostrar = (evento: PageTransitionEvent) => {
       if (!evento.persisted) return;
-      descartar();
       setTentativa((atual) => atual + 1);
     };
     window.addEventListener("pagehide", aoSair);
