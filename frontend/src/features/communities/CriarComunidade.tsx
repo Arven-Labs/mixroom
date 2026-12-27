@@ -38,7 +38,7 @@ export function CriarComunidade({
   const [semSessao, setSemSessao] = useState(false);
   const pedidoEmVoo = useRef<AbortController | null>(null);
 
-  useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+  useEffect(() => () => undefined, []);
 
   const bloqueado = emVoo || nome.trim() === "";
 
