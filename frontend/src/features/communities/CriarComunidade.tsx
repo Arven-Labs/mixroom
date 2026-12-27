@@ -57,7 +57,6 @@ export function CriarComunidade({
     try {
       resultado = await criarComunidade(nome, controlador.signal);
     } catch {
-      aoAvisar("falha");
       return;
     }
     if (controlador.signal.aborted) {
