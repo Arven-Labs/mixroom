@@ -51,13 +51,19 @@ export function CriarComunidade({
     setEmVoo(true);
     aoAvisar(null);
 
+    // Só há aborto quando o formulário é desmontado, mas a página pode seguir viva (restaurada
+    // pelo "voltar"): sem saber se criou, o aviso fica para a lista recarregada.
     let resultado: ResultadoDeCriacao;
     try {
       resultado = await criarComunidade(nome, controlador.signal);
     } catch {
-      return; // só rejeita quando o componente saiu da tela
+      aoAvisar("falha");
+      return;
     }
-    if (controlador.signal.aborted) return;
+    if (controlador.signal.aborted) {
+      aoAvisar("falha");
+      return;
+    }
     setEmVoo(false);
 
     if (resultado.tipo === "ok") {
