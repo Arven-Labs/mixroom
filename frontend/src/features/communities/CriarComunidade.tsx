@@ -45,7 +45,6 @@ export function CriarComunidade({
   const criar = async (evento: FormEvent) => {
     evento.preventDefault();
     // O botão apagado não basta: o formulário também pode ser enviado pelo teclado.
-    if (bloqueado) return;
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
