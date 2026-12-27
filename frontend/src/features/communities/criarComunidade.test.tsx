@@ -144,14 +144,32 @@ describe("criar comunidade: o formulário", () => {
     vemDepois(screen.getByText(VAZIO), campo());
   });
 
-  it.each<[string, Pedido]>([
-    ["carregando", preso],
-    ["sem sessão", responde(403, { code: "not_authenticated" })],
-    ["falha", responde(500, {})],
-  ])("não aparece com a lista em '%s'", async (_estado, lista) => {
+  it.each<[string, Pedido, string]>([
+    ["carregando", preso, "Carregando…"],
+    ["sem sessão", responde(403, { code: "not_authenticated" }), SESSAO],
+    ["falha", responde(500, {}), FALHA_DA_LISTA],
+  ])("não aparece com a lista em '%s'", async (_estado, lista, texto) => {
     await abrir({ listas: [lista] });
 
+    expect(screen.getByText(texto)).toBeInTheDocument();
     semFormulario();
+  });
+
+  it.each<[boolean, number]>([
+    [true, 2],
+    [false, 1],
+  ])("página restaurada pelo 'voltar' (persisted %s): %i carga(s)", async (persisted, cargas) => {
+    const tela = await abrir({ listas: [nenhuma, uma] });
+    const evento = new Event("pageshow");
+    Object.defineProperty(evento, "persisted", { value: persisted });
+
+    await act(async () => {
+      window.dispatchEvent(evento);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(tela.cargas()).toBe(cargas);
+    expect(screen.queryByRole("link", { name: "CS de sexta" }) !== null).toBe(persisted);
   });
 
   it.each(["", "   "])("nome '%s': botão apagado e nenhum pedido, nem pelo Enter", async (nome) => {
@@ -327,16 +345,23 @@ describe("criar comunidade: o envio", () => {
     expect(tela.cargas()).toBe(1);
   });
 
-  it("sair da tela com o pedido em voo aborta e não navega", async () => {
-    const tela = await abrir({ criar: [preso] });
+  it("sair da tela com o pedido em voo aborta, e a resposta atrasada não navega", async () => {
+    let responder: (resposta: Response) => void = () => undefined;
+    // Ignora o aborto, como um 201 que já vinha a caminho.
+    const atrasada: Pedido = () =>
+      new Promise<Response>((resolver) => {
+        responder = resolver;
+      });
+    const tela = await abrir({ criar: [atrasada] });
     await criar();
     const sinal = tela.posts()[0]?.[1]?.signal;
     expect(sinal?.aborted).toBe(false);
 
     tela.unmount();
-    await avancar(10_000);
-
     expect(sinal?.aborted).toBe(true);
+    responder(respostaJson(201, resumo(UUID_ESCOLA, "Escola nova")));
+    await avancar();
+
     expect(tela.assign).not.toHaveBeenCalled();
   });
 });
