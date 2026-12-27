@@ -47,7 +47,6 @@ export function useResgate() {
       if (!evento.persisted || pedidoEmVoo.current === null) return;
       pedidoEmVoo.current.abort();
       pedidoEmVoo.current = null;
-      setEmVoo(false);
       setAviso("falha");
     };
     window.addEventListener("pagehide", aoSair);
