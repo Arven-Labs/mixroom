@@ -105,7 +105,7 @@ export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof 
             readOnly
             autoComplete="off"
             value={codigo}
-            onFocus={(evento) => evento.target.select()}
+            onFocus={(evento) => evento.target.blur()}
           />
           <p className="convite__prazo">{PRAZO}</p>
           <button type="button" className="botao" onClick={() => void copiar(codigo)}>
