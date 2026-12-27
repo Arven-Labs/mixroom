@@ -48,8 +48,8 @@ export function useConvite(communityId: string, aoMudar: () => void) {
     setEmVoo(false);
 
     if (resultado.tipo === "ok") setCodigo(resultado.codigoDoConvite);
-    else if (resultado.tipo === "nao_encontrado") aoMudar();
-    else setAviso(resultado.tipo);
+    else if (resultado.tipo === "nao_encontrado" && communityId === "") aoMudar();
+    else setAviso(resultado.tipo === "nao_encontrado" ? "falha" : resultado.tipo);
   };
 
   /** Aborta o pedido em voo e apaga o código da tela. */
