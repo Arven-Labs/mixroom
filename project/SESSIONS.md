@@ -2,6 +2,20 @@
 
 Mais recente no topo.
 
+### 2026-12-27 — Sessão 34 ("Sortear times" na tela do lobby, P-41 parcial, mixroom#592)
+
+- **Pedido:** começar o sorteio dos times; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** com menos de 2 sentados, botão apagado e "O sorteio precisa de 2 jogadores."; rótulo sempre "Sortear times"; o aviso "Não foi possível confirmar. Tente de novo." passou para **baixo** dos botões (decidido no meio da sessão, fora do plano); o toque duplo lento no "Confirmar encerramento" (limite 1 da 6ª fatia) fica como limite.
+- **Assumido no plano:** sem confirmação; a resposta 200 é ignorada e os times vêm do snapshot; o aviso de falha fica até o clique seguinte.
+- **Achado da revisão, confirmado por medição:** com o aviso acima dos botões, depois de uma falha o ponto de "Sortear times" virava "Estou pronto" e, ao tentar de novo, virava "Encerrar lobby" (1280 px, app real).
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `64a00ba` e no delta até `ad66d9a`, sem achado crítico, alto ou médio aberto. O plano não foi lido por `arquiteto` (sem módulo novo).
+- **Não aplicado:** junção dos dois blocos `mando` e teste da "linha própria" do botão; os demais sem correção viraram limites no P-41.
+- **CI:** vermelho dos testes `83f382b` (run 52060734910; o commit leva também `MIN_PARA_SORTEAR = 0` como esqueleto) com 26 falhas e "membro comum não vê" verde de primeira; `64a00ba` verde (run 52060990958); vermelho da posição do aviso `bfb8f5a` (run 52061691843) com 2 falhas, junto de 2 casos novos de caracterização e um reescrito, verdes de primeira; `ad66d9a` verde (run 52061931591, 322 testes de frontend e 613 de backend).
+- **Mutações:** 13 em PRs `mut/s34-*` (#593–#605) sobre `ad66d9a`, todas derrubaram exatamente os testes previstos, sem sobrevivente; PRs fechados e branches apagadas.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, Vite, Chromium) em `ad66d9a`: os botões ficam no mesmo lugar com o aviso na tela (1280 e 375 px, falha simulada); o segundo usuário não vê o botão; um sorteio chegou às duas telas; com 1 sentado o botão apaga. Contêineres removidos.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; foco do teclado e leitor de tela; a tela da dona num lobby aberto por outra pessoa em navegador (só em teste).
+- **Próximo:** P-41 restante (mover jogador entre times; comunidade e convites), P-01, P-40.
+
 ### 2026-12-27 — Sessão 33 ("Encerrar lobby" na tela do lobby, P-41 parcial, mixroom#576)
 
 - **Pedido:** "segue com o \"Encerrar lobby\""; plano aprovado. Produto da vez (anchor): nada.

@@ -46,3 +46,7 @@
 
 ## Implementação (2026-12-27, Sessão 33, mixroom#576 — 6ª fatia do P-41)
 - Encerrar lobby (`POST /api/lobbies/<id>/close/`) na tela do lobby, para quem o abriu ou a dona; o papel vem do `role` do detalhe da comunidade e só decide o que desenhar (quem autoriza é o servidor). Confirmação em dois passos na própria tela. "Confirmar encerramento" cobre a borda de baixo de onde estava "Encerrar lobby", então ignora o clique com `detail > 1` (2º de um clique duplo); o jsdom não vê essa sobreposição, medida no Chromium. Limites no P-41.
+
+## Implementação (2026-12-27, Sessão 34, mixroom#592 — 7ª fatia do P-41)
+- Sortear os times (`POST /api/lobbies/<id>/teams/shuffle/`) na tela do lobby, para quem o abriu ou a dona, apagado com menos de 2 sentados (`MIN_PARA_SORTEAR`, unido ao `rules.py` por teste). Os times vêm só do snapshot.
+- O aviso de falha das ações do lobby fica **abaixo** dos botões: acima deles os empurrava, e o clique repetido caía em outro botão. O teste fixa a ordem no DOM; a geometria foi medida no Chromium. Limites no P-41.
