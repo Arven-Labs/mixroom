@@ -25,7 +25,7 @@ export function useConvite(communityId: string, aoMudar: () => void) {
   const [emVoo, setEmVoo] = useState(false);
   const pedidoEmVoo = useRef<AbortController | null>(null);
 
-  useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+  useEffect(() => () => undefined, []);
 
   const gerar = async () => {
     const controlador = new AbortController();
