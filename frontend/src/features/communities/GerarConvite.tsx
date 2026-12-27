@@ -45,7 +45,7 @@ export function useConvite(communityId: string, aoMudar: () => void) {
       return; // só rejeita quando é abortado
     }
     if (controlador.signal.aborted) return;
-    setEmVoo(false);
+    if (resultado.tipo !== "nao_encontrado") setEmVoo(false);
 
     if (resultado.tipo === "ok") setCodigo(resultado.codigoDoConvite);
     else if (resultado.tipo === "nao_encontrado") aoMudar();
