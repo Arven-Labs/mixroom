@@ -94,6 +94,7 @@ export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof 
       >
         Gerar convite
       </button>
+      {aviso !== null ? <Aviso texto={AVISOS[aviso]} /> : null}
       {codigo !== null ? (
         <div className="formulario">
           <label className="formulario__rotulo" htmlFor="codigo-do-convite">
@@ -120,7 +121,6 @@ export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof 
           )}
         </div>
       ) : null}
-      {aviso !== null ? <Aviso texto={AVISOS[aviso]} /> : null}
     </section>
   );
 }
