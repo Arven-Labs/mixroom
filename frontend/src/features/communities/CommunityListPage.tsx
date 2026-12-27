@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { listarComunidades, type ResumoDeComunidade } from "../../api/communities";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 import { CriarComunidade, type AvisoDeCriacao } from "./CriarComunidade";
-import { EntrarComConvite } from "./EntrarComConvite";
+import { EntrarComConvite, useResgate } from "./EntrarComConvite";
 import { useCarga } from "./useCarga";
 
 function Lista({ comunidades }: { comunidades: ResumoDeComunidade[] }) {
@@ -53,6 +53,7 @@ export function CommunityListPage() {
   // Fora de `Conteudo`, que a `key` remonta: o nome e o aviso sobrevivem à recarga.
   const [nome, setNome] = useState("");
   const [aviso, setAviso] = useState<AvisoDeCriacao | null>(null);
+  const resgate = useResgate();
   const recarregar = () => setTentativa((atual) => atual + 1);
 
   // O "voltar" pode restaurar a página da memória, com a lista de antes de criar: quem não vê a
@@ -82,7 +83,7 @@ export function CommunityListPage() {
               aoAvisar={setAviso}
               aoRecarregar={recarregar}
             />
-            <EntrarComConvite />
+            <EntrarComConvite resgate={resgate} />
           </>
         }
       />

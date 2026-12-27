@@ -194,6 +194,49 @@ export function criarConvite(
   return escrever(caminho, "POST", corpo, signal, lerConvite);
 }
 
+/** `falha` não diz se a pessoa entrou: a resposta pode ter se perdido. */
+export type ResultadoDeResgate =
+  | { tipo: "ok"; communityId: string }
+  | { tipo: "sessao" }
+  | { tipo: "nao_encontrado" }
+  | { tipo: "vencido" }
+  | { tipo: "revogado" }
+  | { tipo: "esgotado" }
+  | { tipo: "cheia" }
+  | { tipo: "banido" }
+  | { tipo: "no_limite" }
+  | { tipo: "muitas_tentativas" }
+  | { tipo: "falha" };
+
+const RECUSAS_DO_CONVITE = new Map<string, ResultadoDeResgate>([
+  ["404 not_found", { tipo: "nao_encontrado" }],
+  ["409 invite_expired", { tipo: "vencido" }],
+  ["409 invite_revoked", { tipo: "revogado" }],
+  ["409 invite_exhausted", { tipo: "esgotado" }],
+  ["409 community_full", { tipo: "cheia" }],
+  ["409 banned", { tipo: "banido" }],
+  ["409 community_limit_reached", { tipo: "no_limite" }],
+  ["429 throttled", { tipo: "muitas_tentativas" }],
+  ["403 not_authenticated", { tipo: "sessao" }],
+]);
+
+async function lerResgate(resposta: Response): Promise<ResultadoDeResgate> {
+  if (resposta.ok) {
+    const corpo: unknown = await resposta.json();
+    // O id vai virar URL: sem ser UUID, não navega.
+    return ehObjeto(corpo) && ehUuid(corpo.id)
+      ? { tipo: "ok", communityId: corpo.id }
+      : { tipo: "falha" };
+  }
+  const codigo = await lerCodigo(resposta);
+  return RECUSAS_DO_CONVITE.get(`${resposta.status} ${codigo}`) ?? { tipo: "falha" };
+}
+
+/** O código vai só no corpo do pedido: nunca na URL. */
+export function entrarComConvite(codigo: string, signal: AbortSignal): Promise<ResultadoDeResgate> {
+  return escrever("/api/invites/redeem/", "POST", { invite_code: codigo }, signal, lerResgate);
+}
+
 export type ResultadoMeuMembro =
   | { tipo: "ok"; memberId: string; dono: boolean }
   | { tipo: "sessao" }
