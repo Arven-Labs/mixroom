@@ -33,7 +33,7 @@ function AbrirLobby({ communityId, aoMudar }: { communityId: string; aoMudar: ()
     }
     if (controlador.signal.aborted) return;
     // Também no sucesso: o "voltar" do navegador pode restaurar esta tela como está.
-    setEmVoo(false);
+    if (resultado.tipo === "sessao") setEmVoo(false);
 
     if (resultado.tipo === "ok") window.location.assign(`/lobbies/${resultado.lobbyId}`);
     else if (resultado.tipo === "sessao") setSemSessao(true);
