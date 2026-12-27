@@ -124,10 +124,10 @@ export function EntrarComConvite({ resgate }: { resgate: ReturnType<typeof useRe
         readOnly={emVoo}
         onChange={(evento) => digitar(evento.target.value)}
       />
+      {aviso !== null ? <Aviso texto={AVISOS[aviso]} /> : null}
       <button type="submit" className="botao" disabled={bloqueado}>
         Entrar com convite
       </button>
-      {aviso !== null ? <Aviso texto={AVISOS[aviso]} /> : null}
     </form>
   );
 }
