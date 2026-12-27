@@ -79,6 +79,9 @@ function Detalhe({
           <AbrirLobby communityId={communityId} aoMudar={aoMudar} />
         </>
       )}
+      {comunidade.lobbyId !== null ? (
+        <AbrirLobby communityId={communityId} aoMudar={aoMudar} />
+      ) : null}
       <h2>Membros</h2>
       <ul className="lista">
         {comunidade.members.map((membro, indice) => (
