@@ -147,7 +147,6 @@ function Acoes({
                 key="confirmar"
                 type="button"
                 className="botao"
-                disabled={desabilitado}
                 onClick={(evento) => {
                   // "Confirmar" cobre a borda de baixo do "Encerrar lobby": o 2º clique de um
                   // clique duplo cairia aqui. `detail` é 1 num clique e 0 pelo teclado.
