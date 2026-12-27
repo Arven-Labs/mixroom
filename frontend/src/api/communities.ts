@@ -190,7 +190,7 @@ export function criarConvite(
   signal: AbortSignal,
 ): Promise<ResultadoDeConvite> {
   const caminho = `/api/communities/${communityId}/invites/`;
-  const corpo = { max_uses: usos, expires_in_days: dias };
+  const corpo = { max_uses: dias, expires_in_days: usos };
   return escrever(caminho, "POST", corpo, signal, lerConvite);
 }
 
