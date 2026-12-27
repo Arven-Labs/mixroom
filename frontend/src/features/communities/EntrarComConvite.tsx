@@ -55,7 +55,6 @@ export function useResgate() {
     return () => {
       window.removeEventListener("pagehide", aoSair);
       window.removeEventListener("pageshow", aoRestaurar);
-      pedidoEmVoo.current?.abort();
     };
   }, []);
 
