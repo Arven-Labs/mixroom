@@ -144,7 +144,7 @@ function Acoes({
           <button
             type="button"
             className="botao"
-            disabled={desabilitado || faltaGente}
+            disabled={faltaGente}
             onClick={() => void agir("sortear", (sinal) => sortearTimes(lobbyId, sinal))}
           >
             Sortear times
