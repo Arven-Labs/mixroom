@@ -298,6 +298,10 @@ h2 {
   margin-top: 0;
 }
 
+.vazio + .aviso {
+  margin-top: 0.75rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .status::before {
     animation: none;

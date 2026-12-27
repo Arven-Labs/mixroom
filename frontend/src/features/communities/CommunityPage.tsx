@@ -1,10 +1,67 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { carregarComunidade, type Comunidade } from "../../api/communities";
+import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 import { useCarga } from "./useCarga";
 
-function Detalhe({ comunidade }: { comunidade: Comunidade }) {
+const AVISOS_DE_ABERTURA = {
+  falha: "Não foi possível confirmar. Tente de novo.",
+  limite: "Muitas tentativas. Espere um minuto e tente de novo.",
+};
+
+/** `aoMudar` recarrega a página quando o servidor diz que ela está velha. */
+function AbrirLobby({ communityId, aoMudar }: { communityId: string; aoMudar: () => void }) {
+  const [emVoo, setEmVoo] = useState(false);
+  const [semSessao, setSemSessao] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const pedidoEmVoo = useRef<AbortController | null>(null);
+
+  useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+
+  const abrir = async () => {
+    const controlador = new AbortController();
+    pedidoEmVoo.current = controlador;
+    setEmVoo(true);
+    setAviso(null);
+
+    let resultado: ResultadoDeAbertura;
+    try {
+      resultado = await abrirLobby(communityId, controlador.signal);
+    } catch {
+      return; // só rejeita quando o componente saiu da tela
+    }
+    if (controlador.signal.aborted) return;
+    // Também no sucesso: o "voltar" do navegador pode restaurar esta tela como está.
+    setEmVoo(false);
+
+    if (resultado.tipo === "ok") window.location.assign(`/lobbies/${resultado.lobbyId}`);
+    else if (resultado.tipo === "sessao") setSemSessao(true);
+    else if (resultado.tipo === "ja_aberto" || resultado.tipo === "nao_encontrado") aoMudar();
+    else setAviso(AVISOS_DE_ABERTURA[resultado.tipo]);
+  };
+
+  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
+
+  return (
+    <>
+      {aviso !== null ? <Aviso texto={aviso} /> : null}
+      <button type="button" className="botao" disabled={emVoo} onClick={() => void abrir()}>
+        Abrir lobby
+      </button>
+    </>
+  );
+}
+
+function Detalhe({
+  communityId,
+  comunidade,
+  aoMudar,
+}: {
+  communityId: string;
+  comunidade: Comunidade;
+  aoMudar: () => void;
+}) {
   return (
     <>
       <header className="cabecalho">
@@ -17,7 +74,10 @@ function Detalhe({ comunidade }: { comunidade: Comunidade }) {
           </a>
         </p>
       ) : (
-        <p className="vazio">Nenhum lobby aberto no momento.</p>
+        <>
+          <p className="vazio">Nenhum lobby aberto no momento.</p>
+          <AbrirLobby communityId={communityId} aoMudar={aoMudar} />
+        </>
       )}
       <h2>Membros</h2>
       <ul className="lista">
@@ -58,7 +118,13 @@ function Conteudo({
       <Aviso texto="Não foi possível carregar a comunidade." aoTentarDeNovo={aoTentarDeNovo} />
     );
   }
-  return <Detalhe comunidade={resultado.comunidade} />;
+  return (
+    <Detalhe
+      communityId={communityId}
+      comunidade={resultado.comunidade}
+      aoMudar={aoTentarDeNovo}
+    />
+  );
 }
 
 export function CommunityPage({ communityId }: { communityId: string }) {

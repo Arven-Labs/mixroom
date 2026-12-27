@@ -2,6 +2,19 @@
 
 Mais recente no topo.
 
+### 2026-12-26 — Sessão 32 ("Abrir lobby" na página da comunidade, P-41 parcial, mixroom#559)
+
+- **Pedido:** "sim, segue com o \"Abrir lobby\""; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** depois de abrir, a tela vai direto ao lobby; falha mostra "Não foi possível confirmar. Tente de novo."; 429 `throttled` mostra "Muitas tentativas. Espere um minuto e tente de novo.".
+- **Assumido no plano:** 409 `lobby_already_open` e 404 recarregam a página sem aviso; sem sessão o botão dá lugar a "Sessão não ativa. Entre novamente.".
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `5b4b5c5`, sem achado crítico; nenhum bug de produção. O revisor achou dois buracos na prova (tirar a guarda de aborto não derrubava teste; o clique repetido era conferido cedo demais), corrigidos em `68745f4`, só testes, sem releitura. O plano não foi lido por `arquiteto` (sem módulo nem contrato novo).
+- **Não aplicado, registrado como limite no P-41:** 404 sem `code` também recarrega; o botão religa antes de a página trocar; a recarga depois de 409 ou 404 não tem prazo; a frase "Nenhum lobby aberto no momento." pode conviver com o aviso de falha quando o lobby foi criado.
+- **CI:** vermelho dos testes `daa15a1` (run 52039310971) com 25 falhas de frontend, todas por falta do botão, e 1 caso verde de primeira ("com lobby aberto não há botão"): nenhuma asserção de aviso, navegação ou recarga rodou no vermelho. `6b4deac` caiu no typecheck (run 52039628581, não conta). `5b4b5c5` verde (run 52039987948). `68745f4` verde (run 52040793208, 613 testes de backend e 266 de frontend); os dois casos novos dele passaram de primeira e a prova são as mutações.
+- **Mutações:** 16 em PRs `mut/s32-*` (#560–#575) sobre `68745f4`, todas derrubaram exatamente os testes previstos, sem sobrevivente; PRs fechados e branches apagadas.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, Vite, Chromium) em `68745f4`: abrir leva ao lobby; "voltar" recarregou a página e mostrou "Ver lobby aberto"; 500 simulado mostrou o aviso; o limite real de 5 por minuto mostrou o aviso de limite; "Abrir" seguido do link, com a resposta atrasada em 2 s, não levou ao lobby (uma tentativa). Contêineres removidos.
+- **Não verificado:** produção (TLS e proxy, P-40); foco do teclado e leitor de tela; restauração da página pelo "voltar" sem recarga.
+- **Próximo:** P-41 restante (encerrar, sortear e times; comunidade e convites), P-01, P-40.
+
 ### 2026-12-26 — Sessão 31 ("Entrar no lobby" e "Sair do lobby", P-41 parcial, mixroom#537)
 
 - **Pedido:** "bora continuar" e "sim" à recomendação; plano aprovado. Produto da vez (anchor): nada.
