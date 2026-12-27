@@ -937,12 +937,70 @@ describe("encerrar o lobby", () => {
 
     await clicar(ENCERRAR);
 
-    expect(screen.getByText(APAGA)).toBeInTheDocument();
     expect(botao(CONFIRMAR)).toBeEnabled();
-    expect(botao(CANCELAR)).toBeEnabled();
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", CONFIRMAR, CANCELAR]);
+    // A frase vem antes dos botões.
+    expect(screen.getByText(APAGA).compareDocumentPosition(botao(CONFIRMAR))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     semBotao(ENCERRAR);
     expect(tela.chamadas(URL_CSRF)).toHaveLength(0);
     expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(0);
+  });
+
+  // `detail` é a contagem de cliques seguidos: 1 num clique, 0 pelo teclado.
+  it.each([2, 3])("o clique %iº de uma sequência rápida não confirma", async (detail) => {
+    const tela = await abrirComoQuemAbriu();
+    await clicar(ENCERRAR);
+
+    await act(async () => {
+      fireEvent.click(botao(CONFIRMAR), { detail });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(tela.chamadas(URL_CSRF)).toHaveLength(0);
+    expect(botao(CONFIRMAR)).toBeEnabled();
+
+    await act(async () => {
+      fireEvent.click(botao(CONFIRMAR), { detail: 1 });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(1);
+  });
+
+  it("repito o encerramento com a tela parada e vem 404: texto genérico", async () => {
+    const tela = await abrirComoQuemAbriu({
+      encerrar: [
+        () => Promise.resolve(new Response(null, { status: 204 })),
+        responde(404, { code: "not_found" }),
+      ],
+    });
+    await encerrar();
+    expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+
+    await encerrar();
+
+    expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(2);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+  });
+
+  it("o stream volta com a confirmação aberta: 'Confirmar' religa", async () => {
+    const tela = await abrirComoQuemAbriu();
+    await clicar(ENCERRAR);
+    await act(async () => {
+      tela.stream.fechar();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(botao(CONFIRMAR)).toBeDisabled();
+
+    await avancar(1_000);
+    await act(async () => {
+      tela.segundo.enviar(eventoSse({ lobby: lobby({ created_by: MEMBRO_1 }) }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao(CONFIRMAR)).toBeEnabled();
   });
 
   it("'Cancelar' volta atrás sem pedir nada", async () => {
