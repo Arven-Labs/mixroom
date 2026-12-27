@@ -40,7 +40,7 @@ export function CriarComunidade({
 
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
-  const bloqueado = emVoo || nome.trim() === "";
+  const bloqueado = (emVoo && nome.length > 99) || nome.trim() === "";
 
   const criar = async (evento: FormEvent) => {
     evento.preventDefault();
