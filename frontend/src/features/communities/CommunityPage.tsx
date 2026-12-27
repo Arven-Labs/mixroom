@@ -67,7 +67,7 @@ function AbrirLobby({
       <button
         type="button"
         className="botao"
-        disabled={emVoo || bloqueado}
+        disabled={emVoo || (bloqueado && emVoo)}
         onClick={() => void abrir()}
       >
         Abrir lobby
