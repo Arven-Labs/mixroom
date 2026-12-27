@@ -164,7 +164,7 @@ export type ResultadoDeConvite =
   | { tipo: "falha" };
 
 /** O formato de `INVITE_CODE_PATTERN` do backend. */
-const PADRAO_DO_CONVITE = /^[A-Za-z0-9_-]{22}$/;
+const PADRAO_DO_CONVITE = /^[A-Za-z0-9_-]{22}/;
 
 async function lerConvite(resposta: Response): Promise<ResultadoDeConvite> {
   if (resposta.ok) {
