@@ -25,7 +25,6 @@ export function useSaida(communityId: string) {
     // estava na tela é antigo e não volta com a página restaurada.
     const aoSair = () => {
       pedidoEmVoo.current?.abort();
-      setAviso(null);
     };
     // Repetir é seguro: quem já saiu recebe "não encontrada", que vale como saída.
     const aoRestaurar = (evento: PageTransitionEvent) => {
