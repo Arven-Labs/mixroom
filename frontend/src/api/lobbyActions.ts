@@ -118,7 +118,7 @@ export function sairDoLobby(lobbyId: string, signal: AbortSignal): Promise<Resul
 
 /** Refaz os dois times; o servidor só aceita de quem abriu o lobby ou da dona. */
 export function sortearTimes(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
-  return escrever(`/api/lobbies/${lobbyId}/teams/shuffle/`, "POST", null, signal, semCorpo);
+  return escrever(`/api/lobbies/${lobbyId}/teams/shuffle_/`, "POST", null, signal, semCorpo);
 }
 
 /** Apaga o lobby para todos; o servidor só aceita de quem o abriu ou da dona. */
