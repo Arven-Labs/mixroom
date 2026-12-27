@@ -142,7 +142,7 @@ export function carregarMeuMembro(
       if (leitura.tipo !== "ok") return { tipo: leitura.tipo };
       if (!ehObjeto(leitura.corpo) || !ehUuid(leitura.corpo.member_id)) return { tipo: "falha" };
       const { member_id, role } = leitura.corpo;
-      return { tipo: "ok", memberId: member_id, dono: role === "owner" };
+      return { tipo: "ok", memberId: member_id, dono: role !== "member" };
     },
     { tipo: "falha" },
   );
