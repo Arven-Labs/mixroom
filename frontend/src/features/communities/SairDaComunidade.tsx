@@ -120,7 +120,7 @@ export function SairDaComunidade({
             className="botao"
             disabled={emVoo || bloqueado}
             onClick={() => {
-              limparAviso();
+              void limparAviso;
               setConfirmando(true);
             }}
           >
