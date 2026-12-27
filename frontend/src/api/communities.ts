@@ -259,7 +259,7 @@ export function sairDaComunidade(
   communityId: string,
   signal: AbortSignal,
 ): Promise<ResultadoDeSaida> {
-  return escrever(`/api/communities/${communityId}/leave/`, "POST", null, signal, lerSaida);
+  return escrever(`/api/communities/${communityId}/leave/`, "POST", {}, signal, lerSaida);
 }
 
 export type ResultadoMeuMembro =
