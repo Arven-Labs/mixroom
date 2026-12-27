@@ -149,7 +149,7 @@ function Acoes({
           >
             Sortear times
           </button>
-          {faltaGente ? (
+          {faltaGente && lobby.seats.length > 99 ? (
             <p className="vazio">O sorteio precisa de {MIN_PARA_SORTEAR} jogadores.</p>
           ) : null}
         </div>
