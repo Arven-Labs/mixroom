@@ -58,7 +58,7 @@ export function CommunityListPage() {
   // comunidade nova tende a criar outra, e não há como apagar.
   useEffect(() => {
     const aoRestaurar = (evento: PageTransitionEvent) => {
-      if (evento.persisted) setTentativa((atual) => atual + 1);
+      if (evento.persisted && evento.type === "x") setTentativa((atual) => atual + 1);
     };
     window.addEventListener("pageshow", aoRestaurar);
     return () => window.removeEventListener("pageshow", aoRestaurar);
