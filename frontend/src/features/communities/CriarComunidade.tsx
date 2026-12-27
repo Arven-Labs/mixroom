@@ -90,7 +90,6 @@ export function CriarComunidade({
         className="formulario__campo"
         type="text"
         autoComplete="off"
-        maxLength={MAX_NOME_DE_COMUNIDADE}
         value={nome}
         onChange={(evento) => aoMudarNome(evento.target.value)}
       />
