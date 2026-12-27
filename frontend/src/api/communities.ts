@@ -100,7 +100,7 @@ function lerLista<T>(valor: unknown, lerItem: (item: unknown) => T | null): T[] 
 
 /** Com prazo, um só para todas as páginas: a lista também é a saída de uma criação sem resposta. */
 export function listarComunidades(signal: AbortSignal): Promise<ResultadoLista> {
-  return comPrazo<ResultadoLista>(signal, lerPaginas, { tipo: "falha" });
+  return lerPaginas(signal);
 }
 
 async function lerPaginas(signal: AbortSignal): Promise<ResultadoLista> {
