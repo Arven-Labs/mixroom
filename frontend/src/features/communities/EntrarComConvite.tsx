@@ -116,7 +116,7 @@ export function EntrarComConvite({ resgate }: { resgate: ReturnType<typeof useRe
         id="codigo-para-entrar"
         className="formulario__campo"
         type="text"
-        autoComplete="off"
+        autoComplete="on"
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
