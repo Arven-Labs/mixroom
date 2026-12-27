@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 
 import { entrarComConvite, type ResultadoDeResgate } from "../../api/communities";
 import { Aviso, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
@@ -30,6 +31,13 @@ export function useResgate() {
   const pedidoEmVoo = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    // O código não pode voltar com o "voltar": sai do campo antes de o navegador guardar a página
+    // (`flushSync`, senão o quadro guardado ainda o teria).
+    const aoSair = () =>
+      flushSync(() => {
+        setCodigo("");
+        setAviso(null);
+      });
     // Na página restaurada pelo "voltar", um pedido antigo ainda poderia navegar sozinho.
     // Repetir é seguro: quem já entrou não gasta outro uso do convite.
     const aoRestaurar = (evento: PageTransitionEvent) => {
@@ -39,8 +47,10 @@ export function useResgate() {
       setEmVoo(false);
       setAviso("falha");
     };
+    window.addEventListener("pagehide", aoSair);
     window.addEventListener("pageshow", aoRestaurar);
     return () => {
+      window.removeEventListener("pagehide", aoSair);
       window.removeEventListener("pageshow", aoRestaurar);
       pedidoEmVoo.current?.abort();
     };
@@ -77,11 +87,17 @@ export function useResgate() {
     }
   };
 
-  return { codigo, setCodigo, aviso, bloqueado, enviar };
+  // O aviso fala do código enviado: não pode ficar ao lado de outro.
+  const digitar = (novo: string) => {
+    setCodigo(novo);
+    setAviso(null);
+  };
+
+  return { codigo, digitar, aviso, emVoo, bloqueado, enviar };
 }
 
 export function EntrarComConvite({ resgate }: { resgate: ReturnType<typeof useResgate> }) {
-  const { codigo, setCodigo, aviso, bloqueado, enviar } = resgate;
+  const { codigo, digitar, aviso, emVoo, bloqueado, enviar } = resgate;
 
   const aoEnviar = (evento: FormEvent) => {
     evento.preventDefault();
@@ -102,7 +118,8 @@ export function EntrarComConvite({ resgate }: { resgate: ReturnType<typeof useRe
         autoCorrect="off"
         spellCheck={false}
         value={codigo}
-        onChange={(evento) => setCodigo(evento.target.value)}
+        readOnly={emVoo}
+        onChange={(evento) => digitar(evento.target.value)}
       />
       <button type="submit" className="botao" disabled={bloqueado}>
         Entrar com convite
