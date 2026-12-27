@@ -74,7 +74,7 @@ export function CriarComunidade({
       setSemSessao(true);
     } else {
       aoAvisar(resultado.tipo);
-      if (resultado.tipo === "falha") aoRecarregar();
+      aoRecarregar();
     }
   };
 
