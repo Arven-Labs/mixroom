@@ -36,8 +36,40 @@ describe("listarComunidades", () => {
       credentials: "same-origin",
       cache: "no-store",
       headers: { Accept: "application/json" },
-      signal: sinalDaChamada,
+      signal: expect.any(AbortSignal),
     });
+  });
+
+  it("um só prazo de 10 s para todas as páginas: passou, é falha", async () => {
+    vi.useFakeTimers();
+    const segundaUrl = `${URL_LISTA}?cursor=c`;
+    const primeira = pagina([resumo(UUID_COMUNIDADE, "CS de sexta")], "c");
+    let sinalDaSegunda: AbortSignal | undefined;
+    const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
+      if (String(entrada) === segundaUrl) {
+        sinalDaSegunda = init?.signal ?? undefined;
+        return new Promise<Response>((_resolver, rejeitar) => {
+          init?.signal?.addEventListener("abort", () =>
+            rejeitar(new DOMException("Aborted", "AbortError")),
+          );
+        });
+      }
+      return new Promise<Response>((resolver) => {
+        setTimeout(() => resolver(json(200, primeira)()), 6_000);
+      });
+    });
+    vi.stubGlobal("fetch", fetchFalso);
+    let resultado: unknown = null;
+    void listarComunidades(sinal()).then((valor) => {
+      resultado = valor;
+    });
+
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(resultado).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(resultado).toEqual({ tipo: "falha" });
+    expect(sinalDaSegunda?.aborted).toBe(true);
   });
 
   it("segue o cursor codificado e junta as páginas sem repetir id", async () => {
