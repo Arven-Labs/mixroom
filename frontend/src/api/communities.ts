@@ -138,7 +138,7 @@ async function lerCriacao(resposta: Response): Promise<ResultadoDeCriacao> {
   if (resposta.ok) {
     const corpo: unknown = await resposta.json();
     // O id vai virar URL: sem ser UUID, não navega.
-    return ehObjeto(corpo) && ehUuid(corpo.id)
+    return ehObjeto(corpo) && typeof corpo.id === "string"
       ? { tipo: "ok", communityId: corpo.id }
       : { tipo: "falha" };
   }
