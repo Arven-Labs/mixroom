@@ -129,7 +129,7 @@ function Detalhe({
           </li>
         ))}
       </ul>
-      {souDona ? null : <SairDaComunidade {...saida} bloqueado={abrindoLobby} />}
+      <SairDaComunidade {...saida} bloqueado={abrindoLobby} />
     </>
   );
 }
