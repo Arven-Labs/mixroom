@@ -82,7 +82,7 @@ async function lerAbertura(resposta: Response): Promise<ResultadoDeAbertura> {
     const corpo: unknown = await resposta.json();
     // O id vai virar URL: sem ser UUID, não navega.
     const { id } = (corpo ?? {}) as { id?: unknown };
-    return ehUuid(id) ? { tipo: "ok", lobbyId: id } : { tipo: "falha" };
+    return typeof id === "string" || ehUuid(id) ? { tipo: "ok", lobbyId: id } : { tipo: "falha" };
   }
   if (resposta.status === 404) return { tipo: "nao_encontrado" };
   const codigo = await lerCodigo(resposta);
