@@ -47,6 +47,10 @@
 ## Implementação (2026-12-27, Sessão 33, mixroom#576 — 6ª fatia do P-41)
 - Encerrar lobby (`POST /api/lobbies/<id>/close/`) na tela do lobby, para quem o abriu ou a dona; o papel vem do `role` do detalhe da comunidade e só decide o que desenhar (quem autoriza é o servidor). Confirmação em dois passos na própria tela. "Confirmar encerramento" cobre a borda de baixo de onde estava "Encerrar lobby", então ignora o clique com `detail > 1` (2º de um clique duplo); o jsdom não vê essa sobreposição, medida no Chromium. Limites no P-41.
 
+## Implementação (2026-12-27, Sessão 37, mixroom#675 — 10ª fatia do P-41)
+- "Entrar com convite" em "Minhas comunidades" (`POST /api/invites/redeem/`). O código vai só no corpo do pedido; o estado mora na página (`useResgate`), e a recarga da lista não aborta o envio.
+- Sair da página aborta o envio e apaga o código e o aviso (decisão do dono para o apagamento). Cada recusa exige status e `code` juntos; o que não casa vira "Não foi possível confirmar". Limites no P-41.
+
 ## Implementação (2026-12-27, Sessão 36, mixroom#633 — 9ª fatia do P-41)
 - "Gerar convite" na página da comunidade (`POST /api/communities/<uuid>/invites/`), para a responsável. O código só existe na memória da aba: o estado mora na página (`useConvite`), fora do trecho que a recarga remonta, e é apagado no `pagehide` e na restauração pelo "voltar". Não vai para URL, armazenamento nem log.
 - A carga da comunidade tem prazo de 10 s (decisão do dono), porque uma recarga presa esconderia um código que não volta. Limites no P-41.

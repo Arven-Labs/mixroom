@@ -110,7 +110,7 @@ const criar = async (nome = "Escola nova") => {
   await clicar();
 };
 const semFormulario = () => {
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Nome da comunidade" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: CRIAR })).not.toBeInTheDocument();
 };
 const vemDepois = (antes: Node, depois: Node) =>
