@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
-import { GerarConvite } from "./GerarConvite";
+import { GerarConvite, useConvite } from "./GerarConvite";
 import { useCarga } from "./useCarga";
 
 const AVISOS_DE_ABERTURA = {
@@ -58,11 +58,17 @@ function Detalhe({
   communityId,
   comunidade,
   aoMudar,
+  convite,
 }: {
   communityId: string;
   comunidade: Comunidade;
   aoMudar: () => void;
+  convite: ReactNode;
 }) {
+  // Só decide o que desenhar: quem autoriza o convite é o servidor.
+  const souDona = comunidade.members.some(
+    (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
+  );
   return (
     <>
       <header className="cabecalho">
@@ -80,7 +86,7 @@ function Detalhe({
           <AbrirLobby communityId={communityId} aoMudar={aoMudar} />
         </>
       )}
-      <GerarConvite />
+      {souDona ? convite : null}
       <h2>Membros</h2>
       <ul className="lista">
         {comunidade.members.map((membro, indice) => (
@@ -100,9 +106,11 @@ function Detalhe({
 function Conteudo({
   communityId,
   aoTentarDeNovo,
+  convite,
 }: {
   communityId: string;
   aoTentarDeNovo: () => void;
+  convite: ReactNode;
 }) {
   const carregar = useCallback(
     (signal: AbortSignal) => carregarComunidade(communityId, signal),
@@ -125,12 +133,28 @@ function Conteudo({
       communityId={communityId}
       comunidade={resultado.comunidade}
       aoMudar={aoTentarDeNovo}
+      convite={convite}
     />
   );
 }
 
 export function CommunityPage({ communityId }: { communityId: string }) {
   const [tentativa, setTentativa] = useState(0);
+  const recarregar = () => setTentativa((atual) => atual + 1);
+  const convite = useConvite(communityId, recarregar);
+  const { descartar } = convite;
+
+  // Restaurada pelo "voltar", a página não deve trazer de volta o código que estava na tela.
+  useEffect(() => {
+    const aoMostrar = (evento: PageTransitionEvent) => {
+      if (!evento.persisted) return;
+      descartar();
+      setTentativa((atual) => atual + 1);
+    };
+    window.addEventListener("pageshow", aoMostrar);
+    return () => window.removeEventListener("pageshow", aoMostrar);
+  }, [descartar]);
+
   return (
     <main className="tela">
       <nav className="voltar">
@@ -139,7 +163,8 @@ export function CommunityPage({ communityId }: { communityId: string }) {
       <Conteudo
         key={tentativa}
         communityId={communityId}
-        aoTentarDeNovo={() => setTentativa((atual) => atual + 1)}
+        aoTentarDeNovo={recarregar}
+        convite={<GerarConvite {...convite} />}
       />
     </main>
   );

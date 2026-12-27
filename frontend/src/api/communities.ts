@@ -155,6 +155,45 @@ export function criarComunidade(nome: string, signal: AbortSignal): Promise<Resu
   return escrever("/api/communities/", "POST", { name: nome }, signal, lerCriacao);
 }
 
+export type ResultadoDeConvite =
+  | { tipo: "ok"; codigoDoConvite: string }
+  | { tipo: "sessao" }
+  | { tipo: "nao_encontrado" }
+  | { tipo: "no_limite" }
+  | { tipo: "muitas_tentativas" }
+  | { tipo: "falha" };
+
+/** O formato de `INVITE_CODE_PATTERN` do backend. */
+const PADRAO_DO_CONVITE = /^[A-Za-z0-9_-]{22}$/;
+
+async function lerConvite(resposta: Response): Promise<ResultadoDeConvite> {
+  if (resposta.ok) {
+    const corpo: unknown = await resposta.json();
+    const codigo = ehObjeto(corpo) ? corpo.invite_code : null;
+    return typeof codigo === "string" && PADRAO_DO_CONVITE.test(codigo)
+      ? { tipo: "ok", codigoDoConvite: codigo }
+      : { tipo: "falha" };
+  }
+  const codigo = await lerCodigo(resposta);
+  const { status } = resposta;
+  if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
+  if (status === 409 && codigo === "invite_limit_reached") return { tipo: "no_limite" };
+  if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
+  if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  return { tipo: "falha" };
+}
+
+export function criarConvite(
+  communityId: string,
+  usos: number,
+  dias: number,
+  signal: AbortSignal,
+): Promise<ResultadoDeConvite> {
+  const caminho = `/api/communities/${communityId}/invites/`;
+  const corpo = { max_uses: usos, expires_in_days: dias };
+  return escrever(caminho, "POST", corpo, signal, lerConvite);
+}
+
 export type ResultadoMeuMembro =
   | { tipo: "ok"; memberId: string; dono: boolean }
   | { tipo: "sessao" }
