@@ -59,7 +59,7 @@ export function useResgate() {
     };
   }, []);
 
-  const limpo = codigo.trim();
+  const limpo = codigo;
   const bloqueado = emVoo || limpo === "";
 
   const enviar = async () => {
