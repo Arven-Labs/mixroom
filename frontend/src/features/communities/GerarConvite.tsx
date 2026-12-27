@@ -54,7 +54,6 @@ export function useConvite(communityId: string, aoMudar: () => void) {
 
   /** Aborta o pedido em voo e apaga o código da tela. */
   const descartar = useCallback(() => {
-    pedidoEmVoo.current?.abort();
     setCodigo(null);
     setAviso(null);
     setEmVoo(false);
