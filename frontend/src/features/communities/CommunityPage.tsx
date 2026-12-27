@@ -1,5 +1,4 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
@@ -156,7 +155,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   // O código não pode voltar com o "voltar": sai da tela antes de o navegador guardar a página
   // (`flushSync`, senão o quadro guardado ainda o teria) e a restaurada recarrega.
   useEffect(() => {
-    const aoSair = () => flushSync(descartar);
+    const aoSair = () => descartar();
     const aoMostrar = (evento: PageTransitionEvent) => {
       if (!evento.persisted) return;
       descartar();
