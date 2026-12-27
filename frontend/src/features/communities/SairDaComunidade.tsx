@@ -47,7 +47,6 @@ export function useSaida(communityId: string) {
   const sair = async () => {
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
-    setEmVoo(true);
 
     let resultado: ResultadoDeSaida;
     try {
