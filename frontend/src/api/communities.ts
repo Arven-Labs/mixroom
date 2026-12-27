@@ -236,11 +236,7 @@ export function carregarComunidade(
   communityId: string,
   signal: AbortSignal,
 ): Promise<ResultadoComunidade> {
-  return comPrazo<ResultadoComunidade>(
-    signal,
-    (sinal) => lerComunidade(communityId, sinal),
-    { tipo: "falha" },
-  );
+  return lerComunidade(communityId, signal);
 }
 
 async function lerComunidade(
