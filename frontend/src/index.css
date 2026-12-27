@@ -302,7 +302,8 @@ h2 {
   margin-top: 0;
 }
 
-.vazio + .aviso {
+.vazio + .aviso,
+.lista + .aviso {
   margin-top: 0.75rem;
 }
 
@@ -320,7 +321,7 @@ h2 {
   display: block;
   width: 100%;
   padding: 0.55rem 0.75rem;
-  border: 1px solid var(--borda);
+  border: 1px solid var(--tinta-suave);
   border-radius: 0.35rem;
   background: var(--plano);
   color: var(--tinta);

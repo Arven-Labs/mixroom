@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { listarComunidades, type ResumoDeComunidade } from "../../api/communities";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
@@ -53,6 +53,17 @@ export function CommunityListPage() {
   const [nome, setNome] = useState("");
   const [aviso, setAviso] = useState<AvisoDeCriacao | null>(null);
   const recarregar = () => setTentativa((atual) => atual + 1);
+
+  // O "voltar" pode restaurar a página da memória, com a lista de antes de criar: quem não vê a
+  // comunidade nova tende a criar outra, e não há como apagar.
+  useEffect(() => {
+    const aoRestaurar = (evento: PageTransitionEvent) => {
+      if (evento.persisted) setTentativa((atual) => atual + 1);
+    };
+    window.addEventListener("pageshow", aoRestaurar);
+    return () => window.removeEventListener("pageshow", aoRestaurar);
+  }, []);
+
   return (
     <main className="tela">
       <header className="cabecalho">
