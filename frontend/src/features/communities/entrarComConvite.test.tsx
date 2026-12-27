@@ -411,6 +411,28 @@ describe("entrar com convite: 'voltar' do navegador", () => {
     expect(tela.assign).not.toHaveBeenCalled();
   });
 
+  it.each<[string, () => Response]>([
+    ["uma recusa", () => respostaJson(409, { code: "invite_expired" })],
+    ["o sucesso", () => respostaJson(200, comunidade)],
+  ])("sair da página já aborta o pedido: %s antes do 'voltar' é ignorado", async (_o, resposta) => {
+    const resgate = atrasado();
+    const tela = await abrir({ resgates: [resgate.pedido] });
+    await entrar();
+
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(tela.posts()[0]?.[1]?.signal?.aborted).toBe(true);
+    resgate.entregar(resposta());
+    await avancar();
+    await mostrar(true);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(campo()).not.toHaveAttribute("readonly");
+    expect(tela.assign).not.toHaveBeenCalled();
+  });
+
   it("sair da página apaga o código e o aviso na hora, antes de o navegador guardá-la", async () => {
     await abrir({ resgates: [responde(409, { code: "invite_expired" })] });
     await entrar();
