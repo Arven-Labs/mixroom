@@ -60,7 +60,6 @@ function lerPartida(item: unknown): Partida | null {
   const partida = { id: item.id, comecouEm, jogadores };
   if (item.ended_at === null) return { ...partida, placar: null };
   const { score1, score2, map } = item;
-  if (lerData(item.ended_at) === null) return null;
   if (!ehInteiro(score1) || !ehInteiro(score2) || typeof map !== "string") return null;
   return { ...partida, placar: { time1: score1, time2: score2, mapa: map } };
 }
