@@ -9,7 +9,7 @@ import { cwd } from "node:process";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { URL_DETALHE, URL_PARTIDAS, detalhe } from "../../test/comunidades";
+import { URL_DETALHE, URL_LOBBIES, URL_PARTIDAS, detalhe } from "../../test/comunidades";
 import { MEMBRO_1, MEMBRO_3, UUID_COMUNIDADE, respostaJson } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 
@@ -82,6 +82,7 @@ async function abrir(opcoes: Opcoes = {}) {
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
     if (url === URL_DETALHE) return (detalhes.shift() ?? preso)(init ?? undefined);
+    if (url === URL_LOBBIES) return Promise.resolve(respostaJson(200, []));
     if (url === "/api/csrf/") return Promise.resolve(respostaJson(200, { token: "t".repeat(64) }));
     if (url === URL_PARTIDAS) {
       const matches = [ABERTA, partida(ID_ENCERRADA)];
