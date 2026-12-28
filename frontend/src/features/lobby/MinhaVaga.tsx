@@ -1,4 +1,7 @@
-/** Minhas ações no lobby. O estado mostrado é sempre o do snapshot, nunca o da resposta. */
+/**
+ * Minhas ações no lobby e o quadro, com os botões de mover para quem manda nele. O estado
+ * mostrado é sempre o do snapshot, nunca o da resposta.
+ */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -7,13 +10,21 @@ import {
   encerrarLobby,
   entrarNoLobby,
   marcarPronto,
+  moverJogador,
   sairDoLobby,
   sortearTimes,
   type ResultadoDeAcao,
 } from "../../api/lobbyActions";
 import { Aviso, SESSAO_INATIVA } from "../communities/Avisos";
 import { useCarga } from "../communities/useCarga";
-import { MAX_JOGADORES_NO_LOBBY, MIN_PARA_SORTEAR, type Lobby } from "./tipos";
+import { Quadro, type AssentoNumerado } from "./Quadro";
+import {
+  MAX_JOGADORES_NO_LOBBY,
+  MAX_JOGADORES_POR_TIME,
+  MIN_PARA_SORTEAR,
+  type AssentoDoLobby,
+  type Lobby,
+} from "./tipos";
 
 interface Props {
   lobbyId: string;
@@ -30,11 +41,34 @@ function situacaoDe(lobby: Lobby, memberId: string): Situacao {
   return lobby.seats.length >= MAX_JOGADORES_NO_LOBBY ? "cheio" : "fora";
 }
 
-/** O que um clique pede: os dois valores do meu "pronto", entrar, sair, sortear ou encerrar. */
-type Pedido = "pronto" | "aguardando" | "entrar" | "sair" | "sortear" | "encerrar";
+type Time = AssentoDoLobby["team"];
+
+const DESTINOS: { time: Time; nome: string }[] = [
+  { time: 1, nome: "Time 1" },
+  { time: 2, nome: "Time 2" },
+  { time: null, nome: "Sem time" },
+];
+
+function timeCheio(lobby: Lobby, time: Time): boolean {
+  if (time === null) return false;
+  return lobby.seats.filter((assento) => assento.team === time).length >= MAX_JOGADORES_POR_TIME;
+}
+
+type Movimento = { mover: string; para: Time };
+
+/**
+ * O que um clique pede: os dois valores do meu "pronto", entrar, sair, sortear, encerrar ou
+ * mover alguém de time.
+ */
+type Pedido = "pronto" | "aguardando" | "entrar" | "sair" | "sortear" | "encerrar" | Movimento;
 
 /** O snapshot já não deixa nada a confirmar. Outra mudança minha não conta. */
-function atendido(pedido: Pedido, situacao: Situacao): boolean {
+function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
+  if (typeof pedido === "object") {
+    // Também não há o que repetir se o jogador saiu ou se o destino encheu.
+    const assento = lobby.seats.find((candidato) => candidato.member_id === pedido.mover);
+    return assento === undefined || assento.team === pedido.para || timeCheio(lobby, pedido.para);
+  }
   // Nenhum snapshot atende: o lobby encerrado tira a tela inteira, e times novos não provam
   // que foi o meu sorteio.
   if (pedido === "encerrar" || pedido === "sortear") return false;
@@ -63,7 +97,9 @@ function Acoes({
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
   // O snapshot atende o pedido (antes ou depois do erro): o aviso é descartado de vez.
-  if (semConfirmacao !== null && atendido(semConfirmacao, situacao)) setSemConfirmacao(null);
+  if (semConfirmacao !== null && atendido(semConfirmacao, situacao, lobby)) {
+    setSemConfirmacao(null);
+  }
 
   const agir = async (
     pedido: Pedido,
@@ -87,12 +123,48 @@ function Acoes({
     if (resultado.tipo === "falha") setSemConfirmacao(pedido);
   };
 
-  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
+  if (semSessao) {
+    return (
+      <>
+        <Aviso texto={SESSAO_INATIVA} />
+        <Quadro lobby={lobby} />
+      </>
+    );
+  }
 
   const desabilitado = emVoo || !conectado;
   const sentado = situacao === "pronto" || situacao === "aguardando";
   const mando = dono || lobby.created_by === memberId;
   const faltaGente = lobby.seats.length < MIN_PARA_SORTEAR;
+  const avisoDeFalha =
+    semConfirmacao !== null ? (
+      <Aviso texto="Não foi possível confirmar. Tente de novo." />
+    ) : null;
+  const falhouMover = typeof semConfirmacao === "object" && semConfirmacao !== null;
+
+  const botoesDeMover = (assento: AssentoNumerado) => (
+    <div className="assento__mover">
+      {DESTINOS.filter(({ time }) => time !== assento.team).map(({ time, nome }) => (
+        <button
+          key={nome}
+          type="button"
+          className="botao"
+          aria-label={`Mover Jogador ${assento.numero} para ${nome}`}
+          disabled={desabilitado || timeCheio(lobby, time)}
+          onClick={(evento) => {
+            // O cartão sai da coluna e outro sobe para o lugar: o 2º clique de um clique
+            // duplo cairia nele.
+            if (evento.detail > 1) return;
+            void agir({ mover: assento.member_id, para: time }, (sinal) =>
+              moverJogador(lobbyId, assento.member_id, time, sinal),
+            );
+          }}
+        >
+          {nome}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <>
@@ -198,10 +270,12 @@ function Acoes({
           )}
         </div>
       ) : null}
-      {/* Abaixo dos botões: acima, o aviso os empurraria e o clique repetido cairia em outro. */}
-      {semConfirmacao !== null ? (
-        <Aviso texto="Não foi possível confirmar. Tente de novo." />
-      ) : null}
+      {/* Abaixo dos botões de ação: acima deles, o aviso os empurraria e o clique repetido
+          cairia em outro. A falha de um movimento vai depois do quadro, pelo mesmo motivo com
+          os botões dos cartões, presa no rodapé para não nascer fora da tela. */}
+      {falhouMover ? null : avisoDeFalha}
+      <Quadro lobby={lobby} controles={mando ? botoesDeMover : undefined} />
+      {falhouMover ? <div className="aviso-fixo">{avisoDeFalha}</div> : null}
     </>
   );
 }
@@ -217,18 +291,20 @@ function ComMeuMembro({
   );
   const meu = useCarga(carregar);
 
-  if (meu === null || meu.tipo === "nao_encontrado") return null;
-  if (meu.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;
-  if (meu.tipo === "falha") {
-    return (
-      <Aviso
-        texto="Não foi possível verificar se você está neste lobby."
-        aoTentarDeNovo={aoTentarDeNovo}
-      />
-    );
-  }
+  if (meu?.tipo === "ok") return <Acoes {...props} memberId={meu.memberId} dono={meu.dono} />;
 
-  return <Acoes {...props} memberId={meu.memberId} dono={meu.dono} />;
+  return (
+    <>
+      {meu?.tipo === "sessao" ? <Aviso texto={SESSAO_INATIVA} /> : null}
+      {meu?.tipo === "falha" ? (
+        <Aviso
+          texto="Não foi possível verificar se você está neste lobby."
+          aoTentarDeNovo={aoTentarDeNovo}
+        />
+      ) : null}
+      <Quadro lobby={props.lobby} />
+    </>
+  );
 }
 
 export function MinhaVaga(props: Props) {
