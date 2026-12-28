@@ -103,7 +103,7 @@ export function CorrigirResultado({
             type="button"
             className="botao"
             aria-describedby={descritoPor}
-            disabled={desabilitado}
+            disabled={emVoo}
             onClick={(evento) =>
               confirmar(evento.detail, (sinal) => registrarResultado(matchId, placar, sinal), {
                 aoComecar: () => ir("botao"),
