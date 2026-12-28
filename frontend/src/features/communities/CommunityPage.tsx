@@ -273,7 +273,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
               versao={versaoDaLista}
               conviteNaTela={convite.conviteId}
               revogacao={revogacao}
-              bloqueado={abrindoLobby || encerrando}
+              bloqueado={abrindoLobby}
               aoTentarDeNovo={novaBusca}
             />
           </>
