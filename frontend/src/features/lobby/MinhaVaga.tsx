@@ -275,7 +275,7 @@ function Acoes({
           os botões dos cartões, presa no rodapé para não nascer fora da tela. */}
       {falhouMover ? null : avisoDeFalha}
       <Quadro lobby={lobby} controles={mando ? botoesDeMover : undefined} />
-      {falhouMover ? <div className="aviso-fixo">{avisoDeFalha}</div> : null}
+      {falhouMover ? <div>{avisoDeFalha}</div> : null}
     </>
   );
 }
