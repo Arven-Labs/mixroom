@@ -89,7 +89,7 @@ function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
   // que foi o meu sorteio.
   if (pedido === "encerrar" || pedido === "sortear") return false;
   // Sem os dois times o botão fica apagado com o motivo: não há o que repetir.
-  if (pedido === "iniciar") return faltaTime(lobby);
+  if (pedido === "iniciar") return false;
   const sentado = situacao === "pronto" || situacao === "aguardando";
   if (pedido === "entrar") return sentado || situacao === "cheio";
   if (pedido === "sair") return !sentado;
