@@ -52,7 +52,7 @@ export function useConvite(communityId: string, aoMudar: () => void, aoTerminar:
       setConvite({ codigo: resultado.codigoDoConvite, id: resultado.conviteId });
     } else if (resultado.tipo === "nao_encontrado") aoMudar();
     else setAviso(resultado.tipo);
-    if (resultado.tipo !== "sessao") aoTerminar();
+    aoTerminar();
   };
 
   /** Aborta o pedido em voo e apaga o código da tela. */
