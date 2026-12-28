@@ -327,11 +327,14 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.partida .acoes {
+.partida .acoes,
+.partida__item .acoes,
+.partida__item > .botao {
   margin-top: 0.75rem;
 }
 
-.partida .partida__formulario {
+.partida .partida__formulario,
+.partida__item .partida__formulario {
   margin-top: 0.75rem;
 }
 
