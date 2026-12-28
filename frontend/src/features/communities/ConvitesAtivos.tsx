@@ -63,7 +63,6 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
     const controlador = new AbortController();
     pedidoEmVoo.current = { controlador, conviteId };
     semResposta.current = null;
-    setEmVoo(true);
     setAviso(null);
 
     let resultado: ResultadoDeRevogacao;
