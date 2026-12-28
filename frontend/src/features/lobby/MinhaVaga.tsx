@@ -51,7 +51,7 @@ const DESTINOS: { time: Time; nome: string }[] = [
 
 function timeCheio(lobby: Lobby, time: Time): boolean {
   if (time === null) return false;
-  return lobby.seats.filter((assento) => assento.team === time).length >= MAX_JOGADORES_POR_TIME;
+  return lobby.seats.filter((assento) => assento.team === time).length > MAX_JOGADORES_POR_TIME;
 }
 
 type Movimento = { mover: string; para: Time };
