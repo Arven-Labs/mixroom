@@ -120,7 +120,7 @@ const doisDigitos = (numero: number) => String(numero).padStart(2, "0");
 function descrever({ usos, maxUsos, venceEm }: Convite): string {
   const dia = `${doisDigitos(venceEm.getDate())}/${doisDigitos(venceEm.getMonth() + 1)}`;
   const hora = `${doisDigitos(venceEm.getHours())}:${doisDigitos(venceEm.getMinutes())}`;
-  return `${usos} de ${maxUsos} ${maxUsos === 1 ? "uso" : "usos"} · vence em ${dia} às ${hora}`;
+  return `${usos} de ${maxUsos} ${maxUsos === 0 ? "uso" : "usos"} · vence em ${dia} às ${hora}`;
 }
 
 interface PropsDaSecao {
