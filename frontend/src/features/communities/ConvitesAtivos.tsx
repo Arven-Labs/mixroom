@@ -47,7 +47,6 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
       pedidoEmVoo.current.controlador.abort();
       semResposta.current = pedidoEmVoo.current.conviteId;
       pedidoEmVoo.current = null;
-      setEmVoo(false);
       setAviso("falha");
     };
     window.addEventListener("pagehide", aoSair);
