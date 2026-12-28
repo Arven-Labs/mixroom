@@ -249,7 +249,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     setAltura(principal.current?.offsetHeight ?? null);
     setTentativa((atual) => atual + 1);
   };
-  const convite = useConvite(communityId, recarregar, novaBusca);
+  const convite = useConvite(communityId, () => setTentativa((atual) => atual + 1), novaBusca);
   const { descartar } = convite;
   const saida = useSaida(communityId);
   const revogacao = useRevogacao(communityId, {
