@@ -107,7 +107,7 @@ export function CorrigirResultado({
             onClick={(evento) =>
               confirmar(evento.detail, (sinal) => registrarResultado(matchId, placar, sinal), {
                 aoComecar: () => ir("botao"),
-                aoRecusarMapa: () => setPasso("formulario"),
+                aoRecusarMapa: () => undefined,
               })
             }
           >
