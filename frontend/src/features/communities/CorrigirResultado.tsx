@@ -86,7 +86,7 @@ export function CorrigirResultado({
             if (campo === "mapa" && aviso === "mapa_recusado") setAviso(null);
             setDigitado((antes) => ({ ...antes, [campo]: valor }));
           }}
-          podeContinuar={!desabilitado && mudou}
+          podeContinuar={mudou}
           aoContinuar={() => ir("confirmacao")}
           // Desistir esquece o digitado: reabrir mostra o resultado da última carga.
           voltar={voltar("botao", () => setDigitado(doServidor))}
