@@ -47,6 +47,10 @@
 ## Implementação (2026-12-27, Sessão 33, mixroom#576 — 6ª fatia do P-41)
 - Encerrar lobby (`POST /api/lobbies/<id>/close/`) na tela do lobby, para quem o abriu ou a dona; o papel vem do `role` do detalhe da comunidade e só decide o que desenhar (quem autoriza é o servidor). Confirmação em dois passos na própria tela. "Confirmar encerramento" cobre a borda de baixo de onde estava "Encerrar lobby", então ignora o clique com `detail > 1` (2º de um clique duplo); o jsdom não vê essa sobreposição, medida no Chromium. Limites no P-41.
 
+## Implementação (2026-12-28, Sessão 41, mixroom#829 — 14ª fatia do P-41)
+- "Iniciar partida" no lobby (`POST /api/lobbies/<id>/matches/`, só o 201 confirma) e partidas na página da comunidade (`GET /api/communities/<uuid>/matches/`, primeira página de 50). Com a confirmação de início aberta, "Encerrar lobby" fica apagado: medido no navegador, "Confirmar encerramento" nascia no lugar do botão tocado (decisão do dono).
+- A falha das partidas aparece no alto da página, e o "Tentar de novo" recarrega membros e partidas, para não marcar quem acabou de entrar como "Ex-membro" (decisões do dono). Limites no P-41.
+
 ## Implementação (2026-12-27, Sessão 40, mixroom#798 — 13ª fatia do P-41)
 - Mover jogador de time pelo cartão (`PUT .../seats/<member_id>/team/`), para quem abriu o lobby ou a dona; o servidor decide. O quadro saiu para `Quadro.tsx` e passou a ser desenhado pelas ações (`MinhaVaga.tsx`), que passam os controles de cada cartão: o movimento divide o mesmo "um envio por vez" das outras ações. O `member_id` vem do snapshot e só vira URL se for UUID. A falha do movimento aparece depois do quadro, presa no rodapé (`position: sticky`, com a largura do aviso, para a faixa não engolir cliques). Limites no P-41.
 
