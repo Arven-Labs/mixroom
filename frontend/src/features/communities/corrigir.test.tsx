@@ -156,6 +156,7 @@ async function salvar() {
 
 describe("quem vê o botão", () => {
   it("a responsável vê, mesmo sem ter iniciado", async () => {
+    vi.stubEnv("TZ", "America/Sao_Paulo");
     await abrir({ partidas: [partida(ID_NOVA, { started_by: MEMBRO_3 })] });
 
     const corrigir = within(historico()).getByRole("button", { name: CORRIGIR });
