@@ -19,6 +19,8 @@ const AVISOS: Record<AvisoDeRevogacao, string> = {
 interface Efeitos {
   /** O convite deixou de existir: o código dele, se estiver na tela, não vale mais. */
   esquecer: (conviteId: string) => void;
+  /** Chegou a lista de ativos: o código de um convite que não está nela não vale mais. */
+  esquecerAusente: (ativos: string[]) => void;
   /** Houve revogação confirmada: o aviso do limite ficou velho. */
   aoRevogar: () => void;
   /** Pede a lista de novo. */
@@ -34,7 +36,8 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
   const pedidoEmVoo = useRef<{ controlador: AbortController; conviteId: string } | null>(null);
   /** A revogação sem resposta: a próxima lista diz se o convite ainda existe. */
   const semResposta = useRef<string | null>(null);
-  const { esquecer } = efeitos;
+  // Estáveis: a lista confere de novo quando `conferir` muda, e conferiria uma resposta velha.
+  const { esquecerAusente, aoRevogar } = efeitos;
 
   useEffect(() => {
     const aoSair = () => {
@@ -90,16 +93,18 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
     }
   };
 
-  /** A lista que chegou depois de uma revogação sem resposta, e sem o convite, a confirma. */
+  /** Toda lista apaga o código que desmente. Sem o convite de um envio sem resposta, confirma-o. */
   const conferir = useCallback(
     (ativos: Convite[]) => {
+      const ids = ativos.map((convite) => convite.id);
+      esquecerAusente(ids);
       const conviteId = semResposta.current;
-      if (conviteId === null || ativos.some((convite) => convite.id === conviteId)) return;
+      if (conviteId === null || ids.includes(conviteId)) return;
       semResposta.current = null;
-      esquecer(conviteId);
       setAviso(null);
+      aoRevogar();
     },
-    [esquecer],
+    [esquecerAusente, aoRevogar],
   );
 
   const limparAviso = useCallback(() => setAviso(null), []);
@@ -217,7 +222,10 @@ function Lista({
                 className="botao"
                 disabled={emVoo || bloqueado}
                 aria-describedby={texto}
-                onClick={() => setConfirmando(convite.id)}
+                onClick={() => {
+                  revogacao.limparAviso();
+                  setConfirmando(convite.id);
+                }}
               >
                 Revogar
               </button>

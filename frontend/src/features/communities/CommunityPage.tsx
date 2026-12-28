@@ -23,9 +23,9 @@ function AbrirLobby({
 }: {
   communityId: string;
   aoMudar: () => void;
-  /** A saída da comunidade está em voo: trocar de página agora a cortaria sem aviso. */
+  /** Saída ou revogação em voo: trocar de página agora a cortaria sem aviso. */
   bloqueado: boolean;
-  /** E o contrário: enquanto o lobby abre, a saída espera. */
+  /** E o contrário: enquanto o lobby abre, as duas esperam. */
   aoEnviar: (emVoo: boolean) => void;
 }) {
   const [emVoo, setEmVoo] = useState(false);
@@ -51,7 +51,7 @@ function AbrirLobby({
     if (controlador.signal.aborted) return;
     // Também no sucesso: o "voltar" do navegador pode restaurar esta tela como está.
     setEmVoo(false);
-    // No sucesso a saída segue esperando: a página do lobby ainda vai carregar e a cortaria.
+    // No sucesso quem espera segue esperando: a página do lobby ainda vai carregar e o cortaria.
     if (resultado.tipo !== "ok") aoEnviar(false);
 
     if (resultado.tipo === "ok") window.location.assign(`/lobbies/${resultado.lobbyId}`);
@@ -195,6 +195,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   const recarregar = () => setTentativa((atual) => atual + 1);
   const revogacao = useRevogacao(communityId, {
     esquecer: convite.esquecer,
+    esquecerAusente: convite.esquecerAusente,
     aoRevogar: convite.limparAvisoDoLimite,
     novaBusca,
     aoMudar: () => aoMudar(),
