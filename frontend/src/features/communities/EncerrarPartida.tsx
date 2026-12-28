@@ -109,12 +109,13 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
   };
 
   // O 2º clique de um clique duplo no botão anterior poderia cair na confirmação.
-  const confirmar =
-    (pedir: (sinal: AbortSignal) => Promise<ResultadoDeEncerramento>) =>
-    (evento: { detail: number }) => {
-      if (evento.detail > 1) return;
-      void enviar(pedir);
-    };
+  const confirmar = (
+    detail: number,
+    pedir: (sinal: AbortSignal) => Promise<ResultadoDeEncerramento>,
+  ) => {
+    if (detail > 1) return;
+    void enviar(pedir);
+  };
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
@@ -210,7 +211,9 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
             type="button"
             className="botao"
             disabled={desabilitado}
-            onClick={confirmar((sinal) => registrarResultado(matchId, placar, sinal))}
+            onClick={(evento) =>
+              confirmar(evento.detail, (sinal) => registrarResultado(matchId, placar, sinal))
+            }
           >
             Confirmar resultado
           </button>
@@ -225,7 +228,9 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
             type="button"
             className="botao"
             disabled={desabilitado}
-            onClick={confirmar((sinal) => cancelarPartida(matchId, sinal))}
+            onClick={(evento) =>
+              confirmar(evento.detail, (sinal) => cancelarPartida(matchId, sinal))
+            }
           >
             Confirmar cancelamento
           </button>
