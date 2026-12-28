@@ -204,7 +204,6 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   const aoMudar = () => {
     convite.limparAviso();
     saida.limparAviso();
-    revogacao.limparAviso();
     recarregar();
   };
 
