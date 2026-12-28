@@ -86,11 +86,9 @@ function Detalhe({
   painelDaDona,
   revogando,
   saida,
-  aoTentarDeNovo,
 }: {
   communityId: string;
   comunidade: Comunidade;
-  aoTentarDeNovo: () => void;
   aoMudar: () => void;
   painelDaDona: (abrindoLobby: boolean) => ReactNode;
   revogando: boolean;
@@ -128,12 +126,12 @@ function Detalhe({
           />
         </>
       )}
-      {/* A recarga traz membros e partidas juntos: só as partidas, contra a lista velha, poria
-          quem acabou de entrar como "Ex-membro". */}
+      {/* O retry recarrega a página, membros antes das partidas: só as partidas, contra uma
+          lista de membros velha, poria quem acabou de entrar como "Ex-membro". */}
       <PartidaEmAndamento
         resultado={partidas}
         membros={comunidade.members}
-        aoTentarDeNovo={aoTentarDeNovo}
+        aoTentarDeNovo={aoMudar}
         bloqueado={abrindoLobby}
       />
       {souDona ? painelDaDona(abrindoLobby) : null}
@@ -190,7 +188,6 @@ function Conteudo({
     <Detalhe
       communityId={communityId}
       comunidade={resultado.comunidade}
-      aoTentarDeNovo={aoTentarDeNovo}
       aoMudar={aoMudar}
       painelDaDona={painelDaDona}
       revogando={revogando}
@@ -218,8 +215,8 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     novaBusca,
     aoMudar: () => aoMudar(),
   });
-  // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo"
-  // não se limpa: o que houver chegou com a página em falha e ainda não apareceu.
+  // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo" da
+  // página em falha não se limpa: o que houver chegou com ela e ainda não apareceu.
   const aoMudar = () => {
     convite.limparAviso();
     saida.limparAviso();

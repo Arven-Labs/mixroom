@@ -340,6 +340,8 @@ h2 {
   margin-top: 0;
 }
 
+.lobby-aberto + .aviso,
+.tela > .botao + .aviso,
 .vazio + .aviso,
 .lista + .aviso {
   margin-top: 0.75rem;
