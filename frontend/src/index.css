@@ -84,6 +84,12 @@ h1 {
   font-size: 1.125rem;
 }
 
+.aviso-fixo {
+  position: sticky;
+  bottom: 1rem;
+  margin-top: 1rem;
+}
+
 .contagem {
   margin: 0 0 1rem;
   color: var(--tinta-suave);

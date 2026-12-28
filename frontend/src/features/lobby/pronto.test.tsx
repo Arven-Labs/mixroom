@@ -1255,7 +1255,7 @@ describe("sortear os times", () => {
   it.each<[string, Parameters<typeof abrir>[0]]>([
     ["quem manda", { sortear: [responde(500, {})] }],
     ["membro comum", { criadoPor: MEMBRO_2, pronto: [responde(500, {})] }],
-  ])("o aviso de falha vem depois de todos os botões (%s)", async (quem, opcoes) => {
+  ])("o aviso de falha vem depois dos botões de ação (%s)", async (quem, opcoes) => {
     await abrirParaSortear(opcoes);
 
     await clicar(quem === "quem manda" ? SORTEAR : "Estou pronto");

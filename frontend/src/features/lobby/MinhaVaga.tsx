@@ -54,11 +54,12 @@ function timeCheio(lobby: Lobby, time: Time): boolean {
   return lobby.seats.filter((assento) => assento.team === time).length >= MAX_JOGADORES_POR_TIME;
 }
 
+type Movimento = { mover: string; para: Time };
+
 /**
  * O que um clique pede: os dois valores do meu "pronto", entrar, sair, sortear, encerrar ou
  * mover alguém de time.
  */
-type Movimento = { mover: string; para: Time };
 type Pedido = "pronto" | "aguardando" | "entrar" | "sair" | "sortear" | "encerrar" | Movimento;
 
 /** O snapshot já não deixa nada a confirmar. Outra mudança minha não conta. */
@@ -269,10 +270,12 @@ function Acoes({
           )}
         </div>
       ) : null}
-      {/* Abaixo dos botões: acima, o aviso os empurraria e o clique repetido cairia em outro. */}
+      {/* Abaixo dos botões de ação: acima deles, o aviso os empurraria e o clique repetido
+          cairia em outro. A falha de um movimento vai depois do quadro, pelo mesmo motivo com
+          os botões dos cartões, presa no rodapé para não nascer fora da tela. */}
       {falhouMover ? null : avisoDeFalha}
       <Quadro lobby={lobby} controles={mando ? botoesDeMover : undefined} />
-      {falhouMover ? avisoDeFalha : null}
+      {falhouMover ? <div className="aviso-fixo">{avisoDeFalha}</div> : null}
     </>
   );
 }

@@ -70,6 +70,8 @@ export function moverJogador(
   team: 1 | 2 | null,
   signal: AbortSignal,
 ): Promise<ResultadoDeAcao> {
+  // O id vem do snapshot: sem ser UUID, não vira URL.
+  if (!ehUuid(memberId)) return Promise.resolve({ tipo: "falha" });
   const caminho = `/api/lobbies/${lobbyId}/seats/${memberId}/team/`;
   return escrever(caminho, "PUT", { team }, signal, semCorpo);
 }
