@@ -139,7 +139,7 @@ function Detalhe({
           souDona || partida.iniciadaPor === comunidade.member_id ? (
             <EncerrarPartida
               matchId={partida.id}
-              bloqueado={abrindoLobby || saida.emVoo || revogando}
+              bloqueado={abrindoLobby || revogando}
               aoEnviar={setEncerrando}
               aoMudar={aoMudar}
             />
