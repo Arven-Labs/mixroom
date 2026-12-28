@@ -2,6 +2,19 @@
 
 Mais recente no topo.
 
+### 2026-12-27 — Sessão 38 ("Sair da comunidade" na página da comunidade, P-41 parcial, mixroom#708)
+
+- **Pedido:** "bora continuar ent"; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** dois passos, com "Para voltar, você vai precisar de um convite." **Durante a revisão:** "Sair" e "Confirmar saída" apagados enquanto "Abrir lobby" está em voo (o plano aceitava esse caso como limite); sair da página apaga o aviso antigo da saída.
+- **Aplicado da revisão, completando a decisão acima:** com o lobby criado, a saída segue apagada até a página trocar.
+- **Desvio do plano:** o caso S8 (a página recarrega com a saída em voo) deixou de existir pela tela, porque "Abrir lobby" e a saída passaram a esperar um pelo outro; os testes dele saíram. O estado continua na página, para o aviso sobreviver à recarga do "voltar".
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `6e5af56` e nos deltas até `ae0ef7c`, sem achado crítico, alto ou médio aberto. Os baixos que ficaram são os limites do P-41.
+- **CI:** vermelho dos testes `abe801c` (run 52184179872), 28 de 33 falharam, todos parando no começo do fluxo, então as asserções de aborto, navegação, textos e "voltar" não rodaram no vermelho (a prova delas são as mutações). `6e5af56` verde. `2f04363` (run 52185855960), 4 falhas; `1901a9c` verde. `466c0d9` (run 52188148799), 2 falhas (a de "voltar" caiu na premissa, e a parte "acende" é provada pela mutação m36); `ae0ef7c` verde (run 52188676977, 501 testes de frontend). Os dois testes "não deixa 'Sair' preso" passaram de primeira.
+- **Mutações:** 36 em PRs `mut/s38-*` (#709–#744) sobre `ae0ef7c`, todas derrubaram os testes previstos, sem sobrevivente; PRs fechados e branches apagadas. Não mutados: o `abort()` do `pageshow`, redundante com o do `pagehide`.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, build de produção no `vite preview`, Chromium) em `ae0ef7c`: membro sai pelo teclado, some da lista e do banco, e o "voltar" não cai na comunidade; volta com o mesmo convite; a dona não vê o botão; sair sentado no lobby, sendo o único, encerra o lobby; em voo os dois botões ficam apagados; com o lobby abrindo, e criado sem a página trocar (navegação respondida com 204), "Confirmar saída" fica apagado; 375 e 1280 px sem rolagem lateral. **O "voltar" não foi restaurado da memória** (`persisted=false`): o aviso depois do "voltar" só tem prova por teste.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; restauração real da memória; leitor de tela; toque duplo no celular.
+- **Próximo:** listar e revogar convites (`backend/apps/communities/views.py`, `InviteView`, não lida nesta sessão); mover jogador entre times; P-01, P-40.
+
 ### 2026-12-27 — Sessão 37 ("Entrar com convite" em "Minhas comunidades", P-41 parcial, mixroom#675)
 
 - **Pedido:** "bora continaur"; plano aprovado. Produto da vez (anchor): nada.
