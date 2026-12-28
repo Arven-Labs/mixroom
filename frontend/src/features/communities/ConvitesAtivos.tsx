@@ -171,7 +171,7 @@ function Lista({
   if (resultado === null) return <Carregando />;
   if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;
   if (resultado.tipo === "falha") {
-    return <Aviso texto="Não foi possível carregar os convites." aoTentarDeNovo={aoTentarDeNovo} />;
+    return <Aviso texto="Não foi possível carregar os convites." aoTentarDeNovo={() => aoTentarDeNovo} />;
   }
   if (resultado.convites.length === 0) return <p className="vazio">Nenhum convite ativo.</p>;
 
