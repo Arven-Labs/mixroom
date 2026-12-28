@@ -152,6 +152,10 @@ async function abrir(
 
 const botao = (nome: string) => screen.getByRole("button", { name: nome });
 
+/** Os botões das minhas ações, sem os de mover de cada cartão (`mover.test.tsx`). */
+const botoesDeAcao = () =>
+  screen.getAllByRole("button").filter((um) => !um.closest(".assento"));
+
 async function clicar(nome: string) {
   await act(async () => {
     fireEvent.click(botao(nome));
@@ -886,7 +890,7 @@ describe("entrar e sair do lobby", () => {
 describe("encerrar o lobby", () => {
   const semBotao = (nome: string) =>
     expect(screen.queryByRole("button", { name: nome })).not.toBeInTheDocument();
-  const nomes = () => screen.getAllByRole("button").map((um) => um.textContent);
+  const nomes = () => botoesDeAcao().map((um) => um.textContent);
   const donaDaComunidade = responde(200, detalhe({ role: "owner" }));
 
   /** Eu abri o lobby e estou sozinho nele. */
@@ -1198,7 +1202,7 @@ describe("sortear os times", () => {
   const COM_TIMES = [assento(MEMBRO_1, { team: 2 }), assento(MEMBRO_2, { team: 1 })];
   const semBotao = (nome: string) =>
     expect(screen.queryByRole("button", { name: nome })).not.toBeInTheDocument();
-  const nomes = () => screen.getAllByRole("button").map((um) => um.textContent);
+  const nomes = () => botoesDeAcao().map((um) => um.textContent);
   const time = (nome: string) => screen.getByRole("region", { name: nome });
 
   /** Eu abri o lobby e há duas pessoas sentadas. */
@@ -1257,7 +1261,7 @@ describe("sortear os times", () => {
     await clicar(quem === "quem manda" ? SORTEAR : "Estou pronto");
 
     const aviso = screen.getByRole("alert");
-    for (const um of screen.getAllByRole("button")) {
+    for (const um of botoesDeAcao()) {
       expect(um.compareDocumentPosition(aviso)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
   });

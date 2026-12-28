@@ -3,6 +3,9 @@
 /** Espelha `MAX_SEATS` de `backend/apps/lobbies/rules.py` (contrato do lobby). */
 export const MAX_JOGADORES_NO_LOBBY = 10;
 
+/** Espelha `MAX_TEAM` de `rules.py`. */
+export const MAX_JOGADORES_POR_TIME = 5;
+
 /** Espelha `MIN_TO_SHUFFLE` de `rules.py`. */
 export const MIN_PARA_SORTEAR = 2;
 

@@ -175,6 +175,18 @@ h1 {
   color: var(--pronto);
 }
 
+.assento__mover {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.assento__mover .botao {
+  margin-top: 0;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.8rem;
+}
+
 .assento__marca {
   justify-self: start;
   padding: 0.1rem 0.45rem;
