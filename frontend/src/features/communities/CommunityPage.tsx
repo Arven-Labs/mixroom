@@ -246,7 +246,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   const [altura, setAltura] = useState<number | null>(null);
   const recarregar = () => {
     // Antes da troca: depois dela o conteúdo já saiu.
-    setAltura(principal.current?.offsetHeight ?? null);
+    if (principal.current === null) setAltura(null);
     setTentativa((atual) => atual + 1);
   };
   const convite = useConvite(communityId, recarregar, novaBusca);
