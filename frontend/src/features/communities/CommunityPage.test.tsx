@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   URL_DETALHE,
   URL_LOBBIES,
+  URL_PARTIDAS,
   detalhe,
   json,
   prepararFetchPreso,
@@ -117,7 +118,7 @@ describe("CommunityPage", () => {
 
     expect(await screen.findByRole("heading", { name: "CS de sexta" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(fetchFalso).toHaveBeenCalledTimes(6);
+    expect(fetchFalso.mock.calls.filter(([url]) => url !== URL_PARTIDAS)).toHaveLength(6);
   });
 
   it("desmontar com os pedidos em voo aborta os dois", () => {
