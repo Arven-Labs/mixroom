@@ -86,7 +86,6 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
     } else {
       setAviso(resultado.tipo);
       if (resultado.tipo === "sessao") return;
-      semResposta.current = conviteId;
       efeitos.novaBusca();
     }
   };
