@@ -63,6 +63,17 @@ export function sortearTimes(lobbyId: string, signal: AbortSignal): Promise<Resu
   return escrever(`/api/lobbies/${lobbyId}/teams/shuffle/`, "POST", null, signal, semCorpo);
 }
 
+/** `null` tira do time; o servidor só aceita de quem abriu o lobby ou da dona. */
+export function moverJogador(
+  lobbyId: string,
+  memberId: string,
+  team: 1 | 2 | null,
+  signal: AbortSignal,
+): Promise<ResultadoDeAcao> {
+  const caminho = `/api/lobbies/${lobbyId}/seats/${memberId}/team/`;
+  return escrever(caminho, "PUT", { team }, signal, semCorpo);
+}
+
 /** Apaga o lobby para todos; o servidor só aceita de quem o abriu ou da dona. */
 export function encerrarLobby(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
   return escrever(`/api/lobbies/${lobbyId}/close/`, "POST", null, signal, semCorpo);
