@@ -157,7 +157,7 @@ function Acoes({
     else if (resultado.tipo !== "ok") {
       setSemTimes(resultado.tipo === "sem_times");
       setSemConfirmacao(pedido);
-    } else if (pedido === "iniciar") window.location.assign(comunidade);
+    } else if (pedido === "iniciar") window.location.assign("/");
   };
 
   const abrirConfirmacao = (qual: "iniciar" | "encerrar") => {
