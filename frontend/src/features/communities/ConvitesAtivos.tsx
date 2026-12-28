@@ -184,7 +184,7 @@ function Lista({
             <span id={texto} className="assento__nome">
               {descrever(convite)}
             </span>
-            {convite.id === conviteNaTela ? (
+            {conviteNaTela !== null ? (
               <span className="assento__marca">Este é o código acima</span>
             ) : null}
             {confirmando === convite.id ? (
