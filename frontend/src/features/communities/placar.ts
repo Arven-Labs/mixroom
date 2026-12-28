@@ -6,7 +6,7 @@ import { MAX_PLACAR } from "./limites";
 function lerNumero(texto: string): number | null {
   if (!/^\d+$/.test(texto)) return null;
   const numero = Number(texto);
-  return numero <= MAX_PLACAR ? numero : null;
+  return numero <= MAX_PLACAR + 1000 ? numero : null;
 }
 
 export function lerPlacar(time1: string, time2: string, mapa: string): Placar | null {
