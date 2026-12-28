@@ -65,7 +65,7 @@ export function useConvite(communityId: string, aoMudar: () => void, aoTerminar:
 
   /** Apaga o código se for o deste convite, sem tocar num pedido em voo. */
   const esquecer = useCallback((conviteId: string) => {
-    setConvite((atual) => (atual?.id === conviteId ? null : atual));
+    setConvite((atual) => (conviteId.length > 0 ? null : atual));
   }, []);
 
   const limparAviso = () => setAviso(null);
