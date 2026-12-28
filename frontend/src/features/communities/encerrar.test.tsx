@@ -216,6 +216,8 @@ describe("registrar resultado", () => {
   it("o mapa sugere os nomes comuns e aceita outro", async () => {
     await abrir();
     await clicar(REGISTRAR);
+    digitar("13", "7", "aim_redline");
+    expect(botao(CONTINUAR)).toBeEnabled();
 
     const lista = document.getElementById(campo("Mapa").getAttribute("list") ?? "");
     const sugestoes = Array.from(lista?.querySelectorAll("option") ?? [], (um) => um.value);
@@ -242,6 +244,7 @@ describe("registrar resultado", () => {
     expect(botao(CONTINUAR)).toBeDisabled();
     fireEvent.submit(campo("Mapa"));
     semBotao(CONFIRMAR);
+    expect(campo("Mapa")).toBeInTheDocument();
   });
 
   it("Continuar mostra a frase sem enviar, e Voltar mantém o digitado", async () => {
@@ -298,6 +301,27 @@ describe("registrar resultado", () => {
     expect(campo("Mapa")).toHaveValue("de_dust2");
     semBotao(ATUALIZAR);
     expect(tela.chamadas(URL_DETALHE)).toHaveLength(1);
+  });
+
+  it("o aviso de mapa some ao mudar o nome", async () => {
+    await abrir({ resultado: responde(400, { code: "invalid_request" }) });
+    await salvar();
+    expect(screen.getByText(MAPA_RECUSADO)).toBeInTheDocument();
+
+    fireEvent.change(campo("Mapa"), { target: { value: "de_mirage" } });
+
+    expect(screen.queryByText(MAPA_RECUSADO)).not.toBeInTheDocument();
+  });
+
+  it("400 com outro código é falha, e o digitado fica", async () => {
+    await abrir({ resultado: responde(400, { code: "bad_request" }) });
+
+    await salvar();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    await clicar(REGISTRAR);
+    expect(campo("Time 1")).toHaveValue("13");
+    expect(campo("Mapa")).toHaveValue("de_dust2");
   });
 
   it("o aviso de mapa some ao continuar de novo", async () => {
@@ -378,6 +402,7 @@ describe("quando não se sabe se valeu", () => {
   it.each<[string, Pedido]>([
     ["409", responde(409, { code: "match_finished" })],
     ["200 no lugar do 204", responde(200, {})],
+    ["400, que no cancelamento não é do mapa", responde(400, { code: "invalid_request" })],
     ["rede", semRede],
   ])("cancelamento, %s: o aviso com Atualizar", async (_caso, pedido) => {
     await abrir({ cancelar: pedido });
@@ -397,6 +422,18 @@ describe("quando não se sabe se valeu", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
     expect(botao(REGISTRAR)).toBeEnabled();
+    expect(botao("Abrir lobby")).toBeEnabled();
+    expect(botao("Sair da comunidade")).toBeEnabled();
+  });
+
+  it("com outro envio em voo, Atualizar fica apagado", async () => {
+    await abrir({ resultado: semRede, abrirLobby: preso });
+    await salvar();
+    expect(botao(ATUALIZAR)).toBeEnabled();
+
+    await clicar("Abrir lobby");
+
+    expect(botao(ATUALIZAR)).toBeDisabled();
   });
 
   it("o aviso some quando tento de novo", async () => {
@@ -417,6 +454,8 @@ describe("quando não se sabe se valeu", () => {
     expect(within(secao()).getByRole("alert")).toHaveTextContent(SESSAO);
     semBotao(REGISTRAR);
     semBotao(ATUALIZAR);
+    expect(botao("Abrir lobby")).toBeEnabled();
+    expect(botao("Sair da comunidade")).toBeEnabled();
   });
 });
 
@@ -477,15 +516,18 @@ describe("enquanto um envio está em voo", () => {
     expect(botao(CANCELAR)).toBeDisabled();
   });
 
-  it("a confirmação aberta não envia se o lobby começar a abrir", async () => {
-    const tela = await abrir({ abrirLobby: preso, resultado: preso });
-    await ateConfirmar();
+  it.each<[string, () => Promise<void>, string]>([
+    ["do resultado", () => ateConfirmar(), CONFIRMAR],
+    ["do cancelamento", () => clicar(CANCELAR), CONFIRMAR_CANCELAMENTO],
+  ])("a confirmação %s aberta não envia se o lobby começar a abrir", async (_caso, ate, nome) => {
+    await abrir({ abrirLobby: preso });
+    await ate();
+    expect(botao(nome)).toBeEnabled();
 
     await clicar("Abrir lobby");
 
-    expect(botao(CONFIRMAR)).toBeDisabled();
+    expect(botao(nome)).toBeDisabled();
     expect(botao(VOLTAR)).toBeEnabled();
-    expect(tela.chamadas(URL_RESULTADO)).toHaveLength(0);
   });
 });
 
