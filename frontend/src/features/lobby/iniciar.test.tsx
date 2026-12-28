@@ -109,7 +109,7 @@ async function abrir(
   await avancar();
 
   const inicios_ = () => fetchFalso.mock.calls.filter(([alvo]) => String(alvo) === URL_PARTIDA);
-  return { enviar, assign, pedidos: inicios_ };
+  return { stream, enviar, assign, pedidos: inicios_ };
 }
 
 const botao = (nome: string) => screen.getByRole("button", { name: nome });
@@ -226,6 +226,31 @@ describe("confirmar o início", () => {
     expect(semBotao(CONFIRMAR)).not.toBeInTheDocument();
   });
 
+  it("sem conexão, o botão de iniciar fica apagado", async () => {
+    const tela = await abrir();
+
+    await act(async () => {
+      tela.stream.fechar();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao(INICIAR)).toBeDisabled();
+  });
+
+  it("a conexão cai com a confirmação aberta: só Cancelar fica ativo", async () => {
+    const tela = await abrir();
+    await clicar(INICIAR);
+    expect(botao(CONFIRMAR)).toBeEnabled();
+
+    await act(async () => {
+      tela.stream.fechar();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(botao(CONFIRMAR)).toBeDisabled();
+    expect(botao(CANCELAR)).toBeEnabled();
+  });
+
   it("só uma confirmação por vez, nos dois sentidos", async () => {
     await abrir();
 
@@ -273,6 +298,7 @@ describe("quando não dá certo", () => {
     ["429", responde(429, { code: "throttled" }), FALHA],
     ["500", responde(500, { code: "internal_error" }), FALHA],
     ["rede", semRede, FALHA],
+    ["200 no lugar do 201 (proxy ou manutenção)", responde(200, {}), FALHA],
   ])("%s: avisa e libera os botões", async (_caso, pedido, texto) => {
     const tela = await abrir({ iniciar: [pedido] });
 
@@ -308,6 +334,25 @@ describe("quando não dá certo", () => {
     await tela.enviar(PRONTOS);
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("um time esvazia com o pedido em voo e o 409 chega depois: sem aviso repetido", async () => {
+    let responder: (resposta: Response) => void = () => undefined;
+    const adiado: Pedido = () =>
+      new Promise<Response>((resolver) => {
+        responder = resolver;
+      });
+    const tela = await abrir({ iniciar: [adiado] });
+    await iniciar();
+    await tela.enviar(SEM_O_TIME_2);
+
+    await act(async () => {
+      responder(respostaJson(409, { code: "teams_not_ready" }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText(FALTA_TIME)).toBeInTheDocument();
   });
 
   it("o snapshot não atende o aviso de partida em andamento", async () => {

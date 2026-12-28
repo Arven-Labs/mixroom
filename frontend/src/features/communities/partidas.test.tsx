@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { cwd } from "node:process";
+
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -97,10 +101,10 @@ async function abrir(partidas: Pedido[] = [() => Promise.resolve(semPartidas())]
   });
   vi.stubGlobal("fetch", fetchFalso);
 
-  render(<CommunityPage communityId={UUID_COMUNIDADE} />);
+  const tela = render(<CommunityPage communityId={UUID_COMUNIDADE} />);
   await avancar();
   const chamadas = (url: string) => fetchFalso.mock.calls.filter(([alvo]) => String(alvo) === url);
-  return { chamadas };
+  return { chamadas, unmount: tela.unmount };
 }
 
 const secao = () => screen.getByRole("region", { name: TITULO });
@@ -120,6 +124,7 @@ describe("partida em andamento", () => {
       "Time 1: Membro 1, Membro 3",
       "Time 2: Membro 2",
     ]);
+    vemDepois(screen.getByRole("button", { name: "Abrir lobby" }), aberta());
     vemDepois(aberta(), screen.getByRole("heading", { name: "Membros" }));
     expect(within(secao()).getByText(VAZIO)).toBeInTheDocument();
     expect(itens()).toHaveLength(0);
@@ -186,6 +191,16 @@ describe("histórico", () => {
   });
 });
 
+it("o número da frase de corte é o do servidor", async () => {
+  const regras = readFileSync(resolve(cwd(), "../backend/apps/matches/rules.py"), "utf-8");
+  const tamanho = /^HISTORY_SIZE = (\d+)$/m.exec(regras)?.[1];
+  expect(tamanho).toBeDefined();
+
+  await abrir([lista([partida(ID_B)], "cursor")]);
+
+  expect(screen.getByText(`Mostrando as ${tamanho} mais recentes.`)).toBeInTheDocument();
+});
+
 describe("quando as partidas não vêm", () => {
   it.each<[string, Pedido]>([
     ["500", responde(500, { code: "internal_error" })],
@@ -198,6 +213,8 @@ describe("quando as partidas não vêm", () => {
     ["fim que não é data", lista([partida(ID_B, { ended_at: 5 })])],
     ["encerrada sem placar", lista([partida(ID_B, { score1: null })])],
     ["encerrada sem o outro placar", lista([partida(ID_B, { score2: "7" })])],
+    ["placar fracionado", lista([partida(ID_B, { score1: 1.5 })])],
+    ["o outro placar fracionado", lista([partida(ID_B, { score2: 0.5 })])],
     ["mapa que não é texto", lista([partida(ID_B, { map: null })])],
     ["jogadores que não são lista", lista([partida(ID_B, { players: null })])],
     ["jogador sem UUID", lista([partida(ID_B, { players: [jogador("x", 1)] })])],
@@ -226,6 +243,24 @@ describe("quando as partidas não vêm", () => {
 
     expect(within(secao()).getByRole("alert")).toHaveTextContent(SESSAO);
     expect(within(secao()).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("Tentar de novo mostra Carregando até a resposta, e sair da página aborta o pedido", async () => {
+    const tela = await abrir([responde(500, {}), preso]);
+
+    await act(async () => {
+      fireEvent.click(within(secao()).getByRole("button", { name: DE_NOVO }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(within(secao()).getByRole("status")).toBeInTheDocument();
+    expect(within(secao()).queryByRole("alert")).not.toBeInTheDocument();
+    const sinal = tela.chamadas(URL_PARTIDAS)[1]?.[1]?.signal;
+    expect(sinal?.aborted).toBe(false);
+
+    tela.unmount();
+
+    expect(sinal?.aborted).toBe(true);
   });
 
   it("Tentar de novo refaz só as partidas", async () => {
