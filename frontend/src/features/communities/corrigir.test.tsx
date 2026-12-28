@@ -163,6 +163,23 @@ describe("quem vê o botão", () => {
     expect(corrigir).toHaveAccessibleDescription("03/01/2027 às 14:05");
   });
 
+  it("cada botão é descrito pela data da própria partida, também na confirmação", async () => {
+    vi.stubEnv("TZ", "America/Sao_Paulo");
+    await abrir({
+      partidas: [partida(ID_NOVA), partida(ID_VELHA, { started_at: "2027-01-02T02:30:00Z" })],
+    });
+
+    const [nova, velha] = botoes(CORRIGIR);
+    expect(nova).toHaveAccessibleDescription("03/01/2027 às 14:05");
+    expect(velha).toHaveAccessibleDescription("01/01/2027 às 23:30");
+
+    await apertar(velha as HTMLElement);
+    digitar("13", "7", "de_dust2");
+    await clicar(CONTINUAR);
+
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription("01/01/2027 às 23:30");
+  });
+
   it.each([
     ["quem iniciou", MEMBRO_1],
     ["outro membro", MEMBRO_3],
@@ -190,6 +207,19 @@ describe("formulário", () => {
     expect(screen.queryByLabelText("Time 1")).not.toBeInTheDocument();
     expect(botao(CORRIGIR)).toBeEnabled();
     expect(tela.chamadas(resultadoDe(ID_NOVA))).toHaveLength(0);
+  });
+
+  it("desistir pelo Voltar esquece o digitado: reabre com o resultado atual", async () => {
+    await abrir();
+    await clicar(CORRIGIR);
+    digitar("7", "2", "de_nuke");
+
+    await clicar(VOLTAR);
+    await clicar(CORRIGIR);
+
+    expect(campo("Time 1")).toHaveValue("13");
+    expect(campo("Time 2")).toHaveValue("9");
+    expect(campo("Mapa")).toHaveValue("de_inferno");
   });
 
   it.each([
@@ -367,7 +397,24 @@ describe("uma escrita por vez", () => {
     expect(botao(CORRIGIR)).toBeDisabled();
   });
 
-  it("a confirmação da correção aberta não envia se o registro começar", async () => {
+  it("com outra correção em voo, o Atualizar de uma falha fica apagado", async () => {
+    let envios = 0;
+    await abrir({
+      partidas: [partida(ID_NOVA), partida(ID_VELHA)],
+      resultado: (init) => (envios++ === 0 ? semRede(init) : preso(init)),
+    });
+    await salvar();
+    expect(botao(ATUALIZAR)).toBeEnabled();
+
+    await apertar(botoes(CORRIGIR)[1] as HTMLElement);
+    digitar("13", "7", "de_dust2");
+    await clicar(CONTINUAR);
+    await clicar(CONFIRMAR);
+
+    expect(botao(ATUALIZAR)).toBeDisabled();
+  });
+
+  it("a confirmação da correção aberta não envia se o cancelamento começar", async () => {
     await abrir({ partidas: [ABERTA, partida(ID_NOVA)], resultado: preso });
     await clicar("Cancelar partida");
     await ateConfirmar();
