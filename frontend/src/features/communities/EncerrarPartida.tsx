@@ -98,7 +98,6 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
     else if (resultado.tipo === "sessao") setSemSessao(true);
     else {
       // O digitado fica: é só corrigir o nome.
-      if (resultado.tipo === "mapa_recusado") setPasso("formulario");
       setAviso(resultado.tipo);
     }
   };
