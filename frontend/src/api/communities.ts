@@ -237,6 +237,31 @@ export function entrarComConvite(codigo: string, signal: AbortSignal): Promise<R
   return escrever("/api/invites/redeem/", "POST", { invite_code: codigo }, signal, lerResgate);
 }
 
+/** `falha` não diz se a pessoa saiu: a resposta pode ter se perdido. */
+export type ResultadoDeSaida =
+  | { tipo: "ok" }
+  | { tipo: "sessao" }
+  | { tipo: "muitas_tentativas" }
+  | { tipo: "falha" };
+
+async function lerSaida(resposta: Response): Promise<ResultadoDeSaida> {
+  if (resposta.status === 204) return { tipo: "ok" };
+  const codigo = await lerCodigo(resposta);
+  const { status } = resposta;
+  // Já não ser membro é o que se pedia.
+  if (status === 404 && codigo === "not_found") return { tipo: "ok" };
+  if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
+  if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  return { tipo: "falha" };
+}
+
+export function sairDaComunidade(
+  communityId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeSaida> {
+  return escrever(`/api/communities/${communityId}/leave/`, "POST", null, signal, lerSaida);
+}
+
 export type ResultadoMeuMembro =
   | { tipo: "ok"; memberId: string; dono: boolean }
   | { tipo: "sessao" }
