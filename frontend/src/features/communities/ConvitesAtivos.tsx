@@ -119,7 +119,7 @@ const doisDigitos = (numero: number) => String(numero).padStart(2, "0");
 /** Sem o ano: um convite dura no máximo 30 dias. */
 function descrever({ usos, maxUsos, venceEm }: Convite): string {
   const dia = `${doisDigitos(venceEm.getDate())}/${doisDigitos(venceEm.getMonth() + 1)}`;
-  const hora = `${doisDigitos(venceEm.getHours())}:${doisDigitos(venceEm.getMinutes())}`;
+  const hora = `${doisDigitos(venceEm.getUTCHours())}:${doisDigitos(venceEm.getMinutes())}`;
   return `${usos} de ${maxUsos} ${maxUsos === 1 ? "uso" : "usos"} · vence em ${dia} às ${hora}`;
 }
 
