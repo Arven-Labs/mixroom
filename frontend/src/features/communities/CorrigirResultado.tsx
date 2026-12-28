@@ -106,7 +106,7 @@ export function CorrigirResultado({
             disabled={desabilitado}
             onClick={(evento) =>
               confirmar(evento.detail, (sinal) => registrarResultado(matchId, placar, sinal), {
-                aoComecar: () => ir("botao"),
+                aoComecar: () => setAviso(null),
                 aoRecusarMapa: () => setPasso("formulario"),
               })
             }
