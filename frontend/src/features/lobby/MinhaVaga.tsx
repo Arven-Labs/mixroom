@@ -129,7 +129,6 @@ function Acoes({
 
   const limparAvisos = () => {
     setSemConfirmacao(null);
-    setJaHaPartida(false);
     setSemTimes(false);
   };
 
