@@ -144,7 +144,7 @@ function Acoes({
 
   const botoesDeMover = (assento: AssentoNumerado) => (
     <div className="assento__mover">
-      {DESTINOS.filter(({ time }) => time !== assento.team).map(({ time, nome }) => (
+      {DESTINOS.filter(Boolean).map(({ time, nome }) => (
         <button
           key={nome}
           type="button"
