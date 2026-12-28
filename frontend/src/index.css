@@ -26,7 +26,7 @@ body,
 body {
   margin: 0;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 18rem),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 18rem) no-repeat,
     var(--fundo);
   color: var(--tinta);
 }
@@ -35,6 +35,20 @@ body {
   width: min(72rem, 100% - 2rem);
   margin: 0 auto;
   padding: 2.5rem 0 4rem;
+}
+
+/* A altura de antes da recarga (`CommunityPage`) vale só enquanto falta alguma carga: sem ela o
+   documento encolhe e o navegador volta ao topo. Fica numa coluna à parte, e não em `min-height` do
+   `<main>`: ligar e desligar `min-height` nele desliga a ancoragem de rolagem, e a página pulava
+   quando a lista de convites recarregava. */
+.tela:has(.status)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: var(--altura-guardada, 0);
+  pointer-events: none;
 }
 
 .cabecalho {

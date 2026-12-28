@@ -47,9 +47,13 @@
 ## Implementação (2026-12-27, Sessão 33, mixroom#576 — 6ª fatia do P-41)
 - Encerrar lobby (`POST /api/lobbies/<id>/close/`) na tela do lobby, para quem o abriu ou a dona; o papel vem do `role` do detalhe da comunidade e só decide o que desenhar (quem autoriza é o servidor). Confirmação em dois passos na própria tela. "Confirmar encerramento" cobre a borda de baixo de onde estava "Encerrar lobby", então ignora o clique com `detail > 1` (2º de um clique duplo); o jsdom não vê essa sobreposição, medida no Chromium. Limites no P-41.
 
+## Implementação (2026-12-28, Sessão 44, mixroom#934 — 17ª fatia do P-41)
+- Ao se recarregar, a página da comunidade guarda a altura que tinha (`--altura-guardada`, lida antes da troca), e o CSS a segura enquanto houver um "Carregando" dentro de `.tela`. A posição não muda; a área visível fica vazia até os dados chegarem (decisão do dono, contra manter o conteúdo antigo na tela).
+- A altura fica num `::after` de 1 px, fora do `<main>`. Com `min-height` no `<main>`, ligar e desligar a regra desligava a ancoragem de rolagem, e a página pulava quando a lista de convites recarregava (medido no Chromium). O degradê do fundo passou a `no-repeat`, senão recomeçava no meio da área vazia. Limites no P-41.
+
 ## Implementação (2026-12-28, Sessão 43, mixroom#898 — 16ª fatia do P-41)
 - A dona corrige o resultado em cada partida do histórico, com o mesmo `PUT` do registro (só o 200 confirma) e confirmação "Trocar … por …?". A frase do registro passou a "só a responsável pode corrigir" (decisão do dono).
-- Registro e correção dividem o formulário, o aviso e o envio. Uma escrita por vez na página. Depois de salvar, a página volta ao topo: limite no P-41, a tratar em fatia própria (decisão do dono).
+- Registro e correção dividem o formulário, o aviso e o envio. Uma escrita por vez na página. ~~Depois de salvar, a página volta ao topo: limite no P-41, a tratar em fatia própria (decisão do dono).~~ (tratado na Sessão 44, acima).
 
 ## Implementação (2026-12-28, Sessão 42, mixroom#861 — 15ª fatia do P-41)
 - Na seção "Em andamento", quem iniciou ou a dona registra o resultado (`PUT /api/matches/<uuid>/result/`, só o 200 confirma) ou cancela (`POST .../cancel/`, só o 204), cada um com confirmação. A tela só decide o que desenhar; quem autoriza é o servidor.
