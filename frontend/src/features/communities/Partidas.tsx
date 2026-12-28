@@ -3,7 +3,7 @@
 import { type ReactNode, useId } from "react";
 
 import type { Membro } from "../../api/communities";
-import type { Partida, ResultadoDePartidas } from "../../api/matches";
+import type { Partida, Placar, ResultadoDePartidas } from "../../api/matches";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 
 const doisDigitos = (numero: number) => String(numero).padStart(2, "0");
@@ -78,20 +78,32 @@ export function PartidaEmAndamento({
 }
 
 /** Some na falha: o aviso fica no alto. */
-export function Historico({ resultado, membros }: Props) {
+export function Historico({ resultado, membros, acoes }: Props & { acoes: AcoesDaEncerrada }) {
   const titulo = useId();
   if (resultado?.tipo === "falha") return null;
   return (
     <section aria-labelledby={titulo}>
       <h2 id={titulo}>Partidas</h2>
-      <Lista resultado={resultado} membros={membros} />
+      <Lista resultado={resultado} membros={membros} acoes={acoes} />
     </section>
   );
 }
 
 type Vinda = Exclude<ResultadoDePartidas, { tipo: "falha" }> | null;
 
-function Lista({ resultado, membros }: { resultado: Vinda; membros: Membro[] }) {
+/** O que a pessoa pode fazer com uma partida encerrada; `idDaData` é o elemento com a data dela. */
+type AcoesDaEncerrada = (partida: Partida, placar: Placar, idDaData: string) => ReactNode;
+
+function Lista({
+  resultado,
+  membros,
+  acoes,
+}: {
+  resultado: Vinda;
+  membros: Membro[];
+  acoes: AcoesDaEncerrada;
+}) {
+  const prefixo = useId();
   if (resultado === null) return <Carregando />;
   if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;
   const encerradas = resultado.partidas.flatMap((partida) =>
@@ -105,11 +117,14 @@ function Lista({ resultado, membros }: { resultado: Vinda; membros: Membro[] }) 
         <ul className="lista">
           {encerradas.map(({ partida, placar }) => (
             <li key={partida.id} className="lista__item partida__item">
-              <p className="assento__nome">{quando(partida.comecouEm)}</p>
+              <p id={`${prefixo}-${partida.id}`} className="assento__nome">
+                {quando(partida.comecouEm)}
+              </p>
               <p className="partida__placar">
                 {placar.time1} x {placar.time2} · {placar.mapa}
               </p>
               <Times partida={partida} membros={membros} />
+              {acoes(partida, placar, `${prefixo}-${partida.id}`)}
             </li>
           ))}
         </ul>

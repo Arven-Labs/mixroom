@@ -6,6 +6,7 @@ import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { carregarPartidas } from "../../api/matches";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { ConvitesAtivos, useRevogacao } from "./ConvitesAtivos";
+import { CorrigirResultado } from "./CorrigirResultado";
 import { EncerrarPartida } from "./EncerrarPartida";
 import { GerarConvite, useConvite } from "./GerarConvite";
 import { Historico, PartidaEmAndamento } from "./Partidas";
@@ -106,6 +107,8 @@ function Detalhe({
   const souDona = comunidade.members.some(
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
   );
+  // Uma escrita por vez: a recarga (ou a troca de página) de uma cortaria a outra.
+  const ocupada = abrindoLobby || saida.emVoo || revogando || encerrando;
   return (
     <>
       <header className="cabecalho">
@@ -139,7 +142,7 @@ function Detalhe({
           souDona || partida.iniciadaPor === comunidade.member_id ? (
             <EncerrarPartida
               matchId={partida.id}
-              bloqueado={abrindoLobby || saida.emVoo || revogando}
+              bloqueado={ocupada}
               aoEnviar={setEncerrando}
               aoMudar={aoMudar}
             />
@@ -162,7 +165,22 @@ function Detalhe({
       {souDona ? null : (
         <SairDaComunidade {...saida} bloqueado={abrindoLobby || encerrando} />
       )}
-      <Historico resultado={partidas} membros={comunidade.members} />
+      <Historico
+        resultado={partidas}
+        membros={comunidade.members}
+        acoes={(partida, placar, idDaData) =>
+          souDona ? (
+            <CorrigirResultado
+              matchId={partida.id}
+              atual={placar}
+              descritoPor={idDaData}
+              bloqueado={ocupada}
+              aoEnviar={setEncerrando}
+              aoMudar={aoMudar}
+            />
+          ) : null
+        }
+      />
     </>
   );
 }

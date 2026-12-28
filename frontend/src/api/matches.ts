@@ -120,7 +120,7 @@ async function lerEncerramento(
   return { tipo: "falha" };
 }
 
-/** Encerra a partida; só de quem a iniciou ou da dona. */
+/** Encerra a partida (quem a iniciou ou a dona); já encerrada, corrige, e só a dona. */
 export function registrarResultado(
   matchId: string,
   { time1, time2, mapa }: Placar,
