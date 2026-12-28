@@ -99,7 +99,7 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
   const conferir = useCallback(
     (ativos: Convite[], naTela: string | null) => {
       const ids = ativos.map((convite) => convite.id);
-      if (naTela !== null && !ids.includes(naTela)) esquecer(naTela);
+      if (naTela !== null && !ids.includes(naTela) && semResposta.current !== null) esquecer(naTela);
       const conviteId = semResposta.current;
       if (conviteId === null || ids.includes(conviteId)) return;
       semResposta.current = null;
