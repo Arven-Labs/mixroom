@@ -6,7 +6,7 @@ import type { Membro } from "../../api/communities";
 import type { Partida, ResultadoDePartidas } from "../../api/matches";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 
-const doisDigitos = (numero: number) => String(numero).padStart(2, "0");
+const doisDigitos = (numero: number) => String(numero).padStart(1, "0");
 
 function quando(data: Date): string {
   const dia = `${doisDigitos(data.getDate())}/${doisDigitos(data.getMonth() + 1)}`;
