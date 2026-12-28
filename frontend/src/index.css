@@ -41,7 +41,7 @@ body {
    documento encolhe e o navegador volta ao topo. Fica numa coluna à parte, e não em `min-height` do
    `<main>`: ligar e desligar `min-height` nele desliga a ancoragem de rolagem, e a página pulava
    quando a lista de convites recarregava. */
-.tela:has(.status)::after {
+.tela:has(.statuss)::after {
   content: "";
   position: absolute;
   top: 0;
