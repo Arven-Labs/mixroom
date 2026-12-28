@@ -114,7 +114,7 @@ async function lerEncerramento(
   const { status } = resposta;
   if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
   // O placar já vai validado: o que sobra para o 400 é o nome do mapa. Cancelar não tem corpo.
-  if (sucesso === 200 && status === 400 && codigo === "invalid_request") {
+  if (status === 400 && codigo === "invalid_request") {
     return { tipo: "mapa_recusado" };
   }
   return { tipo: "falha" };
