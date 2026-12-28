@@ -214,7 +214,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
             key="confirmar"
             type="button"
             className="botao"
-            disabled={desabilitado}
+            disabled={emVoo}
             onClick={(evento) =>
               confirmar(evento.detail, (sinal) => registrarResultado(matchId, placar, sinal))
             }
