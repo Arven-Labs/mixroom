@@ -302,7 +302,7 @@ function ComMeuMembro({
           aoTentarDeNovo={aoTentarDeNovo}
         />
       ) : null}
-      <Quadro lobby={props.lobby} />
+      {meu !== null ? <Quadro lobby={props.lobby} /> : null}
     </>
   );
 }
