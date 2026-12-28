@@ -281,8 +281,13 @@ h2 {
   margin-bottom: 1rem;
 }
 
-.acoes .botao {
+.acoes .botao,
+.lista__item > .botao {
   margin-top: 0;
+}
+
+.lista__item > .acoes {
+  margin-bottom: 0;
 }
 
 .acoes__frase {

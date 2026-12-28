@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
+import { ConvitesAtivos, useRevogacao } from "./ConvitesAtivos";
 import { GerarConvite, useConvite } from "./GerarConvite";
 import { SairDaComunidade, useSaida } from "./SairDaComunidade";
 import { useCarga } from "./useCarga";
@@ -22,9 +23,9 @@ function AbrirLobby({
 }: {
   communityId: string;
   aoMudar: () => void;
-  /** A saída da comunidade está em voo: trocar de página agora a cortaria sem aviso. */
+  /** Saída ou revogação em voo: trocar de página agora a cortaria sem aviso. */
   bloqueado: boolean;
-  /** E o contrário: enquanto o lobby abre, a saída espera. */
+  /** E o contrário: enquanto o lobby abre, as duas esperam. */
   aoEnviar: (emVoo: boolean) => void;
 }) {
   const [emVoo, setEmVoo] = useState(false);
@@ -50,7 +51,7 @@ function AbrirLobby({
     if (controlador.signal.aborted) return;
     // Também no sucesso: o "voltar" do navegador pode restaurar esta tela como está.
     setEmVoo(false);
-    // No sucesso a saída segue esperando: a página do lobby ainda vai carregar e a cortaria.
+    // No sucesso quem espera segue esperando: a página do lobby ainda vai carregar e o cortaria.
     if (resultado.tipo !== "ok") aoEnviar(false);
 
     if (resultado.tipo === "ok") window.location.assign(`/lobbies/${resultado.lobbyId}`);
@@ -80,13 +81,15 @@ function Detalhe({
   communityId,
   comunidade,
   aoMudar,
-  convite,
+  painelDaDona,
+  revogando,
   saida,
 }: {
   communityId: string;
   comunidade: Comunidade;
   aoMudar: () => void;
-  convite: ReactNode;
+  painelDaDona: (abrindoLobby: boolean) => ReactNode;
+  revogando: boolean;
   saida: ReturnType<typeof useSaida>;
 }) {
   const [abrindoLobby, setAbrindoLobby] = useState(false);
@@ -111,12 +114,12 @@ function Detalhe({
           <AbrirLobby
             communityId={communityId}
             aoMudar={aoMudar}
-            bloqueado={saida.emVoo}
+            bloqueado={saida.emVoo || revogando}
             aoEnviar={setAbrindoLobby}
           />
         </>
       )}
-      {souDona ? convite : null}
+      {souDona ? painelDaDona(abrindoLobby) : null}
       <h2>Membros</h2>
       <ul className="lista">
         {comunidade.members.map((membro, indice) => (
@@ -138,13 +141,15 @@ function Conteudo({
   communityId,
   aoTentarDeNovo,
   aoMudar,
-  convite,
+  painelDaDona,
+  revogando,
   saida,
 }: {
   communityId: string;
   aoTentarDeNovo: () => void;
   aoMudar: () => void;
-  convite: ReactNode;
+  painelDaDona: (abrindoLobby: boolean) => ReactNode;
+  revogando: boolean;
   saida: ReturnType<typeof useSaida>;
 }) {
   const carregar = useCallback(
@@ -168,7 +173,8 @@ function Conteudo({
       communityId={communityId}
       comunidade={resultado.comunidade}
       aoMudar={aoMudar}
-      convite={convite}
+      painelDaDona={painelDaDona}
+      revogando={revogando}
       saida={saida}
     />
   );
@@ -176,15 +182,29 @@ function Conteudo({
 
 export function CommunityPage({ communityId }: { communityId: string }) {
   const [tentativa, setTentativa] = useState(0);
-  const convite = useConvite(communityId, () => setTentativa((atual) => atual + 1));
+  // Refazer a lista de convites não remonta a página.
+  const [versaoDaLista, setVersaoDaLista] = useState(0);
+  const novaBusca = () => setVersaoDaLista((atual) => atual + 1);
+  const convite = useConvite(
+    communityId,
+    () => setTentativa((atual) => atual + 1),
+    novaBusca,
+  );
   const { descartar } = convite;
   const saida = useSaida(communityId);
   const recarregar = () => setTentativa((atual) => atual + 1);
+  const revogacao = useRevogacao(communityId, {
+    esquecer: convite.esquecer,
+    aoRevogar: convite.limparAvisoDoLimite,
+    novaBusca,
+    aoMudar: () => aoMudar(),
+  });
   // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo"
   // não se limpa: o que houver chegou com a página em falha e ainda não apareceu.
   const aoMudar = () => {
     convite.limparAviso();
     saida.limparAviso();
+    revogacao.limparAviso();
     recarregar();
   };
 
@@ -215,7 +235,20 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         communityId={communityId}
         aoTentarDeNovo={recarregar}
         aoMudar={aoMudar}
-        convite={<GerarConvite {...convite} />}
+        painelDaDona={(abrindoLobby) => (
+          <>
+            <GerarConvite {...convite} />
+            <ConvitesAtivos
+              communityId={communityId}
+              versao={versaoDaLista}
+              conviteNaTela={convite.conviteId}
+              revogacao={revogacao}
+              bloqueado={abrindoLobby}
+              aoTentarDeNovo={novaBusca}
+            />
+          </>
+        )}
+        revogando={revogacao.emVoo}
         saida={saida}
       />
     </main>

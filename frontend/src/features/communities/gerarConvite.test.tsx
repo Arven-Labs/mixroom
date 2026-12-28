@@ -15,6 +15,8 @@ const URL_CONVITES = `/api/communities/${UUID_COMUNIDADE}/invites/`;
 const TOKEN = "t".repeat(64);
 const CODIGO = "Abc123_-".padEnd(22, "x");
 const OUTRO_CODIGO = "Zyx987-_".padEnd(22, "y");
+const ID_DO_CODIGO = "aaaaaaaa-1111-4111-8111-111111111111";
+const ID_DO_OUTRO = "bbbbbbbb-2222-4222-8222-222222222222";
 
 const GERAR = "Gerar convite";
 const COPIAR = "Copiar código";
@@ -22,7 +24,7 @@ const CAMPO = "Código do convite";
 const PRAZO =
   "Copie agora: o código não aparece de novo. Vale por 7 dias, para até 10 pessoas. Quem tiver o código pode entrar.";
 const NO_LIMITE =
-  "Já há 10 convites ativos. Um novo só pode ser gerado quando um deles vencer ou esgotar.";
+  "Já há 10 convites ativos. Revogue um ou espere um deles vencer ou esgotar.";
 const FALHA = "Não foi possível confirmar. Tente de novo.";
 const MUITAS = "Muitas tentativas. Espere um minuto e tente de novo.";
 const SESSAO = "Sessão não ativa. Entre novamente.";
@@ -59,7 +61,12 @@ function atrasado() {
 }
 
 const gerado = (codigo: string) =>
-  responde(201, { id: UUID_COMUNIDADE, uses: 0, max_uses: 10, invite_code: codigo });
+  responde(201, {
+    id: codigo === CODIGO ? ID_DO_CODIGO : ID_DO_OUTRO,
+    uses: 0,
+    max_uses: 10,
+    invite_code: codigo,
+  });
 
 const DONA = responde(
   200,
@@ -113,6 +120,16 @@ async function abrir(opcoes: Opcoes = {}) {
     if (url === URL_LOBBIES) return opcoes.abrirLobby?.(init) ?? inesperado();
     if (url === URL_CSRF) return (opcoes.csrf ?? responde(200, { token: TOKEN }))(init);
     if (url === URL_CONVITES && metodo === "POST") return convites.shift()?.(init) ?? inesperado();
+    // Os dois convites seguem ativos: a tela apaga o código que a lista não tiver.
+    if (url === URL_CONVITES && metodo === "GET") {
+      const ativos = [ID_DO_CODIGO, ID_DO_OUTRO].map((id) => ({
+        id,
+        expires_at: "2027-01-03T12:00:00Z",
+        max_uses: 10,
+        uses: 0,
+      }));
+      return Promise.resolve(respostaJson(200, ativos));
+    }
     return inesperado();
   });
   vi.stubGlobal("fetch", fetchFalso);
@@ -126,7 +143,10 @@ async function abrir(opcoes: Opcoes = {}) {
     ...tela,
     fetchFalso,
     assign,
-    posts: () => fetchFalso.mock.calls.filter(([url]) => String(url) === URL_CONVITES),
+    posts: () =>
+      fetchFalso.mock.calls.filter(
+        ([url, init]) => String(url) === URL_CONVITES && init?.method === "POST",
+      ),
     cargas: () => fetchFalso.mock.calls.filter(([url]) => String(url) === URL_DETALHE).length,
   };
 }

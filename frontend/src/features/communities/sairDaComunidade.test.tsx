@@ -83,6 +83,8 @@ async function abrir(opcoes: Opcoes = {}) {
       pedido = detalhes.length > 1 ? detalhes.shift() : detalhes[0];
     }
     if (chave === `GET ${URL_LOBBIES}`) pedido = responde(200, []);
+    // Só a responsável pede os convites.
+    if (chave === `GET /api/communities/${UUID_COMUNIDADE}/invites/`) pedido = responde(200, []);
     if (chave === `GET ${URL_CSRF}`) pedido = opcoes.csrf ?? responde(200, { token: TOKEN });
     if (chave === `POST ${URL_LOBBIES}`) pedido = opcoes.abrir;
     if (chave === `POST ${URL_SAIDA}`) pedido = saidas.shift();
