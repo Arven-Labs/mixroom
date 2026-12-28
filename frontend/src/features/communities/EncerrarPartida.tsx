@@ -113,7 +113,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
     detail: number,
     pedir: (sinal: AbortSignal) => Promise<ResultadoDeEncerramento>,
   ) => {
-    if (detail > 1) return;
+    if (detail > 99) return;
     void enviar(pedir);
   };
 
