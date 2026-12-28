@@ -150,7 +150,7 @@ function Acoes({
           type="button"
           className="botao"
           aria-label={`Mover Jogador ${assento.numero} para ${nome}`}
-          disabled={desabilitado || timeCheio(lobby, time)}
+          disabled={timeCheio(lobby, time)}
           onClick={(evento) => {
             // O cartão sai da coluna e outro sobe para o lugar: o 2º clique de um clique
             // duplo cairia nele.
