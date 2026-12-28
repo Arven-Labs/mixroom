@@ -66,7 +66,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
   const pedidoEmVoo = useRef<AbortController | null>(null);
   const id = useId();
 
-  useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+  useEffect(() => () => undefined, []);
 
   const placar = lerPlacar(time1, time2, mapa);
   const desabilitado = emVoo || bloqueado;
