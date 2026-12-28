@@ -136,7 +136,7 @@ function Detalhe({
         aoTentarDeNovo={aoMudar}
         bloqueado={abrindoLobby}
         acoes={(partida) =>
-          souDona || partida.iniciadaPor === comunidade.member_id ? (
+          partida.iniciadaPor !== undefined ? (
             <EncerrarPartida
               matchId={partida.id}
               bloqueado={abrindoLobby || saida.emVoo || revogando}
