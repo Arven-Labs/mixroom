@@ -76,7 +76,7 @@ export function Quadro({ lobby, controles }: { lobby: Lobby; controles?: Control
         />
         <Time
           titulo="Time 2"
-          cheio={time2.length >= MAX_JOGADORES_POR_TIME}
+          cheio={time2.length > MAX_JOGADORES_POR_TIME}
           assentos={time2}
           {...comuns}
         />
