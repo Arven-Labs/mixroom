@@ -154,7 +154,7 @@ function Acoes({
           onClick={(evento) => {
             // O cartão sai da coluna e outro sobe para o lugar: o 2º clique de um clique
             // duplo cairia nele.
-            if (evento.detail > 1) return;
+            if (evento.detail !== 1) return;
             void agir({ mover: assento.member_id, para: time }, (sinal) =>
               moverJogador(lobbyId, assento.member_id, time, sinal),
             );
