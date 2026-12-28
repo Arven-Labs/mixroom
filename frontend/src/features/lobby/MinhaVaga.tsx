@@ -127,7 +127,7 @@ function Acoes({
     return (
       <>
         <Aviso texto={SESSAO_INATIVA} />
-        <Quadro lobby={lobby} />
+        <Quadro lobby={{ ...lobby, seats: [] }} />
       </>
     );
   }
