@@ -19,8 +19,6 @@ const AVISOS: Record<AvisoDeRevogacao, string> = {
 interface Efeitos {
   /** O convite deixou de existir: o código dele, se estiver na tela, não vale mais. */
   esquecer: (conviteId: string) => void;
-  /** Chegou a lista de ativos: o código de um convite que não está nela não vale mais. */
-  esquecerAusente: (ativos: string[]) => void;
   /** Houve revogação confirmada: o aviso do limite ficou velho. */
   aoRevogar: () => void;
   /** Pede a lista de novo. */
@@ -37,7 +35,7 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
   /** A revogação sem resposta: a próxima lista diz se o convite ainda existe. */
   const semResposta = useRef<string | null>(null);
   // Estáveis: a lista confere de novo quando `conferir` muda, e conferiria uma resposta velha.
-  const { esquecerAusente, aoRevogar } = efeitos;
+  const { esquecer, aoRevogar } = efeitos;
 
   useEffect(() => {
     const aoSair = () => {
@@ -93,18 +91,22 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
     }
   };
 
-  /** Toda lista apaga o código que desmente. Sem o convite de um envio sem resposta, confirma-o. */
+  /**
+   * Toda lista apaga o código que desmente: convite que sai dos ativos não volta. `naTela` é o
+   * do desenho daquela lista, para ela não apagar um código gerado depois. Sem o convite de um
+   * envio sem resposta, confirma-o.
+   */
   const conferir = useCallback(
-    (ativos: Convite[]) => {
+    (ativos: Convite[], naTela: string | null) => {
       const ids = ativos.map((convite) => convite.id);
-      esquecerAusente(ids);
+      if (naTela !== null && !ids.includes(naTela)) esquecer(naTela);
       const conviteId = semResposta.current;
       if (conviteId === null || ids.includes(conviteId)) return;
       semResposta.current = null;
       setAviso(null);
       aoRevogar();
     },
-    [esquecerAusente, aoRevogar],
+    [esquecer, aoRevogar],
   );
 
   const limparAviso = useCallback(() => setAviso(null), []);
@@ -163,8 +165,8 @@ function Lista({
   const { conferir, emVoo, revogar } = revogacao;
 
   useEffect(() => {
-    if (resultado?.tipo === "ok") conferir(resultado.convites);
-  }, [resultado, conferir]);
+    if (resultado?.tipo === "ok") conferir(resultado.convites, conviteNaTela);
+  }, [resultado, conviteNaTela, conferir]);
 
   if (resultado === null) return <Carregando />;
   if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;

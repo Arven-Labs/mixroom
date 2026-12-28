@@ -68,16 +68,6 @@ export function useConvite(communityId: string, aoMudar: () => void, aoTerminar:
     setConvite((atual) => (atual?.id === conviteId ? null : atual));
   }, []);
 
-  /**
-   * Apaga o código cujo convite a lista de ativos já não traz (revogado, esgotado ou vencido):
-   * convite que sai dela não volta. Sem id não há como saber, e o código fica.
-   */
-  const esquecerAusente = useCallback((ativos: string[]) => {
-    setConvite((atual) =>
-      atual !== null && atual.id !== null && !ativos.includes(atual.id) ? null : atual,
-    );
-  }, []);
-
   const limparAviso = () => setAviso(null);
   const limparAvisoDoLimite = useCallback(
     () => setAviso((atual) => (atual === "no_limite" ? null : atual)),
@@ -92,7 +82,6 @@ export function useConvite(communityId: string, aoMudar: () => void, aoTerminar:
     gerar,
     descartar,
     esquecer,
-    esquecerAusente,
     limparAviso,
     limparAvisoDoLimite,
   };

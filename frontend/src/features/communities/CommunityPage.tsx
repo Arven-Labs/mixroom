@@ -195,7 +195,6 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   const recarregar = () => setTentativa((atual) => atual + 1);
   const revogacao = useRevogacao(communityId, {
     esquecer: convite.esquecer,
-    esquecerAusente: convite.esquecerAusente,
     aoRevogar: convite.limparAvisoDoLimite,
     novaBusca,
     aoMudar: () => aoMudar(),

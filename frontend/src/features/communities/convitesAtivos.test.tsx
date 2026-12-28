@@ -343,6 +343,7 @@ describe("convites ativos: depois de gerar", () => {
 
     expect(linhas()).toHaveLength(1);
     expect(linhas()[0]).toHaveTextContent(LINHA_C);
+    expect(campo()).toHaveValue(CODIGO);
   });
 });
 
@@ -460,9 +461,13 @@ describe("convites ativos: revogar", () => {
   });
 
   it("a lista do próprio 'Gerar' já sem o convite: o código some", async () => {
-    await abrir({ listas: [lista(A)], geracoes: [gerado(ID_C, CODIGO)] });
-
+    const nova = atrasado();
+    await abrir({ listas: [lista(A), nova.pedido], geracoes: [gerado(ID_C, CODIGO)] });
     await clicar(GERAR);
+    expect(campo()).toHaveValue(CODIGO);
+
+    nova.entregar(respostaJson(200, [A]));
+    await avancar();
 
     expect(linhas()).toHaveLength(1);
     semCampo();
