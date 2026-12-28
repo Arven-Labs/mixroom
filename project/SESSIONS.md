@@ -2,6 +2,18 @@
 
 Mais recente no topo.
 
+### 2026-12-28 — Sessão 44 (manter a posição depois de salvar, P-41 parcial, mixroom#934)
+
+- **Pedido:** a próxima fatia combinada na Sessão 43; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** guardar a altura, com a área vazia durante a carga, em vez de manter o conteúdo antigo; o 2º toque em página curta fica como limite (P-41). A 1ª pergunta sobre ele dava só o total (5 para 6 em 96); foi refeita com a separação por ação, e a resposta se manteve.
+- **Fora do plano:** a regra deixou de ser `min-height` no `<main>` e passou a um `::after` (a revisão mediu a página pulando com os convites); o degradê do fundo passou a `no-repeat`, o que vale para todas as telas.
+- **Revisão:** `adversarial-reviewer` no diff até `17b0852` e nos deltas até `1f74b6c` e `0e509ce`; sem crítico, 2 importantes na 1ª rodada, resolvidos. Sem `security-auditor` (fora do §4).
+- **CI:** a 1ª rodada vermelha (`595163f`) não vale, porque o `fetch` falso do teste não respondia a lista de lobbies. Vermelhas válidas: `2bbe33a`, 6 falhas (3 testes passaram de primeira, caracterização); `5fa1a13`, 1; `13ddd13`, 1. `0e509ce` verde, 758 testes no frontend. Os reforços de `5fa1a13` à classe `.status` e ao `offsetHeight` falso não tiveram rodada vermelha própria.
+- **Mutações:** 9 em PRs `mut/s44-*` (#937–#945) sobre `0e509ce`, todas derrubaram exatamente os testes previstos; PRs fechados e branches apagadas.
+- **Prova no navegador (Chromium headless, build de produção de `1f74b6c`, API e Postgres descartáveis):** corrigir, registrar e cancelar a 375, 390 e 430 px: `scrollY` igual antes e depois nos 15 casos; sem a regra, os 15 foram a 0. Sob o ponto tocado, nada ou "Revogar" (pede confirmação). O `no-repeat` (`0e509ce`) foi visto só pela revisão, com servidor falso.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; leitor de tela.
+- **Próximo:** não li o código; a lista do que falta está na 16ª fatia do P-41 (`PENDING.md`).
+
 ### 2026-12-28 — Sessão 43 (corrigir resultado pela tela, P-41 parcial, mixroom#898)
 
 - **Pedido:** "bora continuar", sobre o próximo passo recomendado; plano aprovado. Produto da vez (anchor): nada.
