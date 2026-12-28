@@ -257,7 +257,7 @@ export function revogarConvite(
   signal: AbortSignal,
 ): Promise<ResultadoDeRevogacao> {
   const caminho = `/api/communities/${communityId}/invites/${conviteId}/`;
-  return escrever(caminho, "DELETE", null, signal, lerRevogacao);
+  return escrever(caminho, "DELETE", {}, signal, lerRevogacao);
 }
 
 /** `falha` não diz se a pessoa entrou: a resposta pode ter se perdido. */
