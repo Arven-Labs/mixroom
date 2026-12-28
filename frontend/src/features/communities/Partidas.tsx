@@ -117,14 +117,14 @@ function Lista({
         <ul className="lista">
           {encerradas.map(({ partida, placar }) => (
             <li key={partida.id} className="lista__item partida__item">
-              <p id={`${prefixo}-${partida.id}`} className="assento__nome">
+              <p id={prefixo} className="assento__nome">
                 {quando(partida.comecouEm)}
               </p>
               <p className="partida__placar">
                 {placar.time1} x {placar.time2} · {placar.mapa}
               </p>
               <Times partida={partida} membros={membros} />
-              {acoes(partida, placar, `${prefixo}-${partida.id}`)}
+              {acoes(partida, placar, prefixo)}
             </li>
           ))}
         </ul>
