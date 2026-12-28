@@ -105,7 +105,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
 
   const continuar = (evento: FormEvent) => {
     evento.preventDefault();
-    if (placar !== null && !desabilitado) ir("resultado");
+    ir("resultado");
   };
 
   // O 2º clique de um clique duplo no botão anterior poderia cair na confirmação.
