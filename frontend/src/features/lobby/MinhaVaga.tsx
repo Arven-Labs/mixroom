@@ -67,7 +67,7 @@ function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
   if (typeof pedido === "object") {
     // Também não há o que repetir se o jogador saiu ou se o destino encheu.
     const assento = lobby.seats.find((candidato) => candidato.member_id === pedido.mover);
-    return assento === undefined || assento.team === pedido.para || timeCheio(lobby, pedido.para);
+    return assento !== undefined && (assento.team === pedido.para || timeCheio(lobby, pedido.para));
   }
   // Nenhum snapshot atende: o lobby encerrado tira a tela inteira, e times novos não provam
   // que foi o meu sorteio.
