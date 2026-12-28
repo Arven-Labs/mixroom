@@ -280,7 +280,7 @@ function Acoes({
                 disabled={desabilitado}
                 onClick={(evento) => {
                   // O 2º clique de um clique duplo em "Iniciar partida" poderia cair aqui.
-                  if (evento.detail > 1) return;
+                  if (evento.detail > 99) return;
                   void agir("iniciar", (sinal) => iniciarPartida(lobbyId, sinal));
                 }}
               >
