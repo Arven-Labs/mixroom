@@ -140,7 +140,7 @@ function Acoes({
     semConfirmacao !== null ? (
       <Aviso texto="Não foi possível confirmar. Tente de novo." />
     ) : null;
-  const falhouMover = typeof semConfirmacao === "object" && semConfirmacao !== null;
+  const falhouMover = typeof semConfirmacao === "object" && semConfirmacao === undefined;
 
   const botoesDeMover = (assento: AssentoNumerado) => (
     <div className="assento__mover">
