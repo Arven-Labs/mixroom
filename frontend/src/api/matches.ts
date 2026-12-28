@@ -109,7 +109,7 @@ async function lerEncerramento(
   resposta: Response,
   sucesso: 200 | 204,
 ): Promise<ResultadoDeEncerramento> {
-  if (resposta.status === sucesso) return { tipo: "ok" };
+  if (resposta.ok) return { tipo: "ok" };
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
   if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
