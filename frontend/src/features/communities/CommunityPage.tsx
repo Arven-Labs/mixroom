@@ -108,7 +108,7 @@ function Detalhe({
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
   );
   // Uma escrita por vez: a recarga (ou a troca de página) de uma cortaria a outra.
-  const ocupada = abrindoLobby || saida.emVoo || revogando || encerrando;
+  const ocupada = abrindoLobby || saida.emVoo || revogando;
   return (
     <>
       <header className="cabecalho">
