@@ -87,7 +87,7 @@ export function carregarPartidas(
 
 async function lerInicio(resposta: Response): Promise<ResultadoDeInicio> {
   // Só o 201: outro 2xx não é deste servidor (proxy, página de manutenção).
-  if (resposta.status === 201) return { tipo: "ok" };
+  if (resposta.ok) return { tipo: "ok" };
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
   if (status === 409 && codigo === "match_in_progress") return { tipo: "em_andamento" };
