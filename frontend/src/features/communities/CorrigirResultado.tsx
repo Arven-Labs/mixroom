@@ -116,7 +116,7 @@ export function CorrigirResultado({
           {voltar("formulario")}
         </div>
       ) : null}
-      <AvisoDoEnvio aviso={aviso} aoAtualizar={aoMudar} bloqueado={desabilitado} />
+      <AvisoDoEnvio aviso={aviso} aoAtualizar={() => undefined} bloqueado={desabilitado} />
     </>
   );
 }
