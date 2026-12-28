@@ -2,6 +2,20 @@
 
 Mais recente no topo.
 
+### 2026-12-27 — Sessão 39 (listar e revogar convites na página da comunidade, P-41 parcial, mixroom#745)
+
+- **Pedido:** "bora continuar"; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** cada linha com usos, prazo e a marca "Este é o código acima"; dois passos, com "O código deixa de valer. Quem já entrou continua."; lista sempre visível; limite com "Revogue um ou espere um deles vencer ou esgotar.". **Durante a revisão:** toda lista carregada sem o convite do código apaga o código, sem mensagem.
+- **Desvios do plano, reversíveis:** `Conteudo` e `Detalhe` ganharam um booleano `revogando` (o plano dizia sem props de revogação); "Revogar" apaga o aviso anterior, como na saída; margens do botão na linha; uma geração que termina fecha a confirmação aberta.
+- **Aplicado da revisão:** a revogação confirmada pela lista também limpa o aviso do limite; a lista só desmente o código que estava na tela quando ela foi desenhada (a primeira forma do conserto apagava um código recém-gerado).
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `5c22486` e nos deltas até `4fc7489`, sem achado crítico, alto ou médio aberto. Os baixos que ficaram são os limites do P-41.
+- **CI:** vermelho do esqueleto `bdca473` (run 52200598944), 57 falhas; `5c22486` verde (run 52201106993). `48db169` (run 52202027624), 5 falhas; `5fd93ed` verde (run 52202462855). `4fc7489` verde (run 52203012340, 566 testes de frontend e 613 de Python). Sem rodada vermelha própria: a correção da corrida e os dois testes reforçados no mesmo commit; o teste da confirmação fechada pela geração; os de "restaurada sem o convite" e `aria-describedby` de "Confirmar", que passaram de primeira.
+- **Mutações:** 52 em PRs `mut/s39-*` (#746–#797) sobre `4fc7489`, todas derrubaram os testes previstos, sem sobrevivente.
+- **Corrida sem teste:** a da lista velha contra o 201 não tem teste no repo (o `act` esvazia os efeitos). O auditor a mediu numa réplica com React 19.3.1: 8 de 64 casos apagavam o código antes, 0 depois.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, build de produção no `vite preview`, Chromium) em `4fc7489`: vazia; gerar mostra a linha marcada; clique duplo em "Revogar" não envia; pelo teclado, um `DELETE` 204, o código some e outra conta recebe `InviteRevoked`; com 10, o 11º avisa, revogar um limpa e gera de novo; convite revogado por fora, outra revogação apaga o código; em voo "Abrir lobby" e "Revogar" apagados; membro sem a seção e sem pedido; 375 e 1280 px sem rolagem lateral.
+- **Não verificado:** restauração pelo "voltar" (no navegador nenhum aviso apareceu, e não confirmei se a página veio da memória); produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; leitor de tela; toque duplo no celular.
+- **Próximo:** não li código para recomendar. Faltam no P-41: mover jogador entre times, remover e banir membro, renomear ou excluir comunidade (sem rota) e login.
+
 ### 2026-12-27 — Sessão 38 ("Sair da comunidade" na página da comunidade, P-41 parcial, mixroom#708)
 
 - **Pedido:** "bora continuar ent"; plano aprovado. Produto da vez (anchor): nada.

@@ -47,6 +47,10 @@
 ## Implementação (2026-12-27, Sessão 33, mixroom#576 — 6ª fatia do P-41)
 - Encerrar lobby (`POST /api/lobbies/<id>/close/`) na tela do lobby, para quem o abriu ou a dona; o papel vem do `role` do detalhe da comunidade e só decide o que desenhar (quem autoriza é o servidor). Confirmação em dois passos na própria tela. "Confirmar encerramento" cobre a borda de baixo de onde estava "Encerrar lobby", então ignora o clique com `detail > 1` (2º de um clique duplo); o jsdom não vê essa sobreposição, medida no Chromium. Limites no P-41.
 
+## Implementação (2026-12-27, Sessão 39, mixroom#745 — 12ª fatia do P-41)
+- "Convites ativos" na página da comunidade, para a responsável (`GET /api/communities/<uuid>/invites/` e `DELETE .../invites/<uuid>/`). Só o 204 confirma a revogação; sem resposta, a lista seguinte sem o convite a confirma. Refazer a lista não remonta a página.
+- Toda lista carregada sem o convite do código na tela apaga o código (decisão do dono): convite que sai dos ativos não volta. A lista só desmente o código que estava na tela quando foi desenhada. Limites no P-41.
+
 ## Implementação (2026-12-27, Sessão 38, mixroom#708 — 11ª fatia do P-41)
 - "Sair da comunidade" (`POST /api/communities/<uuid>/leave/`, sem corpo) na página da comunidade, em dois passos, para quem não é a responsável. 204 e 404 `not_found` vão para "Minhas comunidades" substituindo a página no histórico.
 - A saída e o "Abrir lobby" esperam um pelo outro: a troca de página de um cortaria o pedido do outro sem aviso. Depois de o lobby ser criado, a saída segue apagada. Limites no P-41.
