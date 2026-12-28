@@ -84,9 +84,12 @@ h1 {
   font-size: 1.125rem;
 }
 
+/* `fit-content`: a faixa presa tem a largura do aviso. Da largura da tela, a parte
+   transparente engoliria o clique nos botões ao lado. */
 .aviso-fixo {
   position: sticky;
   bottom: 1rem;
+  width: fit-content;
   margin-top: 1rem;
 }
 

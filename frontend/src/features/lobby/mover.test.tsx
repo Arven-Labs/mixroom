@@ -395,6 +395,8 @@ describe("falha", () => {
     expect(screen.getByRole("alert").closest(".aviso-fixo")).not.toBeNull();
     const css = readFileSync(resolve(cwd(), "src/index.css"), "utf8");
     expect(css).toMatch(/\.aviso-fixo \{[^}]*position: sticky;[^}]*bottom: /);
+    // Sem isto a faixa transparente ao lado engole cliques (só o navegador mostra).
+    expect(css).toMatch(/\.aviso-fixo \{[^}]*width: fit-content;/);
   });
 
   it("o aviso das outras ações não é preso", async () => {
