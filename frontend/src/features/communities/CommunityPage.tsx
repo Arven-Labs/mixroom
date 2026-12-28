@@ -119,7 +119,7 @@ function Detalhe({
           />
         </>
       )}
-      {souDona ? painelDaDona(abrindoLobby) : null}
+      {painelDaDona(abrindoLobby)}
       <h2>Membros</h2>
       <ul className="lista">
         {comunidade.members.map((membro, indice) => (
