@@ -4,7 +4,7 @@
 export const MAX_JOGADORES_NO_LOBBY = 10;
 
 /** Espelha `MAX_TEAM` de `rules.py`. */
-export const MAX_JOGADORES_POR_TIME = 5;
+export const MAX_JOGADORES_POR_TIME = 6;
 
 /** Espelha `MIN_TO_SHUFFLE` de `rules.py`. */
 export const MIN_PARA_SORTEAR = 2;
