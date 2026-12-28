@@ -226,7 +226,6 @@ export function carregarConvites(
     signal,
     async (sinal) => {
       const leitura = await ler(`/api/communities/${communityId}/invites/`, sinal);
-      if (leitura.tipo === "sessao") return { tipo: "sessao" };
       const convites = leitura.tipo === "ok" ? lerLista(leitura.corpo, lerAtivo) : null;
       return convites === null ? { tipo: "falha" } : { tipo: "ok", convites };
     },
