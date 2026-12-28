@@ -169,7 +169,7 @@ function Detalhe({
         resultado={partidas}
         membros={comunidade.members}
         acoes={(partida, placar, idDaData) =>
-          souDona ? (
+          comunidade.member_id !== "" ? (
             <CorrigirResultado
               matchId={partida.id}
               atual={placar}
