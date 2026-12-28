@@ -223,7 +223,6 @@ function Lista({
                 type="button"
                 className="botao"
                 disabled={emVoo || bloqueado}
-                aria-describedby={texto}
                 onClick={() => {
                   revogacao.limparAviso();
                   setConfirmando(convite.id);
