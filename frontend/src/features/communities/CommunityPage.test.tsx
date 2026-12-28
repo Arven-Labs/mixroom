@@ -48,6 +48,8 @@ describe("CommunityPage", () => {
     prepararRotas({
       [URL_DETALHE]: json(200, detalhe({ members })),
       [URL_LOBBIES]: json(200, []),
+      // Quem olha é a responsável: a página pede os convites dela.
+      [`/api/communities/${UUID_COMUNIDADE}/invites/`]: json(200, []),
     });
 
     abrir();

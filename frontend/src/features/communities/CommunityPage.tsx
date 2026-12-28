@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
+import { ConvitesAtivos } from "./ConvitesAtivos";
 import { GerarConvite, useConvite } from "./GerarConvite";
 import { SairDaComunidade, useSaida } from "./SairDaComunidade";
 import { useCarga } from "./useCarga";
@@ -215,7 +216,12 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         communityId={communityId}
         aoTentarDeNovo={recarregar}
         aoMudar={aoMudar}
-        convite={<GerarConvite {...convite} />}
+        convite={
+          <>
+            <GerarConvite {...convite} />
+            <ConvitesAtivos />
+          </>
+        }
         saida={saida}
       />
     </main>
