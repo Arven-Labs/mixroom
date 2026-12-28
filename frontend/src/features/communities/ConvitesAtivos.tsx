@@ -222,7 +222,7 @@ function Lista({
                 key="revogar"
                 type="button"
                 className="botao"
-                disabled={emVoo || bloqueado}
+                disabled={bloqueado}
                 aria-describedby={texto}
                 onClick={() => {
                   revogacao.limparAviso();
