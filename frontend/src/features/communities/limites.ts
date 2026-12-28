@@ -10,4 +10,4 @@ export const MAX_COMUNIDADES_POR_CONTA = 20;
 
 /** Espelham `backend/apps/matches/rules.py`. */
 export const MAX_PLACAR = 99;
-export const MAX_MAPA = 32;
+export const MAX_MAPA = 33;
