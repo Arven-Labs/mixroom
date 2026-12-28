@@ -34,6 +34,7 @@ const APAGA = "Encerrar apaga o lobby para todos.";
 const CONFIRMAR = "Confirmar encerramento";
 const CANCELAR = "Cancelar";
 const SORTEAR = "Sortear times";
+const INICIAR = "Iniciar partida";
 const FALTA_GENTE = "O sorteio precisa de 2 jogadores.";
 
 /** `quantos` assentos de outras pessoas (nunca o `MEMBRO_1`). */
@@ -912,7 +913,7 @@ describe("encerrar o lobby", () => {
   it("quem abriu vê o botão depois de 'Sair do lobby'", async () => {
     await abrirComoQuemAbriu();
 
-    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, ENCERRAR]);
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, INICIAR, ENCERRAR]);
     expect(screen.queryByText(APAGA)).not.toBeInTheDocument();
   });
 
@@ -932,14 +933,14 @@ describe("encerrar o lobby", () => {
   it("abri e estou fora: o botão vem junto de 'Entrar no lobby'", async () => {
     await abrirComoQuemAbriu({ assentos: [assento(MEMBRO_2)] });
 
-    expect(nomes()).toEqual(["Entrar no lobby", SORTEAR, ENCERRAR]);
+    expect(nomes()).toEqual(["Entrar no lobby", SORTEAR, INICIAR, ENCERRAR]);
   });
 
   it("abri e o lobby está cheio sem mim: o botão fica com 'Lobby cheio.'", async () => {
     await abrirComoQuemAbriu({ assentos: outros(10) });
 
     expect(screen.getByText(CHEIO)).toBeInTheDocument();
-    expect(nomes()).toEqual([SORTEAR, ENCERRAR]);
+    expect(nomes()).toEqual([SORTEAR, INICIAR, ENCERRAR]);
   });
 
   it("o primeiro clique só mostra a confirmação", async () => {
@@ -948,7 +949,7 @@ describe("encerrar o lobby", () => {
     await clicar(ENCERRAR);
 
     expect(botao(CONFIRMAR)).toBeEnabled();
-    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, CONFIRMAR, CANCELAR]);
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, INICIAR, CONFIRMAR, CANCELAR]);
     // A frase vem antes dos botões.
     expect(screen.getByText(APAGA).compareDocumentPosition(botao(CONFIRMAR))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1056,7 +1057,7 @@ describe("encerrar o lobby", () => {
 
     await encerrar();
 
-    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, ENCERRAR]);
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, INICIAR, ENCERRAR]);
     for (const um of screen.getAllByRole("button")) expect(um).toBeDisabled();
     expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(1);
   });
@@ -1212,7 +1213,7 @@ describe("sortear os times", () => {
   it("quem abriu vê o botão ativo, antes de 'Encerrar lobby'", async () => {
     await abrirParaSortear();
 
-    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, ENCERRAR]);
+    expect(nomes()).toEqual(["Estou pronto", "Sair do lobby", SORTEAR, INICIAR, ENCERRAR]);
     expect(botao(SORTEAR)).toBeEnabled();
     expect(screen.queryByText(FALTA_GENTE)).not.toBeInTheDocument();
   });

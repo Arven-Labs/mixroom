@@ -1,7 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { URL_DETALHE, URL_LOBBIES, detalhe } from "../../test/comunidades";
+import {
+  URL_DETALHE,
+  URL_LOBBIES,
+  URL_PARTIDAS,
+  detalhe,
+  semPartidas,
+} from "../../test/comunidades";
 import { UUID_COMUNIDADE, UUID_LOBBY_COM_LETRAS, lobby, respostaJson } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 
@@ -62,6 +68,7 @@ function preparar(opcoes: Opcoes = {}) {
     let pedido: Pedido | undefined;
     if (chave === `GET ${URL_DETALHE}`) pedido = daVez(detalhes);
     if (chave === `GET ${URL_LOBBIES}`) pedido = daVez(listas);
+    if (chave === `GET ${URL_PARTIDAS}`) return Promise.resolve(semPartidas());
     if (chave === `GET ${URL_CSRF}`) pedido = opcoes.csrf ?? responde(200, { token: TOKEN });
     if (chave === `POST ${URL_LOBBIES}`) pedido = aberturas.shift();
     if (pedido === undefined) return Promise.reject(new Error(`pedido não previsto: ${chave}`));
@@ -116,7 +123,8 @@ describe("abrir lobby", () => {
 
     await waitFor(() => expect(assign).toHaveBeenCalled());
     expect(assign.mock.calls).toEqual([[`/lobbies/${UUID_LOBBY_COM_LETRAS}`]]);
-    expect(fetchFalso.mock.calls.slice(2).map(([url]) => url)).toEqual([URL_CSRF, URL_LOBBIES]);
+    const semAsPartidas = fetchFalso.mock.calls.filter(([url]) => url !== URL_PARTIDAS);
+    expect(semAsPartidas.slice(2).map(([url]) => url)).toEqual([URL_CSRF, URL_LOBBIES]);
     expect(posts()).toHaveLength(1);
     const init = posts()[0]?.[1];
     expect(init?.headers).toEqual({ Accept: "application/json", "X-CSRFToken": TOKEN });

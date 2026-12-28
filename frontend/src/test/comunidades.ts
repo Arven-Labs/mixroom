@@ -7,6 +7,10 @@ export const URL_LISTA = "/api/communities/";
 export const URL_DETALHE = `/api/communities/${UUID_COMUNIDADE}/`;
 export const URL_LOBBIES = `/api/communities/${UUID_COMUNIDADE}/lobbies/`;
 
+export const URL_PARTIDAS = `/api/communities/${UUID_COMUNIDADE}/matches/`;
+
+export const semPartidas = () => respostaJson(200, { matches: [], next_cursor: null });
+
 export function resumo(id: string, name: string) {
   return { id, name, role: "member", member_id: MEMBRO_1 };
 }
@@ -34,10 +38,14 @@ export function detalhe(sobrescritas: Record<string, unknown> = {}) {
   };
 }
 
-/** `fetch` falso por URL. Cada chamada cria uma `Response` nova; URL não prevista é erro. */
+/**
+ * `fetch` falso por URL. Cada chamada cria uma `Response` nova; URL não prevista é erro, menos a
+ * das partidas, que por padrão vem vazia.
+ */
 export function prepararRotas(rotas: Record<string, () => Response>) {
+  const todas: Record<string, () => Response> = { [URL_PARTIDAS]: semPartidas, ...rotas };
   const fetchFalso = vi.fn<typeof fetch>((entrada) => {
-    const rota = rotas[String(entrada)];
+    const rota = todas[String(entrada)];
     if (rota === undefined) {
       return Promise.reject(new Error(`URL não prevista no teste: ${String(entrada)}`));
     }
