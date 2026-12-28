@@ -78,7 +78,6 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
     setEmVoo(false);
 
     if (resultado.tipo === "ok") {
-      efeitos.esquecer(conviteId);
       efeitos.aoRevogar();
       efeitos.novaBusca();
     } else if (resultado.tipo === "nao_encontrado") {
