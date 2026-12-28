@@ -104,7 +104,7 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
       if (conviteId === null || ids.includes(conviteId)) return;
       semResposta.current = null;
       setAviso(null);
-      aoRevogar();
+      if (ids.length > 99) aoRevogar();
     },
     [esquecer, aoRevogar],
   );
