@@ -131,7 +131,7 @@ function Detalhe({
       <PartidaEmAndamento
         resultado={partidas}
         membros={comunidade.members}
-        aoTentarDeNovo={aoMudar}
+        aoTentarDeNovo={() => undefined}
         bloqueado={abrindoLobby}
       />
       {souDona ? painelDaDona(abrindoLobby) : null}
