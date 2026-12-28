@@ -120,7 +120,16 @@ async function abrir(opcoes: Opcoes = {}) {
     if (url === URL_LOBBIES) return opcoes.abrirLobby?.(init) ?? inesperado();
     if (url === URL_CSRF) return (opcoes.csrf ?? responde(200, { token: TOKEN }))(init);
     if (url === URL_CONVITES && metodo === "POST") return convites.shift()?.(init) ?? inesperado();
-    if (url === URL_CONVITES && metodo === "GET") return Promise.resolve(respostaJson(200, []));
+    // Os dois convites seguem ativos: a tela apaga o código que a lista não tiver.
+    if (url === URL_CONVITES && metodo === "GET") {
+      const ativos = [ID_DO_CODIGO, ID_DO_OUTRO].map((id) => ({
+        id,
+        expires_at: "2027-01-03T12:00:00Z",
+        max_uses: 10,
+        uses: 0,
+      }));
+      return Promise.resolve(respostaJson(200, ativos));
+    }
     return inesperado();
   });
   vi.stubGlobal("fetch", fetchFalso);

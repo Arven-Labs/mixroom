@@ -444,7 +444,7 @@ describe("convites ativos: revogar", () => {
   it("um código novo que chega durante a revogação do anterior fica", async () => {
     const saida = atrasado();
     await abrir({
-      listas: [lista(A), lista(A, C)],
+      listas: [lista(A), lista(A, C), lista(A, C, B), lista(A, B)],
       geracoes: [gerado(ID_C, CODIGO), gerado(ID_B, OUTRO_CODIGO)],
       revogacoes: [saida.pedido],
     });
@@ -457,6 +457,77 @@ describe("convites ativos: revogar", () => {
     await avancar();
 
     expect(campo()).toHaveValue(OUTRO_CODIGO);
+  });
+
+  it("a lista do próprio 'Gerar' já sem o convite: o código some", async () => {
+    await abrir({ listas: [lista(A)], geracoes: [gerado(ID_C, CODIGO)] });
+
+    await clicar(GERAR);
+
+    expect(linhas()).toHaveLength(1);
+    semCampo();
+  });
+
+  it("o convite do código sumiu por fora (outra aba, esgotado): o código some", async () => {
+    await abrir({
+      listas: [lista(A), lista(A, C), lista()],
+      geracoes: [gerado(ID_C, CODIGO)],
+      revogacoes: [revogado],
+    });
+    await clicar(GERAR);
+    expect(campo()).toHaveValue(CODIGO);
+
+    await revogar(LINHA_A);
+
+    semCampo();
+  });
+
+  it("resposta perdida e outra revogação em seguida: o código morto some", async () => {
+    await abrir({
+      listas: [lista(A), lista(A, C), lista(A, C), lista()],
+      geracoes: [gerado(ID_C, CODIGO)],
+      revogacoes: [semRede, revogado],
+    });
+    await clicar(GERAR);
+    await revogar(LINHA_C);
+    expect(campo()).toHaveValue(CODIGO);
+
+    await revogar(LINHA_A);
+
+    semCampo();
+  });
+
+  it("confirmada pela lista, a revogação sem resposta limpa o aviso do limite", async () => {
+    await abrir({
+      listas: [lista(A, B), lista(A, B), lista(B)],
+      geracoes: [responde(409, { code: "invite_limit_reached" })],
+      revogacoes: [semRede],
+    });
+    await clicar(GERAR);
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_LIMITE);
+
+    await revogar(LINHA_A);
+
+    expect(linhas()).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("abrir outra confirmação apaga o aviso da falha anterior", async () => {
+    await abrir({ revogacoes: [responde(500, {})] });
+    await revogar(LINHA_A);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await abrirConfirmacao(LINHA_B);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("'Confirmar revogação' é descrito pelo texto da sua linha", async () => {
+    await abrir();
+
+    await abrirConfirmacao(LINHA_B);
+
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(LINHA_B);
   });
 
   it("o 204 limpa o aviso do limite", async () => {
@@ -693,6 +764,18 @@ describe("convites ativos: fora da página", () => {
     expect(tela.buscas()).toBe(2);
     for (const um of botoes(REVOGAR)) expect(um).toBeEnabled();
     expect(botao(ABRIR)).toBeEnabled();
+  });
+
+  it("restaurada e a lista já sem o convite: nenhum aviso", async () => {
+    const tela = await abrir({ listas: [lista(A, B), lista(B)], revogacoes: [preso] });
+    await revogar(LINHA_A);
+
+    await esconder();
+    await mostrar(true);
+
+    expect(tela.buscas()).toBe(2);
+    expect(linhas()).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("sair da página apaga o aviso antigo, e a restaurada não o traz de volta", async () => {
