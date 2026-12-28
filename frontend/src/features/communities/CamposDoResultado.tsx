@@ -75,7 +75,7 @@ export function CamposDoResultado({
           type="text"
           autoComplete="off"
           list={`${id}-mapas`}
-          maxLength={MAX_MAPA}
+          maxLength={MAX_MAPA + 1}
           value={digitado.mapa}
           onChange={(evento) => aoDigitar("mapa", evento.target.value)}
         />
