@@ -156,7 +156,7 @@ export function criarComunidade(nome: string, signal: AbortSignal): Promise<Resu
 }
 
 export type ResultadoDeConvite =
-  | { tipo: "ok"; codigoDoConvite: string }
+  | { tipo: "ok"; codigoDoConvite: string; conviteId: string | null }
   | { tipo: "sessao" }
   | { tipo: "nao_encontrado" }
   | { tipo: "no_limite" }
@@ -170,9 +170,11 @@ async function lerConvite(resposta: Response): Promise<ResultadoDeConvite> {
   if (resposta.ok) {
     const corpo: unknown = await resposta.json();
     const codigo = ehObjeto(corpo) ? corpo.invite_code : null;
-    return typeof codigo === "string" && PADRAO_DO_CONVITE.test(codigo)
-      ? { tipo: "ok", codigoDoConvite: codigo }
-      : { tipo: "falha" };
+    if (!ehObjeto(corpo) || typeof codigo !== "string" || !PADRAO_DO_CONVITE.test(codigo)) {
+      return { tipo: "falha" };
+    }
+    // Sem id o código vale do mesmo jeito: só fica sem a marca na lista.
+    return { tipo: "ok", codigoDoConvite: codigo, conviteId: ehUuid(corpo.id) ? corpo.id : null };
   }
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
@@ -192,6 +194,70 @@ export function criarConvite(
   const caminho = `/api/communities/${communityId}/invites/`;
   const corpo = { max_uses: usos, expires_in_days: dias };
   return escrever(caminho, "POST", corpo, signal, lerConvite);
+}
+
+/** Um convite que ainda dá entrada. O código não volta: o servidor só guarda o hash. */
+export interface Convite {
+  id: string;
+  venceEm: Date;
+  usos: number;
+  maxUsos: number;
+}
+
+export type ResultadoDeConvites =
+  | { tipo: "ok"; convites: Convite[] }
+  | { tipo: "sessao" }
+  | { tipo: "falha" };
+
+function lerAtivo(item: unknown): Convite | null {
+  if (!ehObjeto(item) || !ehUuid(item.id) || typeof item.expires_at !== "string") return null;
+  const venceEm = new Date(item.expires_at);
+  const { uses, max_uses } = item;
+  if (Number.isNaN(venceEm.getTime())) return null;
+  if (!Number.isInteger(uses) || !Number.isInteger(max_uses)) return null;
+  return { id: item.id, venceEm, usos: uses as number, maxUsos: max_uses as number };
+}
+
+export function carregarConvites(
+  communityId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeConvites> {
+  return comPrazo<ResultadoDeConvites>(
+    signal,
+    async (sinal) => {
+      const leitura = await ler(`/api/communities/${communityId}/invites/`, sinal);
+      if (leitura.tipo === "sessao") return { tipo: "sessao" };
+      const convites = leitura.tipo === "ok" ? lerLista(leitura.corpo, lerAtivo) : null;
+      return convites === null ? { tipo: "falha" } : { tipo: "ok", convites };
+    },
+    { tipo: "falha" },
+  );
+}
+
+/** `falha` não diz se o servidor revogou: a resposta pode ter se perdido. */
+export type ResultadoDeRevogacao =
+  | { tipo: "ok" }
+  | { tipo: "sessao" }
+  | { tipo: "nao_encontrado" }
+  | { tipo: "falha" };
+
+async function lerRevogacao(resposta: Response): Promise<ResultadoDeRevogacao> {
+  if (resposta.status === 204) return { tipo: "ok" };
+  const codigo = await lerCodigo(resposta);
+  const { status } = resposta;
+  // Revogar de novo dá 204: este 404 é de quem já não é membro.
+  if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
+  if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  return { tipo: "falha" };
+}
+
+export function revogarConvite(
+  communityId: string,
+  conviteId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeRevogacao> {
+  const caminho = `/api/communities/${communityId}/invites/${conviteId}/`;
+  return escrever(caminho, "DELETE", null, signal, lerRevogacao);
 }
 
 /** `falha` não diz se a pessoa entrou: a resposta pode ter se perdido. */

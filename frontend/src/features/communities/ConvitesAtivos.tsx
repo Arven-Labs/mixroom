@@ -1,7 +1,230 @@
-export function ConvitesAtivos() {
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+
+import {
+  carregarConvites,
+  revogarConvite,
+  type Convite,
+  type ResultadoDeRevogacao,
+} from "../../api/communities";
+import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
+import { useCarga } from "./useCarga";
+
+type AvisoDeRevogacao = "sessao" | "falha";
+
+const AVISOS: Record<AvisoDeRevogacao, string> = {
+  sessao: SESSAO_INATIVA,
+  falha: "Não foi possível confirmar. Tente de novo.",
+};
+
+interface Efeitos {
+  /** O convite deixou de existir: o código dele, se estiver na tela, não vale mais. */
+  esquecer: (conviteId: string) => void;
+  /** Houve revogação confirmada: o aviso do limite ficou velho. */
+  aoRevogar: () => void;
+  /** Pede a lista de novo. */
+  novaBusca: () => void;
+  /** Quem revoga já não é membro: a página está velha. */
+  aoMudar: () => void;
+}
+
+/** Mora na página, fora do que a recarga e a nova busca remontam. */
+export function useRevogacao(communityId: string, efeitos: Efeitos) {
+  const [aviso, setAviso] = useState<AvisoDeRevogacao | null>(null);
+  const [emVoo, setEmVoo] = useState(false);
+  const pedidoEmVoo = useRef<{ controlador: AbortController; conviteId: string } | null>(null);
+  /** A revogação sem resposta: a próxima lista diz se o convite ainda existe. */
+  const semResposta = useRef<string | null>(null);
+  const { esquecer } = efeitos;
+
+  useEffect(() => {
+    const aoSair = () => {
+      pedidoEmVoo.current?.controlador.abort();
+      setAviso(null);
+    };
+    const aoRestaurar = (evento: PageTransitionEvent) => {
+      if (!evento.persisted || pedidoEmVoo.current === null) return;
+      pedidoEmVoo.current.controlador.abort();
+      semResposta.current = pedidoEmVoo.current.conviteId;
+      pedidoEmVoo.current = null;
+      setEmVoo(false);
+      setAviso("falha");
+    };
+    window.addEventListener("pagehide", aoSair);
+    window.addEventListener("pageshow", aoRestaurar);
+    return () => {
+      window.removeEventListener("pagehide", aoSair);
+      window.removeEventListener("pageshow", aoRestaurar);
+      pedidoEmVoo.current?.controlador.abort();
+    };
+  }, []);
+
+  const revogar = async (conviteId: string) => {
+    const controlador = new AbortController();
+    pedidoEmVoo.current = { controlador, conviteId };
+    semResposta.current = null;
+    setEmVoo(true);
+    setAviso(null);
+
+    let resultado: ResultadoDeRevogacao;
+    try {
+      resultado = await revogarConvite(communityId, conviteId, controlador.signal);
+    } catch {
+      resultado = { tipo: "falha" };
+    }
+    // Quem aborta já deixou a tela como deve ficar.
+    if (controlador.signal.aborted) return;
+    pedidoEmVoo.current = null;
+    setEmVoo(false);
+
+    if (resultado.tipo === "ok") {
+      efeitos.esquecer(conviteId);
+      efeitos.aoRevogar();
+      efeitos.novaBusca();
+    } else if (resultado.tipo === "nao_encontrado") {
+      efeitos.aoMudar();
+    } else {
+      setAviso(resultado.tipo);
+      if (resultado.tipo === "sessao") return;
+      semResposta.current = conviteId;
+      efeitos.novaBusca();
+    }
+  };
+
+  /** A lista que chegou depois de uma revogação sem resposta, e sem o convite, a confirma. */
+  const conferir = useCallback(
+    (ativos: Convite[]) => {
+      const conviteId = semResposta.current;
+      if (conviteId === null || ativos.some((convite) => convite.id === conviteId)) return;
+      semResposta.current = null;
+      esquecer(conviteId);
+      setAviso(null);
+    },
+    [esquecer],
+  );
+
+  const limparAviso = useCallback(() => setAviso(null), []);
+
+  return { aviso, emVoo, revogar, conferir, limparAviso };
+}
+
+const doisDigitos = (numero: number) => String(numero).padStart(2, "0");
+
+/** Sem o ano: um convite dura no máximo 30 dias. */
+function descrever({ usos, maxUsos, venceEm }: Convite): string {
+  const dia = `${doisDigitos(venceEm.getDate())}/${doisDigitos(venceEm.getMonth() + 1)}`;
+  const hora = `${doisDigitos(venceEm.getHours())}:${doisDigitos(venceEm.getMinutes())}`;
+  return `${usos} de ${maxUsos} ${maxUsos === 1 ? "uso" : "usos"} · vence em ${dia} às ${hora}`;
+}
+
+interface PropsDaSecao {
+  communityId: string;
+  /** Muda quando a lista precisa ser pedida de novo. */
+  versao: number;
+  /** O convite do código que está na tela. */
+  conviteNaTela: string | null;
+  revogacao: ReturnType<typeof useRevogacao>;
+  /** O lobby está abrindo: se ele abrir, a página troca e corta a revogação. */
+  bloqueado: boolean;
+  aoTentarDeNovo: () => void;
+}
+
+export function ConvitesAtivos({ versao, ...props }: PropsDaSecao) {
+  const titulo = useId();
+  const { aviso } = props.revogacao;
+
   return (
-    <section className="convite" aria-labelledby="convites-ativos">
-      <h2 id="convites-ativos">Convites ativos</h2>
+    <section className="convite" aria-labelledby={titulo}>
+      <h2 id={titulo}>Convites ativos</h2>
+      <Lista key={versao} {...props} />
+      {aviso !== null ? <Aviso texto={AVISOS[aviso]} /> : null}
     </section>
+  );
+}
+
+function Lista({
+  communityId,
+  conviteNaTela,
+  revogacao,
+  bloqueado,
+  aoTentarDeNovo,
+}: Omit<PropsDaSecao, "versao">) {
+  const [confirmando, setConfirmando] = useState<string | null>(null);
+  const prefixo = useId();
+  const carregar = useCallback(
+    (signal: AbortSignal) => carregarConvites(communityId, signal),
+    [communityId],
+  );
+  const resultado = useCarga(carregar);
+  const { conferir, emVoo, revogar } = revogacao;
+
+  useEffect(() => {
+    if (resultado?.tipo === "ok") conferir(resultado.convites);
+  }, [resultado, conferir]);
+
+  if (resultado === null) return <Carregando />;
+  if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;
+  if (resultado.tipo === "falha") {
+    return <Aviso texto="Não foi possível carregar os convites." aoTentarDeNovo={aoTentarDeNovo} />;
+  }
+  if (resultado.convites.length === 0) return <p className="vazio">Nenhum convite ativo.</p>;
+
+  return (
+    <ul className="lista">
+      {resultado.convites.map((convite) => {
+        const texto = `${prefixo}-${convite.id}`;
+        return (
+          <li key={convite.id} className="lista__item">
+            <span id={texto} className="assento__nome">
+              {descrever(convite)}
+            </span>
+            {convite.id === conviteNaTela ? (
+              <span className="assento__marca">Este é o código acima</span>
+            ) : null}
+            {confirmando === convite.id ? (
+              <div className="acoes">
+                <p className="vazio acoes__frase">
+                  O código deixa de valer. Quem já entrou continua.
+                </p>
+                <button
+                  key="confirmar"
+                  type="button"
+                  className="botao"
+                  disabled={bloqueado || emVoo}
+                  aria-describedby={texto}
+                  onClick={(evento) => {
+                    // O 2º clique de um clique duplo em "Revogar" poderia cair aqui. `detail` é 1
+                    // num clique e 0 pelo teclado.
+                    if (evento.detail > 1) return;
+                    setConfirmando(null);
+                    void revogar(convite.id);
+                  }}
+                >
+                  Confirmar revogação
+                </button>
+                <button
+                  key="cancelar"
+                  type="button"
+                  className="botao"
+                  onClick={() => setConfirmando(null)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            ) : (
+              <button
+                key="revogar"
+                type="button"
+                className="botao"
+                disabled={emVoo || bloqueado}
+                aria-describedby={texto}
+                onClick={() => setConfirmando(convite.id)}
+              >
+                Revogar
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

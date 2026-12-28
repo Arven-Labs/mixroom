@@ -370,6 +370,20 @@ describe("convites ativos: confirmar", () => {
     expect(tela.deletes()).toHaveLength(0);
   });
 
+  it("uma geração que termina com a confirmação aberta a fecha, sem revogar", async () => {
+    const geracao = atrasado();
+    const tela = await abrir({ geracoes: [geracao.pedido] });
+    await clicar(GERAR);
+    await abrirConfirmacao(LINHA_A);
+    expect(botao(CONFIRMAR)).toBeInTheDocument();
+
+    geracao.entregar(respostaJson(201, { id: ID_C, invite_code: CODIGO }));
+    await avancar();
+
+    expect(botoes(CONFIRMAR)).toHaveLength(0);
+    expect(tela.deletes()).toHaveLength(0);
+  });
+
   it("uma confirmação por vez", async () => {
     await abrir();
     await abrirConfirmacao(LINHA_A);

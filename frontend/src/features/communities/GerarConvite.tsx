@@ -8,7 +8,7 @@ type AvisoDeConvite = Exclude<ResultadoDeConvite["tipo"], "ok" | "nao_encontrado
 
 const AVISOS: Record<AvisoDeConvite, string> = {
   sessao: SESSAO_INATIVA,
-  no_limite: `Já há ${MAX_CONVITES_ATIVOS} convites ativos. Um novo só pode ser gerado quando um deles vencer ou esgotar.`,
+  no_limite: `Já há ${MAX_CONVITES_ATIVOS} convites ativos. Revogue um ou espere um deles vencer ou esgotar.`,
   muitas_tentativas: MUITAS_TENTATIVAS,
   falha: "Não foi possível confirmar. Tente de novo.",
 };
@@ -18,9 +18,10 @@ const PRAZO = `Copie agora: o código não aparece de novo. Vale por ${DIAS_DO_C
 /**
  * O código só existe aqui, na memória da aba: chame na página, fora do que a recarga remonta.
  * `aoMudar` recarrega a página quando o servidor diz que a comunidade não está mais lá.
+ * `aoTerminar` avisa que a lista de convites pode ter mudado, inclusive sem resposta.
  */
-export function useConvite(communityId: string, aoMudar: () => void) {
-  const [codigo, setCodigo] = useState<string | null>(null);
+export function useConvite(communityId: string, aoMudar: () => void, aoTerminar: () => void) {
+  const [convite, setConvite] = useState<{ codigo: string; id: string | null } | null>(null);
   const [aviso, setAviso] = useState<AvisoDeConvite | null>(null);
   const [emVoo, setEmVoo] = useState(false);
   const pedidoEmVoo = useRef<AbortController | null>(null);
@@ -47,22 +48,41 @@ export function useConvite(communityId: string, aoMudar: () => void) {
     if (controlador.signal.aborted) return;
     setEmVoo(false);
 
-    if (resultado.tipo === "ok") setCodigo(resultado.codigoDoConvite);
-    else if (resultado.tipo === "nao_encontrado") aoMudar();
+    if (resultado.tipo === "ok") {
+      setConvite({ codigo: resultado.codigoDoConvite, id: resultado.conviteId });
+    } else if (resultado.tipo === "nao_encontrado") aoMudar();
     else setAviso(resultado.tipo);
+    if (resultado.tipo !== "sessao") aoTerminar();
   };
 
   /** Aborta o pedido em voo e apaga o código da tela. */
   const descartar = useCallback(() => {
     pedidoEmVoo.current?.abort();
-    setCodigo(null);
+    setConvite(null);
     setAviso(null);
     setEmVoo(false);
   }, []);
 
-  const limparAviso = () => setAviso(null);
+  /** Apaga o código se for o deste convite, sem tocar num pedido em voo. */
+  const esquecer = useCallback((conviteId: string) => {
+    setConvite((atual) => (atual?.id === conviteId ? null : atual));
+  }, []);
 
-  return { codigo, aviso, emVoo, gerar, descartar, limparAviso };
+  const limparAviso = () => setAviso(null);
+  const limparAvisoDoLimite = () =>
+    setAviso((atual) => (atual === "no_limite" ? null : atual));
+
+  return {
+    codigo: convite?.codigo ?? null,
+    conviteId: convite?.id ?? null,
+    aviso,
+    emVoo,
+    gerar,
+    descartar,
+    esquecer,
+    limparAviso,
+    limparAvisoDoLimite,
+  };
 }
 
 export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof useConvite>) {
