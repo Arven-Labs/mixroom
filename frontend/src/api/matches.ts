@@ -44,6 +44,8 @@ function lerData(valor: unknown): Date | null {
   return Number.isNaN(data.getTime()) ? null : data;
 }
 
+const ehInteiro = (valor: unknown): valor is number => Number.isInteger(valor);
+
 function lerJogador(item: unknown): Jogador | null {
   if (!ehObjeto(item) || !ehUuid(item.member_id)) return null;
   if (item.team !== 1 && item.team !== 2) return null;
@@ -59,9 +61,7 @@ function lerPartida(item: unknown): Partida | null {
   if (item.ended_at === null) return { ...partida, placar: null };
   const { score1, score2, map } = item;
   if (lerData(item.ended_at) === null) return null;
-  if (typeof score1 !== "number" || typeof score2 !== "number" || typeof map !== "string") {
-    return null;
-  }
+  if (!ehInteiro(score1) || !ehInteiro(score2) || typeof map !== "string") return null;
   return { ...partida, placar: { time1: score1, time2: score2, mapa: map } };
 }
 
@@ -86,7 +86,8 @@ export function carregarPartidas(
 }
 
 async function lerInicio(resposta: Response): Promise<ResultadoDeInicio> {
-  if (resposta.ok) return { tipo: "ok" };
+  // Só o 201: outro 2xx não é deste servidor (proxy, página de manutenção).
+  if (resposta.status === 201) return { tipo: "ok" };
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
   if (status === 409 && codigo === "match_in_progress") return { tipo: "em_andamento" };
