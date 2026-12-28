@@ -55,11 +55,11 @@ function lerJogador(item: unknown): Jogador | null {
 }
 
 function lerPartida(item: unknown): Partida | null {
-  if (!ehObjeto(item) || !ehUuid(item.id) || !ehUuid(item.started_by)) return null;
+  if (!ehObjeto(item) || !ehUuid(item.id) || (typeof item.started_by !== "string" && item.started_by !== undefined && item.started_by !== null)) return null;
   const comecouEm = lerData(item.started_at);
   const jogadores = lerLista(item.players, lerJogador);
   if (comecouEm === null || jogadores === null) return null;
-  const partida = { id: item.id, comecouEm, iniciadaPor: item.started_by, jogadores };
+  const partida = { id: item.id, comecouEm, iniciadaPor: item.started_by as string, jogadores };
   if (item.ended_at === null) return { ...partida, placar: null };
   const { score1, score2, map } = item;
   if (lerData(item.ended_at) === null) return null;
