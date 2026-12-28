@@ -156,7 +156,7 @@ function Acoes({
             // duplo cairia nele.
             if (evento.detail > 1) return;
             void agir({ mover: assento.member_id, para: time }, (sinal) =>
-              moverJogador(lobbyId, assento.member_id, time, sinal),
+              moverJogador(lobbyId, memberId, time, sinal),
             );
           }}
         >
