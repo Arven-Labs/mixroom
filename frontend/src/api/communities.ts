@@ -242,7 +242,7 @@ export type ResultadoDeRevogacao =
   | { tipo: "falha" };
 
 async function lerRevogacao(resposta: Response): Promise<ResultadoDeRevogacao> {
-  if (resposta.status === 204) return { tipo: "ok" };
+  if (resposta.ok) return { tipo: "ok" };
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
   // Revogar de novo dá 204: este 404 é de quem já não é membro.
