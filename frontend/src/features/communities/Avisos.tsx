@@ -12,9 +12,11 @@ export function Aviso({
   texto,
   aoTentarDeNovo,
   bloqueado = false,
+  rotulo = "Tentar de novo",
 }: {
   texto: string;
   aoTentarDeNovo?: () => void;
+  rotulo?: string;
   /** Tentar de novo agora cortaria um envio em andamento. */
   bloqueado?: boolean;
 }) {
@@ -25,7 +27,7 @@ export function Aviso({
       </p>
       {aoTentarDeNovo !== undefined ? (
         <button type="button" className="botao" disabled={bloqueado} onClick={aoTentarDeNovo}>
-          Tentar de novo
+          {rotulo}
         </button>
       ) : null}
     </>

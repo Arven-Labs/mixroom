@@ -87,7 +87,16 @@ export function useConvite(communityId: string, aoMudar: () => void, aoTerminar:
   };
 }
 
-export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof useConvite>) {
+export function GerarConvite({
+  codigo,
+  aviso,
+  emVoo,
+  gerar,
+  bloqueado,
+}: ReturnType<typeof useConvite> & {
+  /** Encerramento de partida em voo: este botão sobe para o lugar do que foi tocado. */
+  bloqueado: boolean;
+}) {
   // Guarda qual código foi copiado: o aviso não pode valer para o que veio depois.
   const [copia, setCopia] = useState<{ codigo: string; ok: boolean } | null>(null);
 
@@ -107,7 +116,7 @@ export function GerarConvite({ codigo, aviso, emVoo, gerar }: ReturnType<typeof 
       <button
         type="button"
         className="botao"
-        disabled={emVoo}
+        disabled={emVoo || bloqueado}
         onClick={(evento) => {
           // O 2º clique de um clique duplo geraria outro convite e tiraria este da tela.
           if (evento.detail > 1) return;
