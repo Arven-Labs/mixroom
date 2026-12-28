@@ -446,6 +446,17 @@ describe("uma escrita por vez", () => {
     expect(botao(CORRIGIR)).toBeDisabled();
   });
 
+  it("o formulário aberto não avança se o lobby começar a abrir", async () => {
+    await abrir({ abrirLobby: preso });
+    await clicar(CORRIGIR);
+    digitar("13", "7", "de_dust2");
+    expect(botao(CONTINUAR)).toBeEnabled();
+
+    await clicar("Abrir lobby");
+
+    expect(botao(CONTINUAR)).toBeDisabled();
+  });
+
   it("a confirmação aberta não envia se o lobby começar a abrir", async () => {
     await abrir({ abrirLobby: preso });
     await ateConfirmar();

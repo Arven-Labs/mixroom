@@ -88,7 +88,7 @@ export function CorrigirResultado({
           }}
           podeContinuar={!desabilitado && mudou}
           aoContinuar={() => ir("confirmacao")}
-          // Desistir esquece o digitado: reabrir mostra o que o servidor tem.
+          // Desistir esquece o digitado: reabrir mostra o resultado da última carga.
           voltar={voltar("botao", () => setDigitado(doServidor))}
         />
       ) : null}
