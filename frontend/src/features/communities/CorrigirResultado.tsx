@@ -105,7 +105,7 @@ export function CorrigirResultado({
             aria-describedby={descritoPor}
             disabled={desabilitado}
             onClick={(evento) =>
-              confirmar(evento.detail, (sinal) => registrarResultado(matchId, placar, sinal), {
+              confirmar(evento.detail, (sinal) => registrarResultado(matchId, atual, sinal), {
                 aoComecar: () => ir("botao"),
                 aoRecusarMapa: () => setPasso("formulario"),
               })
