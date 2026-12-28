@@ -1,6 +1,6 @@
 /** Partidas na página da comunidade: a em andamento no alto e o histórico no fim. */
 
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 
 import type { Membro } from "../../api/communities";
 import type { Partida, ResultadoDePartidas } from "../../api/matches";
@@ -47,7 +47,13 @@ export function PartidaEmAndamento({
   membros,
   aoTentarDeNovo,
   bloqueado,
-}: Props & { aoTentarDeNovo: () => void; bloqueado: boolean }) {
+  acoes,
+}: Props & {
+  aoTentarDeNovo: () => void;
+  bloqueado: boolean;
+  /** O que a pessoa pode fazer com a partida aberta. */
+  acoes: (partida: Partida) => ReactNode;
+}) {
   const titulo = useId();
   if (resultado?.tipo === "falha") {
     return (
@@ -66,6 +72,7 @@ export function PartidaEmAndamento({
       <h2 id={titulo}>Em andamento</h2>
       <p className="assento__nome">{quando(aberta.comecouEm)}</p>
       <Times partida={aberta} membros={membros} />
+      {acoes(aberta)}
     </section>
   );
 }

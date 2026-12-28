@@ -327,6 +327,22 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+.partida .acoes {
+  margin-top: 0.75rem;
+}
+
+.partida .acoes p {
+  margin-bottom: 0;
+}
+
+.partida__formulario {
+  margin-top: 0.75rem;
+}
+
+.partida__formulario .formulario__rotulo {
+  margin-bottom: 0.75rem;
+}
+
 .acoes + .aviso {
   margin-bottom: 1rem;
 }

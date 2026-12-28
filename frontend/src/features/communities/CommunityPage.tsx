@@ -6,6 +6,7 @@ import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { carregarPartidas } from "../../api/matches";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { ConvitesAtivos, useRevogacao } from "./ConvitesAtivos";
+import { EncerrarPartida } from "./EncerrarPartida";
 import { GerarConvite, useConvite } from "./GerarConvite";
 import { Historico, PartidaEmAndamento } from "./Partidas";
 import { SairDaComunidade, useSaida } from "./SairDaComunidade";
@@ -95,6 +96,7 @@ function Detalhe({
   saida: ReturnType<typeof useSaida>;
 }) {
   const [abrindoLobby, setAbrindoLobby] = useState(false);
+  const [encerrando, setEncerrando] = useState(false);
   const carregarAsPartidas = useCallback(
     (signal: AbortSignal) => carregarPartidas(communityId, signal),
     [communityId],
@@ -121,7 +123,7 @@ function Detalhe({
           <AbrirLobby
             communityId={communityId}
             aoMudar={aoMudar}
-            bloqueado={saida.emVoo || revogando}
+            bloqueado={saida.emVoo || revogando || encerrando}
             aoEnviar={setAbrindoLobby}
           />
         </>
@@ -133,6 +135,16 @@ function Detalhe({
         membros={comunidade.members}
         aoTentarDeNovo={aoMudar}
         bloqueado={abrindoLobby}
+        acoes={(partida) =>
+          souDona || partida.iniciadaPor === comunidade.member_id ? (
+            <EncerrarPartida
+              matchId={partida.id}
+              bloqueado={abrindoLobby || saida.emVoo || revogando}
+              aoEnviar={setEncerrando}
+              aoMudar={aoMudar}
+            />
+          ) : null
+        }
       />
       {souDona ? painelDaDona(abrindoLobby) : null}
       <h2>Membros</h2>
@@ -147,7 +159,9 @@ function Detalhe({
           </li>
         ))}
       </ul>
-      {souDona ? null : <SairDaComunidade {...saida} bloqueado={abrindoLobby} />}
+      {souDona ? null : (
+        <SairDaComunidade {...saida} bloqueado={abrindoLobby || encerrando} />
+      )}
       <Historico resultado={partidas} membros={comunidade.members} />
     </>
   );

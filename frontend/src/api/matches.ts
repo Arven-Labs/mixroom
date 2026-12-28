@@ -20,6 +20,8 @@ export interface Placar {
 export interface Partida {
   id: string;
   comecouEm: Date;
+  /** `member_id` de quem iniciou. */
+  iniciadaPor: string;
   /** `null` é a partida em andamento. */
   placar: Placar | null;
   jogadores: Jogador[];
@@ -53,11 +55,11 @@ function lerJogador(item: unknown): Jogador | null {
 }
 
 function lerPartida(item: unknown): Partida | null {
-  if (!ehObjeto(item) || !ehUuid(item.id)) return null;
+  if (!ehObjeto(item) || !ehUuid(item.id) || !ehUuid(item.started_by)) return null;
   const comecouEm = lerData(item.started_at);
   const jogadores = lerLista(item.players, lerJogador);
   if (comecouEm === null || jogadores === null) return null;
-  const partida = { id: item.id, comecouEm, jogadores };
+  const partida = { id: item.id, comecouEm, iniciadaPor: item.started_by, jogadores };
   if (item.ended_at === null) return { ...partida, placar: null };
   const { score1, score2, map } = item;
   if (lerData(item.ended_at) === null) return null;
@@ -94,6 +96,48 @@ async function lerInicio(resposta: Response): Promise<ResultadoDeInicio> {
   if (status === 409 && codigo === "teams_not_ready") return { tipo: "sem_times" };
   if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
   return { tipo: "falha" };
+}
+
+/** `falha` não diz se o servidor encerrou: a resposta pode ter se perdido. */
+export type ResultadoDeEncerramento =
+  | { tipo: "ok" }
+  | { tipo: "sessao" }
+  | { tipo: "mapa_recusado" }
+  | { tipo: "falha" };
+
+async function lerEncerramento(
+  resposta: Response,
+  sucesso: 200 | 204,
+): Promise<ResultadoDeEncerramento> {
+  if (resposta.status === sucesso) return { tipo: "ok" };
+  const codigo = await lerCodigo(resposta);
+  const { status } = resposta;
+  if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  // O placar já vai validado: o que sobra para o 400 é o nome do mapa.
+  if (status === 400 && codigo === "invalid_request") return { tipo: "mapa_recusado" };
+  return { tipo: "falha" };
+}
+
+/** Encerra a partida; só de quem a iniciou ou da dona. */
+export function registrarResultado(
+  matchId: string,
+  { time1, time2, mapa }: Placar,
+  signal: AbortSignal,
+): Promise<ResultadoDeEncerramento> {
+  const corpo = { score1: time1, score2: time2, map: mapa };
+  return escrever(`/api/matches/${matchId}/result/`, "PUT", corpo, signal, (resposta) =>
+    lerEncerramento(resposta, 200),
+  );
+}
+
+/** Apaga a partida em andamento; só de quem a iniciou ou da dona. */
+export function cancelarPartida(
+  matchId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeEncerramento> {
+  return escrever(`/api/matches/${matchId}/cancel/`, "POST", null, signal, (resposta) =>
+    lerEncerramento(resposta, 204),
+  );
 }
 
 /** Grava os times como estão no servidor; só de quem abriu o lobby ou da dona. */
