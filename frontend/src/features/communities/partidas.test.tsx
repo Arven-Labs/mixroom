@@ -21,6 +21,20 @@ import {
 } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 
+const URL_CONVITES = `/api/communities/${UUID_COMUNIDADE}/invites/`;
+/** Quem olha (`MEMBRO_1`) é a responsável. */
+const DONA: Pedido = () =>
+  Promise.resolve(
+    respostaJson(
+      200,
+      detalhe({
+        members: [
+          { member_id: MEMBRO_1, role: "owner" },
+          { member_id: MEMBRO_3, role: "member" },
+        ],
+      }),
+    ),
+  );
 const TITULO_ABERTA = "Em andamento";
 const TITULO = "Partidas";
 const VAZIO = "Nenhuma partida encerrada ainda.";
@@ -87,7 +101,7 @@ async function avancar(ms = 0) {
 /** A última resposta de cada fila se repete. */
 async function abrir(
   partidas: Pedido[] = [() => Promise.resolve(semPartidas())],
-  opcoes: { detalhes?: Pedido[]; abrirLobby?: Pedido } = {},
+  opcoes: { detalhes?: Pedido[]; abrirLobby?: Pedido; gerarConvite?: Pedido } = {},
 ) {
   vi.useFakeTimers();
   vi.stubEnv("TZ", "America/Sao_Paulo");
@@ -103,6 +117,10 @@ async function abrir(
     if (url === URL_LOBBIES) {
       if (init?.method !== "POST") return Promise.resolve(respostaJson(200, []));
       if (opcoes.abrirLobby !== undefined) return opcoes.abrirLobby(init);
+    }
+    if (url === URL_CONVITES) {
+      if (init?.method !== "POST") return Promise.resolve(respostaJson(200, []));
+      if (opcoes.gerarConvite !== undefined) return opcoes.gerarConvite(init);
     }
     if (url === URL_PARTIDAS) {
       const pedido = fila.length > 1 ? fila.shift() : fila[0];
@@ -146,6 +164,12 @@ describe("partida em andamento", () => {
     vemDepois(aberta(), screen.getByRole("heading", { name: "Membros" }));
     expect(within(secao()).getByText(VAZIO)).toBeInTheDocument();
     expect(itens()).toHaveLength(0);
+  });
+
+  it("para a responsável, fica antes dos convites", async () => {
+    await abrir([lista([ABERTA])], { detalhes: [DONA] });
+
+    vemDepois(aberta(), screen.getByRole("button", { name: "Gerar convite" }));
   });
 
   it("sem partida aberta não há a seção", async () => {
@@ -295,6 +319,24 @@ describe("quando as partidas não vêm", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(tela.chamadas(URL_PARTIDAS)).toHaveLength(2);
     expect(tela.chamadas(URL_DETALHE)).toHaveLength(2);
+  });
+
+  it("Tentar de novo apaga o aviso velho de convite", async () => {
+    const limite = "Já há 10 convites ativos. Revogue um ou espere um deles vencer ou esgotar.";
+    await abrir([responde(500, {}), lista([])], {
+      detalhes: [DONA],
+      gerarConvite: responde(409, { code: "invite_limit_reached" }),
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Gerar convite" }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText(limite)).toBeInTheDocument();
+
+    await tentarDeNovo();
+
+    expect(within(secao()).getByText(VAZIO)).toBeInTheDocument();
+    expect(screen.queryByText(limite)).not.toBeInTheDocument();
   });
 
   // A recarga desmonta o botão de abrir lobby e cortaria o envio sem aviso.
