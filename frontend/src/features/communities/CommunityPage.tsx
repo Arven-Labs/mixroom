@@ -287,7 +287,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   return (
     <main
       ref={principal}
-      className="tela"
+      className="telas"
       style={altura === null ? undefined : ({ "--altura-guardada": `${altura}px` } as CSSProperties)}
     >
       <nav className="voltar">
