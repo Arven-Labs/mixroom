@@ -72,7 +72,7 @@ export function CorrigirResultado({
           type="button"
           className="botao"
           aria-describedby={descritoPor}
-          disabled={desabilitado}
+          disabled={emVoo}
           onClick={() => ir("formulario")}
         >
           Corrigir resultado
