@@ -160,7 +160,7 @@ function Detalhe({
         ))}
       </ul>
       {souDona ? null : (
-        <SairDaComunidade {...saida} bloqueado={abrindoLobby || encerrando} />
+        <SairDaComunidade {...saida} bloqueado={abrindoLobby} />
       )}
       <Historico resultado={partidas} membros={comunidade.members} />
     </>
