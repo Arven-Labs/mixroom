@@ -118,13 +118,15 @@ function digitar(time1: string, time2: string, mapa: string) {
 const guardada = (principal: HTMLElement) =>
   principal.style.getPropertyValue("--altura-guardada");
 
-const carregando = () => screen.queryAllByText("Carregando…");
+/** Pela classe, que é o que o CSS procura, e não pelo texto. */
+const carregando = () => document.querySelectorAll("main.tela .status");
 
 beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
     configurable: true,
     get(this: HTMLElement) {
-      return this.querySelector("h1") === null ? SEM_CONTEUDO : COM_CONTEUDO;
+      const comConteudo = this.tagName === "MAIN" && this.querySelector("h1") !== null;
+      return comConteudo ? COM_CONTEUDO : SEM_CONTEUDO;
     },
   });
 });
@@ -218,8 +220,17 @@ describe("enquanto falta alguma carga, há um Carregando na página", () => {
 it("o estilo só aplica a altura guardada enquanto há um Carregando", () => {
   const estilos = readFileSync(resolve(cwd(), "src/index.css"), "utf8");
 
-  expect(estilos).toMatch(
-    /\n\.tela:has\(\.status\) \{\n {2}min-height: var\(--altura-guardada, auto\);\n\}/,
-  );
+  // Fora do `<main>`: mudar a altura do contêiner desliga a ancoragem de rolagem do navegador.
+  expect(estilos).toContain(`
+.tela:has(.status)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: var(--altura-guardada, 0);
+  pointer-events: none;
+}
+`);
   expect(estilos.match(/--altura-guardada/g)).toHaveLength(1);
 });
