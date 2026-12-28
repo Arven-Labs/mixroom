@@ -41,7 +41,6 @@ export function useEnvioDoResultado({
     }
     if (controlador.signal.aborted) return;
     setEmVoo(false);
-    aoEnviar(false);
 
     if (resultado.tipo === "ok") aoMudar();
     else if (resultado.tipo === "sessao") setSemSessao(true);
