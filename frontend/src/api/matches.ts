@@ -79,7 +79,7 @@ export function carregarPartidas(
       const partidas = lerLista(matches, lerPartida);
       if (partidas === null) return { tipo: "falha" };
       if (next_cursor !== null && typeof next_cursor !== "string") return { tipo: "falha" };
-      return { tipo: "ok", partidas, cortada: next_cursor !== null };
+      return { tipo: "ok", partidas, cortada: next_cursor === null };
     },
     { tipo: "falha" },
   );
