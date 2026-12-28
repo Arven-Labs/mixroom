@@ -214,7 +214,7 @@ function lerAtivo(item: unknown): Convite | null {
   const venceEm = new Date(item.expires_at);
   const { uses, max_uses } = item;
   if (Number.isNaN(venceEm.getTime())) return null;
-  if (!Number.isInteger(uses) || !Number.isInteger(max_uses)) return null;
+  if (!Number.isInteger(max_uses)) return null;
   return { id: item.id, venceEm, usos: uses as number, maxUsos: max_uses as number };
 }
 
