@@ -43,7 +43,7 @@ export function useEnvioDoResultado({
     setEmVoo(false);
     aoEnviar(false);
 
-    if (resultado.tipo === "ok") aoMudar();
+    if (resultado.tipo === "ok" && controlador.signal.aborted) aoMudar();
     else if (resultado.tipo === "sessao") setSemSessao(true);
     else {
       // O digitado fica: é só corrigir o nome.
