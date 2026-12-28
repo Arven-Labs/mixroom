@@ -44,7 +44,7 @@ export function useEnvioDoResultado({
     aoEnviar(false);
 
     if (resultado.tipo === "ok") aoMudar();
-    else if (resultado.tipo === "sessao") setSemSessao(true);
+    else if (resultado.tipo === "sessao") setSemSessao(false);
     else {
       // O digitado fica: é só corrigir o nome.
       if (resultado.tipo === "mapa_recusado") passos.aoRecusarMapa?.();
