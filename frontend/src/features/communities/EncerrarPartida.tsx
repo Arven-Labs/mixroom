@@ -134,7 +134,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
             type="button"
             className="botao"
             disabled={desabilitado}
-            onClick={() => ir("formulario")}
+            onClick={() => { setTime1(""); setTime2(""); setMapa(""); ir("formulario"); }}
           >
             Registrar resultado
           </button>
