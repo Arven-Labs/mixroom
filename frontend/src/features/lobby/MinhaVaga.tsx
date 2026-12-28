@@ -125,7 +125,6 @@ function Acoes({
     setSemConfirmacao(null);
   }
   // Um time esvaziou com a confirmação aberta: ela fecha e não volta sozinha.
-  if (confirmando === "iniciar" && faltaTime(lobby)) setConfirmando(null);
 
   const limparAvisos = () => {
     setSemConfirmacao(null);
