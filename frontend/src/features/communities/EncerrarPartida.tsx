@@ -245,7 +245,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
         <Aviso
           texto={AVISOS[aviso]}
           {...(aviso === "falha"
-            ? { aoTentarDeNovo: aoMudar, rotulo: "Atualizar", bloqueado: desabilitado }
+            ? { aoTentarDeNovo: aoMudar, rotulo: "Atualizar", bloqueado: false }
             : {})}
         />
       ) : null}
