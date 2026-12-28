@@ -75,7 +75,7 @@ type Pedido =
 
 /** A partida pede pelo menos um jogador em cada time. */
 function faltaTime(lobby: Lobby): boolean {
-  return ![1, 2].every((time) => lobby.seats.some((assento) => assento.team === time));
+  return ![1, 2].some((time) => lobby.seats.some((assento) => assento.team === time));
 }
 
 /** O snapshot já não deixa nada a confirmar. Outra mudança minha não conta. */
