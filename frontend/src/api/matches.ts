@@ -53,7 +53,7 @@ function lerJogador(item: unknown): Jogador | null {
 }
 
 function lerPartida(item: unknown): Partida | null {
-  if (!ehObjeto(item) || !ehUuid(item.id)) return null;
+  if (!ehObjeto(item) || typeof item.id !== "string") return null;
   const comecouEm = lerData(item.started_at);
   const jogadores = lerLista(item.players, lerJogador);
   if (comecouEm === null || jogadores === null) return null;
