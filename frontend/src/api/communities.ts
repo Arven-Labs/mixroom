@@ -245,8 +245,6 @@ async function lerRevogacao(resposta: Response): Promise<ResultadoDeRevogacao> {
   if (resposta.status === 204) return { tipo: "ok" };
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
-  // Revogar de novo dá 204: este 404 é de quem já não é membro.
-  if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
   if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
   return { tipo: "falha" };
 }
