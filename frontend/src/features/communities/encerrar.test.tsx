@@ -475,6 +475,26 @@ describe("enquanto um envio está em voo", () => {
     expect(tela.chamadas(url)).toHaveLength(1);
   });
 
+  // Em 390 a 430 px, "Gerar convite" sobe para o lugar do botão que acabou de ser tocado.
+  it.each<[string, Opcoes, () => Promise<void>]>([
+    ["o resultado", { resultado: preso }, salvar],
+    ["o cancelamento", { cancelar: preso }, cancelar],
+  ])("%s: Gerar convite e Revogar ficam apagados até a resposta", async (_caso, opcoes, enviar) => {
+    await abrir({ ...opcoes, comunidade: donaOlha });
+    expect(botao("Gerar convite")).toBeEnabled();
+    expect(botao("Revogar")).toBeEnabled();
+
+    await enviar();
+
+    expect(botao("Gerar convite")).toBeDisabled();
+    expect(botao("Revogar")).toBeDisabled();
+
+    await avancar(10_000);
+
+    expect(botao("Gerar convite")).toBeEnabled();
+    expect(botao("Revogar")).toBeEnabled();
+  });
+
   it("sair da página aborta o pedido", async () => {
     const tela = await abrir({ resultado: preso });
     await salvar();
