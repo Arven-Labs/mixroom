@@ -89,7 +89,6 @@ h1 {
 .aviso-fixo {
   position: sticky;
   bottom: 1rem;
-  width: fit-content;
   margin-top: 1rem;
 }
 
