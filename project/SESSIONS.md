@@ -2,6 +2,19 @@
 
 Mais recente no topo.
 
+### 2026-12-28 — Sessão 41 (iniciar partida e listar partidas, P-41 parcial, mixroom#829)
+
+- **Pedido:** "bora continuar"; fatia "Iniciar e listar" e plano aprovados. Produto da vez (anchor): nada.
+- **Decisões do dono:** iniciar em dois passos; depois vai para a comunidade; cada partida com os jogadores; aviso de partida em andamento com o caminho. **Durante a revisão:** "Encerrar lobby" apagado com a confirmação de início aberta (medido: "Confirmar encerramento" nascia no lugar do toque); falha das partidas no alto; "Tentar de novo" recarrega a página.
+- **Aplicado da revisão:** só o 201 confirma o início; placar só inteiro; o "Tentar de novo" das partidas apaga os avisos velhos; espaço acima do aviso; testes do número 50 contra o `rules.py`, da conexão caída e da posição para a responsável.
+- **Plano e prática:** o esqueleto previsto não foi necessário para o vermelho. Um teste antigo que contava pedidos passou a excluir o das partidas, e os fakes de `fetch` ganharam a rota.
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `84fe565` e nos deltas até `827cb70`, sem achado crítico, alto, médio ou importante aberto. Os baixos que ficaram são limites no P-41.
+- **CI:** vermelho `b8e1784` (run 52219763545), 55 de 650; `84fe565` verde (run 52221180622). Testes da revisão `72010fc` (run 52222053634), 3 falhas; `d59ad8b` verde. Testes das decisões `ed0c245` (run 52304577645), 20 falhas; `13b8e73` verde (run 52305553217). `8a757f3` (run 52306348612), 1 falha; `827cb70` verde (run 52307110296), 662 no frontend. Parte dos testes novos passou já no vermelho (caracterização); a prova deles são as mutações.
+- **Mutações:** 31 em PRs `mut/s41-*` (#830–#860) sobre `827cb70`, todas derrubaram os testes previstos, sem sobrevivente; PRs fechados e branches apagadas.
+- **Prova na VM:** com Postgres e API descartáveis, build de produção e Chromium, no código de `13b8e73`: dois toques onde fica "Encerrar lobby" não abrem a confirmação; iniciar chega à comunidade, com uma partida no banco; a 2ª tentativa avisa; membro comum não vê o botão; partida encerrada no histórico; falha simulada no alto, e o retry a limpa; 375 e 1280 px sem rolagem. Em `827cb70`, só a margem do aviso, com a API simulada: 12 px nas duas larguras.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; toque duplo no celular; leitor de tela; o retry com aviso velho no navegador.
+- **Próximo:** registrar resultado e cancelar partida (`backend/apps/matches/urls.py:13-14`, sem tela; só li as rotas). Até lá, a partida iniciada pela tela só se encerra pela API.
+
 ### 2026-12-28 — Sessão 40 (mover jogador de time na tela do lobby, P-41 parcial, mixroom#798)
 
 - **Pedido:** "bora continuar"; plano aprovado. Produto da vez (anchor): nada.

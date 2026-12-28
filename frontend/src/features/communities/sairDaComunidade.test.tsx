@@ -1,7 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { URL_DETALHE, URL_LOBBIES, detalhe } from "../../test/comunidades";
+import {
+  URL_DETALHE,
+  URL_LOBBIES,
+  URL_PARTIDAS,
+  detalhe,
+  semPartidas,
+} from "../../test/comunidades";
 import {
   MEMBRO_3,
   UUID_COMUNIDADE,
@@ -83,6 +89,7 @@ async function abrir(opcoes: Opcoes = {}) {
       pedido = detalhes.length > 1 ? detalhes.shift() : detalhes[0];
     }
     if (chave === `GET ${URL_LOBBIES}`) pedido = responde(200, []);
+    if (chave === `GET ${URL_PARTIDAS}`) return Promise.resolve(semPartidas());
     // Só a responsável pede os convites.
     if (chave === `GET /api/communities/${UUID_COMUNIDADE}/invites/`) pedido = responde(200, []);
     if (chave === `GET ${URL_CSRF}`) pedido = opcoes.csrf ?? responde(200, { token: TOKEN });

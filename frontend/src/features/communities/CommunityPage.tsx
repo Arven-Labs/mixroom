@@ -3,9 +3,11 @@ import { flushSync } from "react-dom";
 
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
+import { carregarPartidas } from "../../api/matches";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { ConvitesAtivos, useRevogacao } from "./ConvitesAtivos";
 import { GerarConvite, useConvite } from "./GerarConvite";
+import { Historico, PartidaEmAndamento } from "./Partidas";
 import { SairDaComunidade, useSaida } from "./SairDaComunidade";
 import { useCarga } from "./useCarga";
 
@@ -93,6 +95,11 @@ function Detalhe({
   saida: ReturnType<typeof useSaida>;
 }) {
   const [abrindoLobby, setAbrindoLobby] = useState(false);
+  const carregarAsPartidas = useCallback(
+    (signal: AbortSignal) => carregarPartidas(communityId, signal),
+    [communityId],
+  );
+  const partidas = useCarga(carregarAsPartidas);
   // Só decide o que desenhar: quem autoriza o convite é o servidor.
   const souDona = comunidade.members.some(
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
@@ -119,6 +126,14 @@ function Detalhe({
           />
         </>
       )}
+      {/* O retry recarrega a página, membros antes das partidas: só as partidas, contra uma
+          lista de membros velha, poria quem acabou de entrar como "Ex-membro". */}
+      <PartidaEmAndamento
+        resultado={partidas}
+        membros={comunidade.members}
+        aoTentarDeNovo={aoMudar}
+        bloqueado={abrindoLobby}
+      />
       {souDona ? painelDaDona(abrindoLobby) : null}
       <h2>Membros</h2>
       <ul className="lista">
@@ -133,6 +148,7 @@ function Detalhe({
         ))}
       </ul>
       {souDona ? null : <SairDaComunidade {...saida} bloqueado={abrindoLobby} />}
+      <Historico resultado={partidas} membros={comunidade.members} />
     </>
   );
 }
@@ -199,8 +215,8 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     novaBusca,
     aoMudar: () => aoMudar(),
   });
-  // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo"
-  // não se limpa: o que houver chegou com a página em falha e ainda não apareceu.
+  // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo" da
+  // página em falha não se limpa: o que houver chegou com ela e ainda não apareceu.
   const aoMudar = () => {
     convite.limparAviso();
     saida.limparAviso();

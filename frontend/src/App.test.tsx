@@ -6,6 +6,7 @@ import {
   URL_DETALHE,
   URL_LISTA,
   URL_LOBBIES,
+  URL_PARTIDAS,
   detalhe,
   json,
   pagina,
@@ -90,6 +91,7 @@ describe("rotas", () => {
       expect(fetchFalso.mock.calls.map((chamada) => chamada[0])).toEqual([
         URL_DETALHE,
         URL_LOBBIES,
+        URL_PARTIDAS,
       ]);
     },
   );

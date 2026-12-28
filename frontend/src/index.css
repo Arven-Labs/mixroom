@@ -315,6 +315,18 @@ h2 {
   flex-basis: 100%;
 }
 
+.partida__item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.partida p,
+.partida__item p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .acoes + .aviso {
   margin-bottom: 1rem;
 }
@@ -328,6 +340,8 @@ h2 {
   margin-top: 0;
 }
 
+.lobby-aberto + .aviso,
+.tela > .botao + .aviso,
 .vazio + .aviso,
 .lista + .aviso {
   margin-top: 0.75rem;

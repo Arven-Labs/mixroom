@@ -5,7 +5,13 @@ import { cwd } from "node:process";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { URL_DETALHE, URL_LOBBIES, detalhe } from "../../test/comunidades";
+import {
+  URL_DETALHE,
+  URL_LOBBIES,
+  URL_PARTIDAS,
+  detalhe,
+  semPartidas,
+} from "../../test/comunidades";
 import { MEMBRO_1, MEMBRO_3, UUID_COMUNIDADE, lobby, respostaJson } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 import { DIAS_DO_CONVITE, MAX_CONVITES_ATIVOS, USOS_DO_CONVITE } from "./limites";
@@ -113,6 +119,7 @@ async function abrir(opcoes: Opcoes = {}) {
       const carga = cargas.length > 1 ? cargas.shift() : cargas[0];
       return carga ? carga(init) : inesperado();
     }
+    if (url === URL_PARTIDAS) return Promise.resolve(semPartidas());
     if (url === URL_LOBBIES && metodo === "GET") {
       const abertos = lobbies.length > 1 ? lobbies.shift() : lobbies[0];
       return Promise.resolve(respostaJson(200, abertos));

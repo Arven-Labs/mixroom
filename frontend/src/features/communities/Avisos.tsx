@@ -8,14 +8,23 @@ export function Carregando() {
   );
 }
 
-export function Aviso({ texto, aoTentarDeNovo }: { texto: string; aoTentarDeNovo?: () => void }) {
+export function Aviso({
+  texto,
+  aoTentarDeNovo,
+  bloqueado = false,
+}: {
+  texto: string;
+  aoTentarDeNovo?: () => void;
+  /** Tentar de novo agora cortaria um envio em andamento. */
+  bloqueado?: boolean;
+}) {
   return (
     <>
       <p role="alert" className="aviso">
         {texto}
       </p>
       {aoTentarDeNovo !== undefined ? (
-        <button type="button" className="botao" onClick={aoTentarDeNovo}>
+        <button type="button" className="botao" disabled={bloqueado} onClick={aoTentarDeNovo}>
           Tentar de novo
         </button>
       ) : null}

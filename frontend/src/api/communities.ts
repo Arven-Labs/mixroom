@@ -49,7 +49,7 @@ type Leitura =
   | { tipo: "falha" };
 
 /** Rejeita só quando `signal` é abortado; qualquer outra falha vira um resultado. */
-async function ler(url: string, signal: AbortSignal): Promise<Leitura> {
+export async function ler(url: string, signal: AbortSignal): Promise<Leitura> {
   try {
     const resposta = await fetch(url, {
       method: "GET",
@@ -71,7 +71,7 @@ async function ler(url: string, signal: AbortSignal): Promise<Leitura> {
   }
 }
 
-function ehObjeto(valor: unknown): valor is Record<string, unknown> {
+export function ehObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === "object" && valor !== null && !Array.isArray(valor);
 }
 
@@ -87,7 +87,7 @@ function lerMembro(item: unknown): Membro | null {
 }
 
 /** `null` se não for lista ou se um item só for inválido. */
-function lerLista<T>(valor: unknown, lerItem: (item: unknown) => T | null): T[] | null {
+export function lerLista<T>(valor: unknown, lerItem: (item: unknown) => T | null): T[] | null {
   if (!Array.isArray(valor)) return null;
   const itens: T[] = [];
   for (const bruto of valor) {
