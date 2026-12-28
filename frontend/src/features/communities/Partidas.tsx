@@ -59,7 +59,7 @@ export function PartidaEmAndamento({
     );
   }
   if (resultado?.tipo !== "ok") return null;
-  const aberta = resultado.partidas.find((partida) => partida.placar === null);
+  const aberta = resultado.partidas.find((partida) => partida !== undefined);
   if (aberta === undefined) return null;
   return (
     <section className="partida" aria-labelledby={titulo}>
