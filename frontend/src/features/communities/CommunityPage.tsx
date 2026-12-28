@@ -128,13 +128,13 @@ function Detalhe({
       )}
       {/* O retry recarrega a página, membros antes das partidas: só as partidas, contra uma
           lista de membros velha, poria quem acabou de entrar como "Ex-membro". */}
+      {souDona ? painelDaDona(abrindoLobby) : null}
       <PartidaEmAndamento
         resultado={partidas}
         membros={comunidade.members}
         aoTentarDeNovo={aoMudar}
         bloqueado={abrindoLobby}
       />
-      {souDona ? painelDaDona(abrindoLobby) : null}
       <h2>Membros</h2>
       <ul className="lista">
         {comunidade.members.map((membro, indice) => (
