@@ -84,15 +84,26 @@ async function avancar(ms = 0) {
   });
 }
 
-/** A última resposta de partidas se repete. */
-async function abrir(partidas: Pedido[] = [() => Promise.resolve(semPartidas())]) {
+/** A última resposta de cada fila se repete. */
+async function abrir(
+  partidas: Pedido[] = [() => Promise.resolve(semPartidas())],
+  opcoes: { detalhes?: Pedido[]; abrirLobby?: Pedido } = {},
+) {
   vi.useFakeTimers();
   vi.stubEnv("TZ", "America/Sao_Paulo");
   const fila = [...partidas];
+  const detalhes = [...(opcoes.detalhes ?? [responde(200, detalhe())])];
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
-    if (url === URL_DETALHE) return Promise.resolve(respostaJson(200, detalhe()));
-    if (url === URL_LOBBIES) return Promise.resolve(respostaJson(200, []));
+    if (url === URL_DETALHE) {
+      const pedido = detalhes.length > 1 ? detalhes.shift() : detalhes[0];
+      if (pedido !== undefined) return pedido(init);
+    }
+    if (url === "/api/csrf/") return Promise.resolve(respostaJson(200, { token: "t".repeat(64) }));
+    if (url === URL_LOBBIES) {
+      if (init?.method !== "POST") return Promise.resolve(respostaJson(200, []));
+      if (opcoes.abrirLobby !== undefined) return opcoes.abrirLobby(init);
+    }
     if (url === URL_PARTIDAS) {
       const pedido = fila.length > 1 ? fila.shift() : fila[0];
       if (pedido !== undefined) return pedido(init);
@@ -105,6 +116,13 @@ async function abrir(partidas: Pedido[] = [() => Promise.resolve(semPartidas())]
   await avancar();
   const chamadas = (url: string) => fetchFalso.mock.calls.filter(([alvo]) => String(alvo) === url);
   return { chamadas, unmount: tela.unmount };
+}
+
+async function tentarDeNovo() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: DE_NOVO }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 }
 
 const secao = () => screen.getByRole("region", { name: TITULO });
@@ -220,13 +238,15 @@ describe("quando as partidas não vêm", () => {
     ["jogador sem UUID", lista([partida(ID_B, { players: [jogador("x", 1)] })])],
     ["time fora de 1 e 2", lista([partida(ID_B, { players: [jogador(MEMBRO_1, 3)] })])],
     ["um item bom e um ruim", lista([partida(ID_B), 7])],
-  ])("%s: o aviso na seção, e o resto da página continua", async (_caso, pedido) => {
+  ])("%s: o aviso no alto, sem a seção Partidas", async (_caso, pedido) => {
     await abrir([pedido]);
 
-    expect(within(secao()).getByRole("alert")).toHaveTextContent(FALHA);
-    expect(within(secao()).getByRole("button", { name: DE_NOVO })).toBeInTheDocument();
-    expect(itens()).toHaveLength(0);
-    expect(screen.getByRole("heading", { name: "Membros" })).toBeInTheDocument();
+    const aviso = screen.getByRole("alert");
+    expect(aviso).toHaveTextContent(FALHA);
+    vemDepois(screen.getByRole("button", { name: "Abrir lobby" }), aviso);
+    vemDepois(aviso, screen.getByRole("heading", { name: "Membros" }));
+    expect(screen.getByRole("button", { name: DE_NOVO })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: TITULO })).not.toBeInTheDocument();
   });
 
   it("passados 10 s sem resposta, o aviso", async () => {
@@ -235,7 +255,7 @@ describe("quando as partidas não vêm", () => {
 
     await avancar(10_000);
 
-    expect(within(secao()).getByRole("alert")).toHaveTextContent(FALHA);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
   });
 
   it("sem sessão, o aviso de sessão sem Tentar de novo", async () => {
@@ -248,13 +268,10 @@ describe("quando as partidas não vêm", () => {
   it("Tentar de novo mostra Carregando até a resposta, e sair da página aborta o pedido", async () => {
     const tela = await abrir([responde(500, {}), preso]);
 
-    await act(async () => {
-      fireEvent.click(within(secao()).getByRole("button", { name: DE_NOVO }));
-      await vi.advanceTimersByTimeAsync(0);
-    });
+    await tentarDeNovo();
 
     expect(within(secao()).getByRole("status")).toBeInTheDocument();
-    expect(within(secao()).queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     const sinal = tela.chamadas(URL_PARTIDAS)[1]?.[1]?.signal;
     expect(sinal?.aborted).toBe(false);
 
@@ -263,18 +280,36 @@ describe("quando as partidas não vêm", () => {
     expect(sinal?.aborted).toBe(true);
   });
 
-  it("Tentar de novo refaz só as partidas", async () => {
-    const tela = await abrir([responde(500, {}), lista([ABERTA, partida(ID_B)])]);
+  it("Tentar de novo recarrega membros e partidas juntos", async () => {
+    const comNovato = detalhe({
+      members: [...detalhe().members, { member_id: SAIU, role: "member" }],
+    });
+    const tela = await abrir(
+      [responde(500, {}), lista([partida(ID_B, { players: [jogador(SAIU, 1)] })])],
+      { detalhes: [responde(200, detalhe()), responde(200, comNovato)] },
+    );
+
+    await tentarDeNovo();
+
+    expect(within(secao()).getByText("Time 1: Membro 4")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(tela.chamadas(URL_PARTIDAS)).toHaveLength(2);
+    expect(tela.chamadas(URL_DETALHE)).toHaveLength(2);
+  });
+
+  // A recarga desmonta o botão de abrir lobby e cortaria o envio sem aviso.
+  it("com o lobby abrindo, Tentar de novo fica apagado", async () => {
+    const tela = await abrir([responde(500, {})], { abrirLobby: preso });
+    expect(screen.getByRole("button", { name: DE_NOVO })).toBeEnabled();
 
     await act(async () => {
-      fireEvent.click(within(secao()).getByRole("button", { name: DE_NOVO }));
+      fireEvent.click(screen.getByRole("button", { name: "Abrir lobby" }));
       await vi.advanceTimersByTimeAsync(0);
     });
 
-    expect(itens()).toHaveLength(1);
-    expect(aberta()).toBeInTheDocument();
-    expect(within(secao()).queryByRole("alert")).not.toBeInTheDocument();
-    expect(tela.chamadas(URL_PARTIDAS)).toHaveLength(2);
-    expect(tela.chamadas(URL_DETALHE)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: DE_NOVO })).toBeDisabled();
+    expect(tela.chamadas(URL_LOBBIES).filter(([, init]) => init?.method === "POST")).toHaveLength(
+      1,
+    );
   });
 });

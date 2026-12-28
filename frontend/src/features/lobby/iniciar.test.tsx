@@ -251,18 +251,32 @@ describe("confirmar o início", () => {
     expect(botao(CANCELAR)).toBeEnabled();
   });
 
-  it("só uma confirmação por vez, nos dois sentidos", async () => {
+  // "Confirmar encerramento" nasceria no lugar do botão tocado: um 2º toque apagaria o lobby.
+  it("com a confirmação de início aberta, Encerrar lobby fica apagado até Cancelar", async () => {
     await abrir();
+    expect(botao(ENCERRAR)).toBeEnabled();
 
     await clicar(INICIAR);
-    await clicar(ENCERRAR);
 
+    expect(botao(ENCERRAR)).toBeDisabled();
+    await clicar(ENCERRAR);
+    expect(screen.queryByText(FRASE_ENCERRAR)).not.toBeInTheDocument();
+    expect(screen.getByText(FRASE)).toBeInTheDocument();
+
+    await clicar(CANCELAR);
+
+    expect(botao(ENCERRAR)).toBeEnabled();
+  });
+
+  it("abrir a de início fecha a de encerramento", async () => {
+    await abrir();
+    await clicar(ENCERRAR);
     expect(screen.getByText(FRASE_ENCERRAR)).toBeInTheDocument();
-    expect(screen.queryByText(FRASE)).not.toBeInTheDocument();
 
     await clicar(INICIAR);
 
     expect(screen.getByText(FRASE)).toBeInTheDocument();
+    expect(screen.queryByText(FRASE_ENCERRAR)).not.toBeInTheDocument();
     expect(semBotao(CONFIRMAR_ENCERRAR)).not.toBeInTheDocument();
   });
 });
