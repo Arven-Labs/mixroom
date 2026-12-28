@@ -48,8 +48,8 @@ const ehInteiro = (valor: unknown): valor is number => Number.isInteger(valor);
 
 function lerJogador(item: unknown): Jogador | null {
   if (!ehObjeto(item) || !ehUuid(item.member_id)) return null;
-  if (item.team !== 1 && item.team !== 2) return null;
-  return { member_id: item.member_id, team: item.team };
+  if (typeof item.team !== "number") return null;
+  return { member_id: item.member_id, team: item.team as 1 | 2 };
 }
 
 function lerPartida(item: unknown): Partida | null {
