@@ -2,6 +2,19 @@
 
 Mais recente no topo.
 
+### 2026-12-28 — Sessão 42 (registrar resultado e cancelar partida, P-41 parcial, mixroom#861)
+
+- **Pedido:** "blz bora continuar", sobre o próximo passo recomendado; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** registrar e cancelar juntos; mapa em texto livre com sugestões; confirmação antes de salvar; "A partida é apagada e não entra no histórico."; falha com "Não foi possível confirmar. Atualize e confira a partida.". **Durante a revisão:** aviso de mapa "Esse mapa não foi aceito. Digite o nome em vez de colar."; "Gerar convite" e "Revogar" apagados durante o envio.
+- **Aplicado da revisão:** o 400 só vale como recusa de mapa no resultado; o aviso de mapa some ao mudar o nome; testes das saídas depois da falha, da confirmação de cancelamento e da guarda do "Continuar".
+- **Erros do plano:** dizia que quem sai e volta ganha outro `member_id` (falso: ele é reaproveitado, ADR 0009) e que "Criar comunidade" usava o texto curto de nome recusado.
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `8704684` e nos deltas até `a66afde`, sem achado crítico, alto, médio ou importante aberto. `4b9720d` é só um comentário. Os baixos que ficaram são limites no P-41.
+- **CI:** vermelho dos testes `8dfc83a` (run 52325673449), 43 falhas, sem esqueleto; `9b91011` caiu no lint; `8704684` verde. Testes da revisão `a12762b` (run 52328595599), 2 falhas; `ed3e0e1` e `7c93986` verdes. Teste dos convites `ec78765` (run 52335176542), 2 falhas, as duas em "Gerar convite"; `a66afde` e `4b9720d` verdes, 713 no frontend. Parte dos testes novos passou já no vermelho; a prova deles são as mutações.
+- **Mutações:** 33 em PRs `mut/s42-*` sobre `4b9720d`, resultado abaixo.
+- **Prova na VM:** com Postgres e API descartáveis, build de produção e Chromium, no código de `ed3e0e1`: registrar e ver no histórico com o banco conferido; toque duplo com um só `PUT` e nenhum convite; cancelar e iniciar outra; membro comum sem botões; partida encerrada por outro antes do envio; mapa com caractere invisível recusado; sem rolagem em 375 e 1280 px. Em `7c93986` e `a66afde`, com a API simulada, o que fica sob o dedo em 375 a 540 px.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; toque depois da resposta; o texto final do aviso de mapa no navegador; leitor de tela.
+- **Próximo:** não li código para recomendar. Faltam no P-41: corrigir e apagar resultado, limpar o histórico, remover e banir membro, renomear ou excluir comunidade (sem rota) e login.
+
 ### 2026-12-28 — Sessão 41 (iniciar partida e listar partidas, P-41 parcial, mixroom#829)
 
 - **Pedido:** "bora continuar"; fatia "Iniciar e listar" e plano aprovados. Produto da vez (anchor): nada.
