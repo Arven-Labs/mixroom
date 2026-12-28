@@ -138,7 +138,7 @@ export function cancelarPartida(
   signal: AbortSignal,
 ): Promise<ResultadoDeEncerramento> {
   return escrever(`/api/matches/${matchId}/cancel/`, "POST", null, signal, (resposta) =>
-    lerEncerramento(resposta, 204),
+    lerEncerramento(resposta, 200),
   );
 }
 
