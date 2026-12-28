@@ -9,7 +9,7 @@ Mais recente no topo.
 - **Aplicado da revisão (meu):** "Voltar" no formulário esquece o digitado (o plano dizia "abre preenchido com o resultado atual"); "Confirmar correção" descrito pela data; formulário na largura do item e margem do aviso.
 - **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `899dac3` e no delta até `629426f`, sem crítico ou alto. Depois: um comentário e um teste (`e468ba3`).
 - **CI:** vermelho `2930ce8` (run 52347919632), 30 falhas, 29 delas por o botão não existir: quem prova o comportamento são as mutações. `7d0b8f9` caiu em 1 (teste sem fixar o fuso); `899dac3` verde. Testes da revisão `ec26464` (run 52350247696), 3 falhas, das quais 2 contam (a do "Atualizar" caiu por defeito do teste); `12491ad` e `e468ba3` verdes, 748 no frontend.
-- **Mutações:** 32 em PRs `mut/s43-*` sobre `e468ba3`, resultado abaixo.
+- **Mutações:** 35 em PRs `mut/s43-*` (#899–#933) sobre `e468ba3`. m01 e m25 caíram no lint e m34 no typecheck, e não contam; foram refeitas como m33 e m35. As 32 válidas derrubaram os testes previstos, sem sobrevivente; PRs fechados e branches apagadas.
 - **Prova no navegador (Chromium, build de produção):** com Postgres e API descartáveis, em `899dac3`: corrigir com o banco conferido (placar muda, `ended_at` não); toque duplo com um só `PUT` e nenhum convite; quem iniciou e não é a dona sem botão; mapa invisível recusado; 375 a 1280 px sem rolagem lateral. Com a API simulada: o toque depois da recarga (`899dac3`) e a largura do formulário (`629426f`).
 - **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; leitor de tela.
 - **Próximo:** manter a posição da página depois de salvar (`CommunityPage.tsx` remonta `Conteudo` por `key={tentativa}`).
