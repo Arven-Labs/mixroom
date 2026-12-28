@@ -91,7 +91,7 @@ function Detalhe({
   communityId: string;
   comunidade: Comunidade;
   aoMudar: () => void;
-  painelDaDona: (abrindoLobby: boolean) => ReactNode;
+  painelDaDona: (abrindoLobby: boolean, encerrando: boolean) => ReactNode;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
 }) {
@@ -146,7 +146,7 @@ function Detalhe({
           ) : null
         }
       />
-      {souDona ? painelDaDona(abrindoLobby) : null}
+      {souDona ? painelDaDona(abrindoLobby, encerrando) : null}
       <h2>Membros</h2>
       <ul className="lista">
         {comunidade.members.map((membro, indice) => (
@@ -178,7 +178,7 @@ function Conteudo({
   communityId: string;
   aoTentarDeNovo: () => void;
   aoMudar: () => void;
-  painelDaDona: (abrindoLobby: boolean) => ReactNode;
+  painelDaDona: (abrindoLobby: boolean, encerrando: boolean) => ReactNode;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
 }) {
@@ -265,15 +265,15 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         communityId={communityId}
         aoTentarDeNovo={recarregar}
         aoMudar={aoMudar}
-        painelDaDona={(abrindoLobby) => (
+        painelDaDona={(abrindoLobby, encerrando) => (
           <>
-            <GerarConvite {...convite} />
+            <GerarConvite {...convite} bloqueado={encerrando} />
             <ConvitesAtivos
               communityId={communityId}
               versao={versaoDaLista}
               conviteNaTela={convite.conviteId}
               revogacao={revogacao}
-              bloqueado={abrindoLobby}
+              bloqueado={abrindoLobby || encerrando}
               aoTentarDeNovo={novaBusca}
             />
           </>
