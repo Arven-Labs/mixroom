@@ -15,6 +15,7 @@ import {
   sortearTimes,
   type ResultadoDeAcao,
 } from "../../api/lobbyActions";
+import { iniciarPartida, type ResultadoDeInicio } from "../../api/matches";
 import { Aviso, SESSAO_INATIVA } from "../communities/Avisos";
 import { useCarga } from "../communities/useCarga";
 import { Quadro, type AssentoNumerado } from "./Quadro";
@@ -41,6 +42,8 @@ function situacaoDe(lobby: Lobby, memberId: string): Situacao {
   return lobby.seats.length >= MAX_JOGADORES_NO_LOBBY ? "cheio" : "fora";
 }
 
+const FALTA_TIME = "Cada time precisa de pelo menos um jogador.";
+
 type Time = AssentoDoLobby["team"];
 
 const DESTINOS: { time: Time; nome: string }[] = [
@@ -57,10 +60,23 @@ function timeCheio(lobby: Lobby, time: Time): boolean {
 type Movimento = { mover: string; para: Time };
 
 /**
- * O que um clique pede: os dois valores do meu "pronto", entrar, sair, sortear, encerrar ou
- * mover alguém de time.
+ * O que um clique pede: os dois valores do meu "pronto", entrar, sair, sortear, iniciar,
+ * encerrar ou mover alguém de time.
  */
-type Pedido = "pronto" | "aguardando" | "entrar" | "sair" | "sortear" | "encerrar" | Movimento;
+type Pedido =
+  | "pronto"
+  | "aguardando"
+  | "entrar"
+  | "sair"
+  | "sortear"
+  | "iniciar"
+  | "encerrar"
+  | Movimento;
+
+/** A partida pede pelo menos um jogador em cada time. */
+function faltaTime(lobby: Lobby): boolean {
+  return ![1, 2].every((time) => lobby.seats.some((assento) => assento.team === time));
+}
 
 /** O snapshot já não deixa nada a confirmar. Outra mudança minha não conta. */
 function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
@@ -72,6 +88,8 @@ function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
   // Nenhum snapshot atende: o lobby encerrado tira a tela inteira, e times novos não provam
   // que foi o meu sorteio.
   if (pedido === "encerrar" || pedido === "sortear") return false;
+  // Sem os dois times o botão fica apagado com o motivo: não há o que repetir.
+  if (pedido === "iniciar") return faltaTime(lobby);
   const sentado = situacao === "pronto" || situacao === "aguardando";
   if (pedido === "entrar") return sentado || situacao === "cheio";
   if (pedido === "sair") return !sentado;
@@ -87,12 +105,18 @@ function Acoes({
   dono,
 }: Props & { memberId: string; dono: boolean }) {
   const [emVoo, setEmVoo] = useState(false);
-  const [confirmando, setConfirmando] = useState(false);
+  const [confirmando, setConfirmando] = useState<"iniciar" | "encerrar" | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   // O pedido de um clique que falhou.
   const [semConfirmacao, setSemConfirmacao] = useState<Pedido | null>(null);
+  // O servidor disse que a comunidade já tem uma partida. O snapshot não traz partidas.
+  const [jaHaPartida, setJaHaPartida] = useState(false);
+  // A falha do início foi a de time sem ninguém.
+  const [semTimes, setSemTimes] = useState(false);
   const pedidoEmVoo = useRef<AbortController | null>(null);
   const situacao = situacaoDe(lobby, memberId);
+  // O id já passou por `ehUuid` em `carregarMeuMembro`: sem isso estas ações não existem.
+  const comunidade = `/communities/${lobby.community_id}`;
 
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
@@ -100,27 +124,45 @@ function Acoes({
   if (semConfirmacao !== null && atendido(semConfirmacao, situacao, lobby)) {
     setSemConfirmacao(null);
   }
+  // Um time esvaziou com a confirmação aberta: ela fecha e não volta sozinha.
+  if (confirmando === "iniciar" && faltaTime(lobby)) setConfirmando(null);
+
+  const limparAvisos = () => {
+    setSemConfirmacao(null);
+    setJaHaPartida(false);
+    setSemTimes(false);
+  };
 
   const agir = async (
     pedido: Pedido,
-    pedir: (sinal: AbortSignal) => Promise<ResultadoDeAcao>,
+    pedir: (sinal: AbortSignal) => Promise<ResultadoDeAcao | ResultadoDeInicio>,
   ) => {
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
-    setSemConfirmacao(null);
-    setConfirmando(false);
+    limparAvisos();
+    setConfirmando(null);
 
-    let resultado: ResultadoDeAcao;
+    let resultado: ResultadoDeAcao | ResultadoDeInicio;
     try {
       resultado = await pedir(controlador.signal);
     } catch {
       return; // só rejeita quando o componente saiu da tela
     }
     if (controlador.signal.aborted) return;
+    // Também no sucesso: o "voltar" do navegador pode restaurar esta tela como está.
     setEmVoo(false);
     if (resultado.tipo === "sessao") setSemSessao(true);
-    if (resultado.tipo === "falha") setSemConfirmacao(pedido);
+    else if (resultado.tipo === "em_andamento") setJaHaPartida(true);
+    else if (resultado.tipo !== "ok") {
+      setSemTimes(resultado.tipo === "sem_times");
+      setSemConfirmacao(pedido);
+    } else if (pedido === "iniciar") window.location.assign(comunidade);
+  };
+
+  const abrirConfirmacao = (qual: "iniciar" | "encerrar") => {
+    limparAvisos();
+    setConfirmando(qual);
   };
 
   if (semSessao) {
@@ -138,7 +180,7 @@ function Acoes({
   const faltaGente = lobby.seats.length < MIN_PARA_SORTEAR;
   const avisoDeFalha =
     semConfirmacao !== null ? (
-      <Aviso texto="Não foi possível confirmar. Tente de novo." />
+      <Aviso texto={semTimes ? FALTA_TIME : "Não foi possível confirmar. Tente de novo."} />
     ) : null;
   const falhouMover = typeof semConfirmacao === "object" && semConfirmacao !== null;
 
@@ -228,7 +270,50 @@ function Acoes({
       ) : null}
       {mando ? (
         <div className="acoes">
-          {confirmando ? (
+          {confirmando === "iniciar" ? (
+            <>
+              <p className="vazio acoes__frase">Os times são gravados como estão agora.</p>
+              <button
+                key="confirmar"
+                type="button"
+                className="botao"
+                disabled={desabilitado}
+                onClick={(evento) => {
+                  // O 2º clique de um clique duplo em "Iniciar partida" poderia cair aqui.
+                  if (evento.detail > 1) return;
+                  void agir("iniciar", (sinal) => iniciarPartida(lobbyId, sinal));
+                }}
+              >
+                Confirmar início
+              </button>
+              <button
+                key="cancelar"
+                type="button"
+                className="botao"
+                onClick={() => setConfirmando(null)}
+              >
+                Cancelar
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                key="iniciar"
+                type="button"
+                className="botao"
+                disabled={desabilitado || faltaTime(lobby)}
+                onClick={() => abrirConfirmacao("iniciar")}
+              >
+                Iniciar partida
+              </button>
+              {faltaTime(lobby) ? <p className="vazio">{FALTA_TIME}</p> : null}
+            </>
+          )}
+        </div>
+      ) : null}
+      {mando ? (
+        <div className="acoes">
+          {confirmando === "encerrar" ? (
             <>
               <p className="vazio acoes__frase">Encerrar apaga o lobby para todos.</p>
               <button
@@ -249,7 +334,7 @@ function Acoes({
                 key="cancelar"
                 type="button"
                 className="botao"
-                onClick={() => setConfirmando(false)}
+                onClick={() => setConfirmando(null)}
               >
                 Cancelar
               </button>
@@ -260,10 +345,7 @@ function Acoes({
               type="button"
               className="botao"
               disabled={desabilitado}
-              onClick={() => {
-                setSemConfirmacao(null);
-                setConfirmando(true);
-              }}
+              onClick={() => abrirConfirmacao("encerrar")}
             >
               Encerrar lobby
             </button>
@@ -274,6 +356,12 @@ function Acoes({
           cairia em outro. A falha de um movimento vai depois do quadro, pelo mesmo motivo com
           os botões dos cartões, presa no rodapé para não nascer fora da tela. */}
       {falhouMover ? null : avisoDeFalha}
+      {jaHaPartida ? (
+        <p role="alert" className="aviso">
+          Já há uma partida em andamento nesta comunidade. Veja na{" "}
+          <a href={comunidade}>página da comunidade</a>.
+        </p>
+      ) : null}
       <Quadro lobby={lobby} controles={mando ? botoesDeMover : undefined} />
       {falhouMover ? <div className="aviso-fixo">{avisoDeFalha}</div> : null}
     </>

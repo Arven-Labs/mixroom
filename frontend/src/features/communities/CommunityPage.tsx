@@ -6,6 +6,7 @@ import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { ConvitesAtivos, useRevogacao } from "./ConvitesAtivos";
 import { GerarConvite, useConvite } from "./GerarConvite";
+import { Historico, PartidaEmAndamento, usePartidas } from "./Partidas";
 import { SairDaComunidade, useSaida } from "./SairDaComunidade";
 import { useCarga } from "./useCarga";
 
@@ -93,6 +94,7 @@ function Detalhe({
   saida: ReturnType<typeof useSaida>;
 }) {
   const [abrindoLobby, setAbrindoLobby] = useState(false);
+  const partidas = usePartidas(communityId);
   // Só decide o que desenhar: quem autoriza o convite é o servidor.
   const souDona = comunidade.members.some(
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
@@ -119,6 +121,7 @@ function Detalhe({
           />
         </>
       )}
+      <PartidaEmAndamento resultado={partidas.resultado} membros={comunidade.members} />
       {souDona ? painelDaDona(abrindoLobby) : null}
       <h2>Membros</h2>
       <ul className="lista">
@@ -133,6 +136,11 @@ function Detalhe({
         ))}
       </ul>
       {souDona ? null : <SairDaComunidade {...saida} bloqueado={abrindoLobby} />}
+      <Historico
+        resultado={partidas.resultado}
+        membros={comunidade.members}
+        aoTentarDeNovo={partidas.tentarDeNovo}
+      />
     </>
   );
 }

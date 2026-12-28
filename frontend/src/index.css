@@ -315,6 +315,18 @@ h2 {
   flex-basis: 100%;
 }
 
+.partida__item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.partida p,
+.partida__item p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .acoes + .aviso {
   margin-bottom: 1rem;
 }
