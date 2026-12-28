@@ -37,6 +37,12 @@ body {
   padding: 2.5rem 0 4rem;
 }
 
+/* A altura de antes da recarga (`CommunityPage`) vale só enquanto falta alguma carga: sem ela o
+   conteúdo encolhe e o navegador volta ao topo. */
+.tela:has(.status) {
+  min-height: var(--altura-guardada, auto);
+}
+
 .cabecalho {
   display: flex;
   flex-wrap: wrap;

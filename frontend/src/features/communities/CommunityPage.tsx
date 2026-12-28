@@ -1,4 +1,11 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 
 import { carregarComunidade, type Comunidade } from "../../api/communities";
@@ -233,14 +240,18 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   // Refazer a lista de convites não remonta a página.
   const [versaoDaLista, setVersaoDaLista] = useState(0);
   const novaBusca = () => setVersaoDaLista((atual) => atual + 1);
-  const convite = useConvite(
-    communityId,
-    () => setTentativa((atual) => atual + 1),
-    novaBusca,
-  );
+  // Enquanto recarrega, a página encolheria para um "Carregando" e o navegador voltaria ao topo.
+  // O CSS segura esta altura até a última carga chegar.
+  const principal = useRef<HTMLElement>(null);
+  const [altura, setAltura] = useState<number | null>(null);
+  const recarregar = () => {
+    // Antes da troca: depois dela o conteúdo já saiu.
+    setAltura(principal.current?.offsetHeight ?? null);
+    setTentativa((atual) => atual + 1);
+  };
+  const convite = useConvite(communityId, recarregar, novaBusca);
   const { descartar } = convite;
   const saida = useSaida(communityId);
-  const recarregar = () => setTentativa((atual) => atual + 1);
   const revogacao = useRevogacao(communityId, {
     esquecer: convite.esquecer,
     aoRevogar: convite.limparAvisoDoLimite,
@@ -274,7 +285,11 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   }, [descartar]);
 
   return (
-    <main className="tela">
+    <main
+      ref={principal}
+      className="tela"
+      style={altura === null ? undefined : ({ "--altura-guardada": `${altura}px` } as CSSProperties)}
+    >
       <nav className="voltar">
         <a href="/">Minhas comunidades</a>
       </nav>
