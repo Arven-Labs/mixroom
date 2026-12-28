@@ -181,7 +181,6 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
               value={mapa}
               onChange={(evento) => {
                 // A recusa era do nome anterior.
-                if (aviso === "mapa_recusado") setAviso(null);
                 setMapa(evento.target.value);
               }}
             />
