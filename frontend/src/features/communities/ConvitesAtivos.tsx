@@ -225,7 +225,6 @@ function Lista({
                 disabled={emVoo || bloqueado}
                 aria-describedby={texto}
                 onClick={() => {
-                  revogacao.limparAviso();
                   setConfirmando(convite.id);
                 }}
               >
