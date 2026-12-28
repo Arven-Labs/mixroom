@@ -338,6 +338,15 @@ h2 {
   margin-top: 0.75rem;
 }
 
+/* O item alinha à esquerda, e o formulário encolheria até a largura dos campos. */
+.partida__item .partida__formulario {
+  width: 100%;
+}
+
+.partida__item > .aviso {
+  margin-top: 0.75rem;
+}
+
 .partida__formulario .formulario__rotulo {
   margin-bottom: 0.75rem;
 }

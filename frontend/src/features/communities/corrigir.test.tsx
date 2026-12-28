@@ -403,7 +403,10 @@ describe("uma escrita por vez", () => {
       partidas: [partida(ID_NOVA), partida(ID_VELHA)],
       resultado: (init) => (envios++ === 0 ? semRede(init) : preso(init)),
     });
-    await salvar();
+    await apertar(botoes(CORRIGIR)[0] as HTMLElement);
+    digitar("13", "7", "de_dust2");
+    await clicar(CONTINUAR);
+    await clicar(CONFIRMAR);
     expect(botao(ATUALIZAR)).toBeEnabled();
 
     await apertar(botoes(CORRIGIR)[1] as HTMLElement);

@@ -30,11 +30,8 @@ export function CorrigirResultado({
   aoMudar,
 }: Props) {
   const [passo, setPasso] = useState<Passo>("botao");
-  const [digitado, setDigitado] = useState<Digitado>({
-    time1: String(atual.time1),
-    time2: String(atual.time2),
-    mapa: atual.mapa,
-  });
+  const doServidor = { time1: String(atual.time1), time2: String(atual.time2), mapa: atual.mapa };
+  const [digitado, setDigitado] = useState<Digitado>(doServidor);
   const { emVoo, aviso, setAviso, semSessao, confirmar } = useEnvioDoResultado({
     aoEnviar,
     aoMudar,
@@ -53,8 +50,16 @@ export function CorrigirResultado({
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
-  const voltar = (para: Passo) => (
-    <button key="voltar" type="button" className="botao" onClick={() => ir(para)}>
+  const voltar = (para: Passo, antes?: () => void) => (
+    <button
+      key="voltar"
+      type="button"
+      className="botao"
+      onClick={() => {
+        antes?.();
+        ir(para);
+      }}
+    >
       Voltar
     </button>
   );
@@ -83,7 +88,8 @@ export function CorrigirResultado({
           }}
           podeContinuar={!desabilitado && mudou}
           aoContinuar={() => ir("confirmacao")}
-          voltar={voltar("botao")}
+          // Desistir esquece o digitado: reabrir mostra o que o servidor tem.
+          voltar={voltar("botao", () => setDigitado(doServidor))}
         />
       ) : null}
       {passo === "confirmacao" && placar !== null ? (
@@ -96,6 +102,7 @@ export function CorrigirResultado({
             key="confirmar"
             type="button"
             className="botao"
+            aria-describedby={descritoPor}
             disabled={desabilitado}
             onClick={(evento) =>
               confirmar(evento.detail, (sinal) => registrarResultado(matchId, placar, sinal), {
