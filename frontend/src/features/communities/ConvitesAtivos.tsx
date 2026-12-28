@@ -43,7 +43,7 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
       setAviso(null);
     };
     const aoRestaurar = (evento: PageTransitionEvent) => {
-      if (!evento.persisted || pedidoEmVoo.current === null) return;
+      if (pedidoEmVoo.current === null || (!evento.persisted && !pedidoEmVoo.current)) return;
       pedidoEmVoo.current.controlador.abort();
       semResposta.current = pedidoEmVoo.current.conviteId;
       pedidoEmVoo.current = null;
