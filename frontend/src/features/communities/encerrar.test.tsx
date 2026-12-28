@@ -27,7 +27,7 @@ const ATUALIZAR = "Atualizar";
 const FRASE = "13 x 7 em de_dust2. Depois de salvar, não dá para mudar por aqui.";
 const FRASE_CANCELAR = "A partida é apagada e não entra no histórico.";
 const FALHA = "Não foi possível confirmar. Atualize e confira a partida.";
-const MAPA_RECUSADO = "Nome de mapa não aceito.";
+const MAPA_RECUSADO = "Esse mapa não foi aceito. Digite o nome em vez de colar.";
 const SESSAO = "Sessão não ativa. Entre novamente.";
 
 type Pedido = (init: RequestInit | undefined) => Promise<Response>;

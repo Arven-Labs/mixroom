@@ -12,7 +12,7 @@ import { Aviso, SESSAO_INATIVA } from "./Avisos";
 import { MAX_MAPA, MAX_PLACAR } from "./limites";
 
 const AVISOS = {
-  mapa_recusado: "Nome de mapa não aceito.",
+  mapa_recusado: "Esse mapa não foi aceito. Digite o nome em vez de colar.",
   falha: "Não foi possível confirmar. Atualize e confira a partida.",
 };
 
@@ -47,7 +47,7 @@ interface Props {
   matchId: string;
   /** Lobby abrindo, saída ou revogação em voo: trocar de página agora cortaria este envio. */
   bloqueado: boolean;
-  /** E o contrário: enquanto este envio está em voo, os outros esperam. */
+  /** E o contrário: enquanto este envio está em voo, abrir lobby e sair esperam. */
   aoEnviar: (emVoo: boolean) => void;
   /** Recarrega a página: a partida mudou ou não se sabe se mudou. */
   aoMudar: () => void;

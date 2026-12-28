@@ -339,6 +339,10 @@ h2 {
   margin-bottom: 0.75rem;
 }
 
+.partida__formulario .formulario__campo {
+  margin-top: 0.35rem;
+}
+
 .acoes + .aviso {
   margin-bottom: 1rem;
 }
