@@ -344,7 +344,9 @@ function Acoes({
               key="encerrar"
               type="button"
               className="botao"
-              disabled={desabilitado}
+              // Com a confirmação de início aberta, "Confirmar encerramento" nasceria no
+              // lugar deste botão, e um 2º toque apagaria o lobby.
+              disabled={desabilitado || confirmando === "iniciar"}
               onClick={() => abrirConfirmacao("encerrar")}
             >
               Encerrar lobby

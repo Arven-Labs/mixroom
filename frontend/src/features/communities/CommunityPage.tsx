@@ -3,10 +3,11 @@ import { flushSync } from "react-dom";
 
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
+import { carregarPartidas } from "../../api/matches";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { ConvitesAtivos, useRevogacao } from "./ConvitesAtivos";
 import { GerarConvite, useConvite } from "./GerarConvite";
-import { Historico, PartidaEmAndamento, usePartidas } from "./Partidas";
+import { Historico, PartidaEmAndamento } from "./Partidas";
 import { SairDaComunidade, useSaida } from "./SairDaComunidade";
 import { useCarga } from "./useCarga";
 
@@ -85,16 +86,22 @@ function Detalhe({
   painelDaDona,
   revogando,
   saida,
+  aoTentarDeNovo,
 }: {
   communityId: string;
   comunidade: Comunidade;
+  aoTentarDeNovo: () => void;
   aoMudar: () => void;
   painelDaDona: (abrindoLobby: boolean) => ReactNode;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
 }) {
   const [abrindoLobby, setAbrindoLobby] = useState(false);
-  const partidas = usePartidas(communityId);
+  const carregarAsPartidas = useCallback(
+    (signal: AbortSignal) => carregarPartidas(communityId, signal),
+    [communityId],
+  );
+  const partidas = useCarga(carregarAsPartidas);
   // Só decide o que desenhar: quem autoriza o convite é o servidor.
   const souDona = comunidade.members.some(
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
@@ -121,7 +128,14 @@ function Detalhe({
           />
         </>
       )}
-      <PartidaEmAndamento resultado={partidas.resultado} membros={comunidade.members} />
+      {/* A recarga traz membros e partidas juntos: só as partidas, contra a lista velha, poria
+          quem acabou de entrar como "Ex-membro". */}
+      <PartidaEmAndamento
+        resultado={partidas}
+        membros={comunidade.members}
+        aoTentarDeNovo={aoTentarDeNovo}
+        bloqueado={abrindoLobby}
+      />
       {souDona ? painelDaDona(abrindoLobby) : null}
       <h2>Membros</h2>
       <ul className="lista">
@@ -136,11 +150,7 @@ function Detalhe({
         ))}
       </ul>
       {souDona ? null : <SairDaComunidade {...saida} bloqueado={abrindoLobby} />}
-      <Historico
-        resultado={partidas.resultado}
-        membros={comunidade.members}
-        aoTentarDeNovo={partidas.tentarDeNovo}
-      />
+      <Historico resultado={partidas} membros={comunidade.members} />
     </>
   );
 }
@@ -180,6 +190,7 @@ function Conteudo({
     <Detalhe
       communityId={communityId}
       comunidade={resultado.comunidade}
+      aoTentarDeNovo={aoTentarDeNovo}
       aoMudar={aoMudar}
       painelDaDona={painelDaDona}
       revogando={revogando}

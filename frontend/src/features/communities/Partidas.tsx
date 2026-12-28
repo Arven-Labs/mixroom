@@ -1,34 +1,10 @@
 /** Partidas na página da comunidade: a em andamento no alto e o histórico no fim. */
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useId } from "react";
 
 import type { Membro } from "../../api/communities";
-import { carregarPartidas, type Partida, type ResultadoDePartidas } from "../../api/matches";
+import type { Partida, ResultadoDePartidas } from "../../api/matches";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
-
-/** `null` enquanto carrega, inclusive depois de `tentarDeNovo`. */
-export function usePartidas(communityId: string) {
-  const [tentativa, setTentativa] = useState(0);
-  const [resposta, setResposta] = useState<{
-    tentativa: number;
-    resultado: ResultadoDePartidas;
-  } | null>(null);
-
-  useEffect(() => {
-    const controlador = new AbortController();
-    const guardar = (resultado: ResultadoDePartidas) => {
-      if (!controlador.signal.aborted) setResposta({ tentativa, resultado });
-    };
-    carregarPartidas(communityId, controlador.signal).then(guardar, () =>
-      guardar({ tipo: "falha" }),
-    );
-    return () => controlador.abort();
-  }, [communityId, tentativa]);
-
-  const tentarDeNovo = useCallback(() => setTentativa((atual) => atual + 1), []);
-  const resultado = resposta?.tentativa === tentativa ? resposta.resultado : null;
-  return { resultado, tentarDeNovo };
-}
 
 const doisDigitos = (numero: number) => String(numero).padStart(2, "0");
 
@@ -65,8 +41,23 @@ interface Props {
   membros: Membro[];
 }
 
-export function PartidaEmAndamento({ resultado, membros }: Props) {
+/** A falha da carga também aparece aqui: é o alto da página, onde chega quem iniciou. */
+export function PartidaEmAndamento({
+  resultado,
+  membros,
+  aoTentarDeNovo,
+  bloqueado,
+}: Props & { aoTentarDeNovo: () => void; bloqueado: boolean }) {
   const titulo = useId();
+  if (resultado?.tipo === "falha") {
+    return (
+      <Aviso
+        texto="Não foi possível carregar as partidas."
+        aoTentarDeNovo={aoTentarDeNovo}
+        bloqueado={bloqueado}
+      />
+    );
+  }
   if (resultado?.tipo !== "ok") return null;
   const aberta = resultado.partidas.find((partida) => partida.placar === null);
   if (aberta === undefined) return null;
@@ -79,26 +70,23 @@ export function PartidaEmAndamento({ resultado, membros }: Props) {
   );
 }
 
-export function Historico({
-  resultado,
-  membros,
-  aoTentarDeNovo,
-}: Props & { aoTentarDeNovo: () => void }) {
+/** Some na falha: o aviso fica no alto. */
+export function Historico({ resultado, membros }: Props) {
   const titulo = useId();
+  if (resultado?.tipo === "falha") return null;
   return (
     <section aria-labelledby={titulo}>
       <h2 id={titulo}>Partidas</h2>
-      <Lista resultado={resultado} membros={membros} aoTentarDeNovo={aoTentarDeNovo} />
+      <Lista resultado={resultado} membros={membros} />
     </section>
   );
 }
 
-function Lista({ resultado, membros, aoTentarDeNovo }: Props & { aoTentarDeNovo: () => void }) {
+type Vinda = Exclude<ResultadoDePartidas, { tipo: "falha" }> | null;
+
+function Lista({ resultado, membros }: { resultado: Vinda; membros: Membro[] }) {
   if (resultado === null) return <Carregando />;
   if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;
-  if (resultado.tipo === "falha") {
-    return <Aviso texto="Não foi possível carregar as partidas." aoTentarDeNovo={aoTentarDeNovo} />;
-  }
   const encerradas = resultado.partidas.flatMap((partida) =>
     partida.placar === null ? [] : [{ partida, placar: partida.placar }],
   );
