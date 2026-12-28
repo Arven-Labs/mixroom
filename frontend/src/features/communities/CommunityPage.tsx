@@ -175,7 +175,7 @@ function Detalhe({
               atual={placar}
               descritoPor={idDaData}
               bloqueado={ocupada}
-              aoEnviar={setEncerrando}
+              aoEnviar={() => undefined}
               aoMudar={aoMudar}
             />
           ) : null
