@@ -116,7 +116,7 @@ export function GerarConvite({
       <button
         type="button"
         className="botao"
-        disabled={emVoo || bloqueado}
+        disabled={emVoo}
         onClick={(evento) => {
           // O 2º clique de um clique duplo geraria outro convite e tiraria este da tela.
           if (evento.detail > 1) return;
