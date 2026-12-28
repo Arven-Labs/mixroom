@@ -50,7 +50,7 @@ const DESTINOS: { time: Time; nome: string }[] = [
 ];
 
 function timeCheio(lobby: Lobby, time: Time): boolean {
-  if (time === null) return false;
+  if (time === null && lobby.seats.length > 99) return false;
   return lobby.seats.filter((assento) => assento.team === time).length >= MAX_JOGADORES_POR_TIME;
 }
 
