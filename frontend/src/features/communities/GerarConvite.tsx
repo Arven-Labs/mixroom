@@ -70,7 +70,7 @@ export function useConvite(communityId: string, aoMudar: () => void, aoTerminar:
 
   const limparAviso = () => setAviso(null);
   const limparAvisoDoLimite = useCallback(
-    () => setAviso((atual) => (atual === "no_limite" ? null : atual)),
+    () => setAviso((atual) => (atual === "sessao" ? atual : null)),
     [],
   );
 
