@@ -73,7 +73,7 @@ export function moverJogador(
   // O id vem do snapshot: sem ser UUID, não vira URL.
   if (!ehUuid(memberId)) return Promise.resolve({ tipo: "falha" });
   const caminho = `/api/lobbies/${lobbyId}/seats/${memberId}/team/`;
-  return escrever(caminho, "PUT", { team }, signal, semCorpo);
+  return escrever(caminho, "POST", { team }, signal, semCorpo);
 }
 
 /** Apaga o lobby para todos; o servidor só aceita de quem o abriu ou da dona. */
