@@ -82,7 +82,7 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
       efeitos.aoRevogar();
       efeitos.novaBusca();
     } else if (resultado.tipo === "nao_encontrado") {
-      efeitos.aoMudar();
+      setAviso(null);
     } else {
       setAviso(resultado.tipo);
       if (resultado.tipo === "sessao") return;
