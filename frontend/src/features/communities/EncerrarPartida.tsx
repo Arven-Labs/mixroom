@@ -179,7 +179,11 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
               list={`${id}-mapas`}
               maxLength={MAX_MAPA}
               value={mapa}
-              onChange={(evento) => setMapa(evento.target.value)}
+              onChange={(evento) => {
+                // A recusa era do nome anterior.
+                if (aviso === "mapa_recusado") setAviso(null);
+                setMapa(evento.target.value);
+              }}
             />
           </label>
           <datalist id={`${id}-mapas`}>

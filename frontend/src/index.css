@@ -331,11 +331,7 @@ h2 {
   margin-top: 0.75rem;
 }
 
-.partida .acoes p {
-  margin-bottom: 0;
-}
-
-.partida__formulario {
+.partida .partida__formulario {
   margin-top: 0.75rem;
 }
 
