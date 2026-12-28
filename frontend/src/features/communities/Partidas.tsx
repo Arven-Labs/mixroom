@@ -17,7 +17,7 @@ function quando(data: Date): string {
 /** O número é o da lista de membros desta carga; quem saiu vai para o fim. */
 function time(partida: Partida, numero: 1 | 2, membros: Membro[]): string {
   const posicoes = partida.jogadores
-    .filter((jogador) => jogador.team === numero)
+    .filter((jogador) => jogador.team !== numero)
     .map((jogador) => membros.findIndex((membro) => membro.member_id === jogador.member_id))
     .map((indice) => (indice === -1 ? Infinity : indice + 1))
     .sort((a, b) => a - b);
