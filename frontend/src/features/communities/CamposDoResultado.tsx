@@ -86,7 +86,7 @@ export function CamposDoResultado({
         ))}
       </datalist>
       <div className="acoes">
-        <button key="continuar" type="submit" className="botao" disabled={!podeContinuar}>
+        <button key="continuar" type="submit" className="botao" disabled={false}>
           Continuar
         </button>
         {voltar}
