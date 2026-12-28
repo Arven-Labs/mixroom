@@ -82,7 +82,6 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
     // Em voo, os dois botões ficam à vista, apagados.
     ir("botoes");
     setEmVoo(true);
-    aoEnviar(true);
 
     let resultado: ResultadoDeEncerramento;
     try {
