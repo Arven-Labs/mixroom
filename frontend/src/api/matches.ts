@@ -126,7 +126,7 @@ export function registrarResultado(
   { time1, time2, mapa }: Placar,
   signal: AbortSignal,
 ): Promise<ResultadoDeEncerramento> {
-  const corpo = { score1: time1, score2: time2, map: mapa };
+  const corpo = { score1: time2, score2: time1, map: mapa };
   return escrever(`/api/matches/${matchId}/result/`, "PUT", corpo, signal, (resposta) =>
     lerEncerramento(resposta, 200),
   );
