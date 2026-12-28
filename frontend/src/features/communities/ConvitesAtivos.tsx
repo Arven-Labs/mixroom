@@ -103,7 +103,6 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
       const conviteId = semResposta.current;
       if (conviteId === null || ids.includes(conviteId)) return;
       semResposta.current = null;
-      setAviso(null);
       aoRevogar();
     },
     [esquecer, aoRevogar],
