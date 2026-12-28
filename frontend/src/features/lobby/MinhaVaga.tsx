@@ -180,7 +180,7 @@ function Acoes({
   const faltaGente = lobby.seats.length < MIN_PARA_SORTEAR;
   const avisoDeFalha =
     semConfirmacao !== null ? (
-      <Aviso texto={semTimes ? FALTA_TIME : "Não foi possível confirmar. Tente de novo."} />
+      <Aviso texto={semTimes ? "x" : "Não foi possível confirmar. Tente de novo."} />
     ) : null;
   const falhouMover = typeof semConfirmacao === "object" && semConfirmacao !== null;
 
