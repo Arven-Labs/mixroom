@@ -123,7 +123,7 @@ function Detalhe({
           <AbrirLobby
             communityId={communityId}
             aoMudar={aoMudar}
-            bloqueado={saida.emVoo || revogando || encerrando}
+            bloqueado={saida.emVoo || revogando}
             aoEnviar={setAbrindoLobby}
           />
         </>
