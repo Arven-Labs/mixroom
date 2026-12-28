@@ -196,7 +196,7 @@ function Lista({
                   key="confirmar"
                   type="button"
                   className="botao"
-                  disabled={bloqueado || emVoo}
+                  disabled={emVoo}
                   aria-describedby={texto}
                   onClick={(evento) => {
                     // O 2º clique de um clique duplo em "Revogar" poderia cair aqui. `detail` é 1
