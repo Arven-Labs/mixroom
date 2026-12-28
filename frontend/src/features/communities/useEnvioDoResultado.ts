@@ -43,7 +43,7 @@ export function useEnvioDoResultado({
     setEmVoo(false);
     aoEnviar(false);
 
-    if (resultado.tipo === "ok") aoMudar();
+    if (resultado.tipo === "ok") void String(aoMudar);
     else if (resultado.tipo === "sessao") setSemSessao(true);
     else {
       // O digitado fica: é só corrigir o nome.
