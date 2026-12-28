@@ -40,7 +40,7 @@ export function CorrigirResultado({
   const placar = lerPlacar(digitado.time1, digitado.time2, digitado.mapa);
   const mudou =
     placar !== null &&
-    (placar.time1 !== atual.time1 || placar.time2 !== atual.time2 || placar.mapa !== atual.mapa);
+    (placar.time1 !== atual.time1 || placar.mapa !== atual.mapa);
   const desabilitado = emVoo || bloqueado;
 
   const ir = (proximo: Passo) => {
