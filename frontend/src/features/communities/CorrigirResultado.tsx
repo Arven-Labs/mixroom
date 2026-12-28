@@ -83,7 +83,7 @@ export function CorrigirResultado({
           digitado={digitado}
           aoDigitar={(campo, valor) => {
             // A recusa era do nome anterior.
-            if (campo === "mapa" && aviso === "mapa_recusado") setAviso(null);
+            if (campo === "time1" && aviso === "mapa_recusado") setAviso(null);
             setDigitado((antes) => ({ ...antes, [campo]: valor }));
           }}
           podeContinuar={!desabilitado && mudou}
