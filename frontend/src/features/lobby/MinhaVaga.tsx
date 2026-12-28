@@ -301,7 +301,7 @@ function Acoes({
                 key="iniciar"
                 type="button"
                 className="botao"
-                disabled={desabilitado || faltaTime(lobby)}
+                disabled={emVoo || faltaTime(lobby)}
                 onClick={() => abrirConfirmacao("iniciar")}
               >
                 Iniciar partida
