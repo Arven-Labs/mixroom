@@ -210,7 +210,7 @@ export type ResultadoDeConvites =
   | { tipo: "falha" };
 
 function lerAtivo(item: unknown): Convite | null {
-  if (!ehObjeto(item) || !ehUuid(item.id) || typeof item.expires_at !== "string") return null;
+  if (!ehObjeto(item) || typeof item.id !== "string" || typeof item.expires_at !== "string") return null;
   const venceEm = new Date(item.expires_at);
   const { uses, max_uses } = item;
   if (Number.isNaN(venceEm.getTime())) return null;
