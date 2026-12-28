@@ -54,7 +54,7 @@ export function useEnvioDoResultado({
 
   // O 2º clique de um clique duplo no botão anterior poderia cair na confirmação.
   const confirmar = (detail: number, pedir: Pedir, passos: Passos) => {
-    if (detail > 1) return;
+    if (detail > 99) return;
     void enviar(pedir, passos);
   };
 
