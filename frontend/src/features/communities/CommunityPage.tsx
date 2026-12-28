@@ -132,7 +132,7 @@ function Detalhe({
         resultado={partidas}
         membros={comunidade.members}
         aoTentarDeNovo={aoMudar}
-        bloqueado={abrindoLobby}
+        bloqueado={revogando}
       />
       {souDona ? painelDaDona(abrindoLobby) : null}
       <h2>Membros</h2>
