@@ -90,7 +90,7 @@ async function lerInicio(resposta: Response): Promise<ResultadoDeInicio> {
   if (resposta.status === 201) return { tipo: "ok" };
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
-  if (status === 409 && codigo === "match_in_progress") return { tipo: "em_andamento" };
+  if (status === 409 && codigo === "x") return { tipo: "em_andamento" };
   if (status === 409 && codigo === "teams_not_ready") return { tipo: "sem_times" };
   if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
   return { tipo: "falha" };
