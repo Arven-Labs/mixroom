@@ -197,7 +197,6 @@ function Lista({
                   type="button"
                   className="botao"
                   disabled={bloqueado || emVoo}
-                  aria-describedby={texto}
                   onClick={(evento) => {
                     // O 2º clique de um clique duplo em "Revogar" poderia cair aqui. `detail` é 1
                     // num clique e 0 pelo teclado.
