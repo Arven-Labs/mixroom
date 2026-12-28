@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { cwd } from "node:process";
+
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -151,6 +155,13 @@ describe("quem vê os botões de mover", () => {
     expect(screen.getAllByRole("button", { name: BOTAO_DE_MOVER })).toHaveLength(6);
   });
 
+  it("quem abriu e saiu do lobby continua movendo", async () => {
+    await abrir({ assentos: [assento(MEMBRO_2), assento(MEMBRO_3, { team: 1 })] });
+
+    expect(botao("Entrar no lobby")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: BOTAO_DE_MOVER })).toHaveLength(4);
+  });
+
   it("outro membro vê o quadro sem eles", async () => {
     await abrir({ criadoPor: MEMBRO_2 });
 
@@ -222,6 +233,17 @@ describe("o envio", () => {
 
     expect(coluna("Time 2").getByText("Jogador 2")).toBeInTheDocument();
     expect(screen.queryByText(FALHA)).not.toBeInTheDocument();
+  });
+
+  // O id vem do snapshot: sem ser UUID, mudaria o caminho de uma escrita com o meu token.
+  it("assento com id que não é UUID não vira URL: avisa e nada é enviado", async () => {
+    const tela = await abrir({ assentos: [assento("../ready/?")] });
+
+    await clicar(mover(1, "Time 1"));
+
+    expect(tela.escritas()).toHaveLength(0);
+    expect(tela.chamadas(URL_CSRF)).toHaveLength(0);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
   });
 
   it("tirar do time manda team null", async () => {
@@ -312,6 +334,15 @@ describe("time cheio", () => {
     expect(botao(mover(3, "Sem time"))).toBeEnabled();
   });
 
+  it("o Time 2 cheio também apaga o botão e mostra 5/5", async () => {
+    await abrir({ assentos: [assento(MEMBRO_1), ...noTime(2, 5)] });
+
+    expect(botao(mover(1, "Time 2"))).toBeDisabled();
+    expect(botao(mover(1, "Time 1"))).toBeEnabled();
+    expect(screen.getByRole("heading", { name: "Time 2 (5/5)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Time 1" })).toBeInTheDocument();
+  });
+
   it("com quatro, o botão vale e o título não conta", async () => {
     await abrir({ assentos: [assento(MEMBRO_1), ...noTime(1, 4)] });
 
@@ -353,6 +384,27 @@ describe("falha", () => {
     const quadro = screen.getByRole("region", { name: "Time 2" });
     expect(quadro.compareDocumentPosition(aviso) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(botao(mover(1, "Time 1"))).toBeEnabled();
+  });
+
+  // No celular o fim do quadro fica fora da tela: o aviso do movimento prende no rodapé.
+  it("o aviso do movimento fica preso no rodapé da janela", async () => {
+    await abrir({ mover: [responde(500, {})] });
+
+    await clicar(mover(1, "Time 1"));
+
+    expect(screen.getByRole("alert").closest(".aviso-fixo")).not.toBeNull();
+    const css = readFileSync(resolve(cwd(), "src/index.css"), "utf8");
+    expect(css).toMatch(/\.aviso-fixo \{[^}]*position: sticky;[^}]*bottom: /);
+  });
+
+  it("o aviso das outras ações não é preso", async () => {
+    await abrir({ sortear: [responde(500, { code: "internal_error" })] });
+
+    await clicar("Sortear times");
+
+    const aviso = screen.getByRole("alert");
+    expect(aviso).toHaveTextContent(FALHA);
+    expect(aviso.closest(".aviso-fixo")).toBeNull();
   });
 
   it("o aviso das outras ações continua acima do quadro", async () => {
