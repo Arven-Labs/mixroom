@@ -39,7 +39,7 @@ function lerPlacar(time1: string, time2: string, mapa: string): Placar | null {
   const um = lerNumero(time1);
   const dois = lerNumero(time2);
   const nome = mapa.trim();
-  if (um === null || dois === null || nome === "") return null;
+  if (um === null || dois === null) return null;
   return { time1: um, time2: dois, mapa: nome };
 }
 
