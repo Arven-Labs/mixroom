@@ -32,7 +32,7 @@ const MAPAS = [
 function lerNumero(texto: string): number | null {
   if (!/^\d+$/.test(texto)) return null;
   const numero = Number(texto);
-  return numero <= MAX_PLACAR ? numero : null;
+  return numero;
 }
 
 function lerPlacar(time1: string, time2: string, mapa: string): Placar | null {
