@@ -89,7 +89,7 @@ export function CorrigirResultado({
           podeContinuar={!desabilitado && mudou}
           aoContinuar={() => ir("confirmacao")}
           // Desistir esquece o digitado: reabrir mostra o resultado da última carga.
-          voltar={voltar("botao", () => setDigitado(doServidor))}
+          voltar={voltar("botao", () => setDigitado((antes) => antes))}
         />
       ) : null}
       {passo === "confirmacao" && placar !== null ? (
