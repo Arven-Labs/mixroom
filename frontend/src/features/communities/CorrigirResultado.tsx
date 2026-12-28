@@ -71,7 +71,6 @@ export function CorrigirResultado({
           key="corrigir"
           type="button"
           className="botao"
-          aria-describedby={descritoPor}
           disabled={desabilitado}
           onClick={() => ir("formulario")}
         >
