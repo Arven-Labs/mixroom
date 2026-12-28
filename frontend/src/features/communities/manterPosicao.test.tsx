@@ -220,7 +220,7 @@ describe("enquanto falta alguma carga, há um Carregando na página", () => {
 it("o estilo só aplica a altura guardada enquanto há um Carregando", () => {
   const estilos = readFileSync(resolve(cwd(), "src/index.css"), "utf8");
 
-  // Fora do `<main>`: mudar a altura do contêiner desliga a ancoragem de rolagem do navegador.
+  // Fora do `<main>`: ligar e desligar `min-height` nele desliga a ancoragem de rolagem.
   expect(estilos).toContain(`
 .tela:has(.status)::after {
   content: "";
@@ -233,4 +233,11 @@ it("o estilo só aplica a altura guardada enquanto há um Carregando", () => {
 }
 `);
   expect(estilos.match(/--altura-guardada/g)).toHaveLength(1);
+});
+
+// Com o documento mais alto que o `<body>` durante a carga, o degradê recomeçaria no meio da tela.
+it("o degradê do fundo não se repete", () => {
+  const estilos = readFileSync(resolve(cwd(), "src/index.css"), "utf8");
+
+  expect(estilos).toContain("transparent 18rem) no-repeat,");
 });
