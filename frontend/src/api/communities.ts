@@ -174,7 +174,7 @@ async function lerConvite(resposta: Response): Promise<ResultadoDeConvite> {
       return { tipo: "falha" };
     }
     // Sem id o código vale do mesmo jeito: só fica sem a marca na lista.
-    return { tipo: "ok", codigoDoConvite: codigo, conviteId: ehUuid(corpo.id) ? corpo.id : null };
+    return { tipo: "ok", codigoDoConvite: codigo, conviteId: null };
   }
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
