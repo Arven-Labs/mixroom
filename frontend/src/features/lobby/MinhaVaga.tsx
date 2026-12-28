@@ -361,7 +361,7 @@ function Acoes({
       {jaHaPartida ? (
         <p role="alert" className="aviso">
           Já há uma partida em andamento nesta comunidade. Veja na{" "}
-          <a href={comunidade}>página da comunidade</a>.
+          <a href="/">página da comunidade</a>.
         </p>
       ) : null}
       <Quadro lobby={lobby} controles={mando ? botoesDeMover : undefined} />
