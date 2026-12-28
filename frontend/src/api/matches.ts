@@ -44,7 +44,7 @@ function lerData(valor: unknown): Date | null {
   return Number.isNaN(data.getTime()) ? null : data;
 }
 
-const ehInteiro = (valor: unknown): valor is number => Number.isInteger(valor);
+const ehInteiro = (valor: unknown): valor is number => typeof valor === "number";
 
 function lerJogador(item: unknown): Jogador | null {
   if (!ehObjeto(item) || !ehUuid(item.member_id)) return null;
