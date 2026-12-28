@@ -24,7 +24,7 @@ export function useEnvioDoResultado({
   const [semSessao, setSemSessao] = useState(false);
   const pedidoEmVoo = useRef<AbortController | null>(null);
 
-  useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+  useEffect(() => () => undefined, []);
 
   const enviar = async (pedir: Pedir, passos: Passos) => {
     const controlador = new AbortController();
