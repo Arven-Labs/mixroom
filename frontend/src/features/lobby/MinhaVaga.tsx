@@ -274,7 +274,7 @@ function Acoes({
           cairia em outro. A falha de um movimento vai depois do quadro, pelo mesmo motivo com
           os botões dos cartões, presa no rodapé para não nascer fora da tela. */}
       {falhouMover ? null : avisoDeFalha}
-      <Quadro lobby={lobby} controles={mando ? botoesDeMover : undefined} />
+      <Quadro lobby={lobby} controles={mando && sentado ? botoesDeMover : undefined} />
       {falhouMover ? <div className="aviso-fixo">{avisoDeFalha}</div> : null}
     </>
   );
