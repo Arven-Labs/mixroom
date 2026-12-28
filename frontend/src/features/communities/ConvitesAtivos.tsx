@@ -40,7 +40,6 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
   useEffect(() => {
     const aoSair = () => {
       pedidoEmVoo.current?.controlador.abort();
-      setAviso(null);
     };
     const aoRestaurar = (evento: PageTransitionEvent) => {
       if (!evento.persisted || pedidoEmVoo.current === null) return;
