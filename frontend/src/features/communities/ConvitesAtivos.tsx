@@ -55,7 +55,6 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
     return () => {
       window.removeEventListener("pagehide", aoSair);
       window.removeEventListener("pageshow", aoRestaurar);
-      pedidoEmVoo.current?.controlador.abort();
     };
   }, []);
 
