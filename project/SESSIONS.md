@@ -2,6 +2,19 @@
 
 Mais recente no topo.
 
+### 2026-12-28 — Sessão 40 (mover jogador de time na tela do lobby, P-41 parcial, mixroom#798)
+
+- **Pedido:** "bora continuar"; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** dois botões por cartão, para os outros destinos, sem confirmação; time cheio com o botão apagado e o título "Time 1 (5/5)". **Durante a revisão:** o aviso de falha do movimento fica preso no rodapé; o foco perdido e a falta de anúncio ficam como limite.
+- **Aplicado da revisão:** o id do assento só vira URL se for UUID; a faixa presa tem a largura do aviso (da largura da tela, engolia cliques); testes do Time 2 cheio e de quem abriu e saiu do lobby.
+- **Mudança em teste antigo:** três trechos de `pronto.test.tsx` listavam todos os botões da tela; passaram a listar só os de ação.
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `f6c5c88` e nos deltas até `6ef56e2`, sem achado crítico, alto, médio ou importante aberto.
+- **CI:** vermelho do esqueleto `0b6ba41` (run 52209644643), 26 falhas, todas por elemento não encontrado, então as propriedades que dão nome aos testes têm prova nas mutações; `f6c5c88` verde (run 52209956879). `0b5482d` (run 52210722032), 2 falhas; `62e801a` verde (run 52211130019). `6ef56e2` verde (run 52212181121; 602 testes de frontend e 613 de Python). Sem rodada vermelha própria: o teste do espelho de `MAX_TEAM`, a asserção do `fit-content` e os três testes que passaram de primeira (quem abriu e saiu, Time 2 cheio, aviso das outras ações não preso).
+- **Mutações:** 29 em PRs `mut/s40-*` (#799–#827) sobre `6ef56e2`, mais #828. A m13 (#811) caiu no lint e não conta; foi refeita como m30 (#828). As outras 28 e a m30 derrubaram os testes previstos, sem sobrevivente.
+- **Prova na VM** (Postgres e API em contêineres descartáveis, build de produção no `vite preview`, Chromium) em `6ef56e2`: os três movimentos com o banco conferido e vistos no navegador de outro membro, que não tem botões; clique duplo manda um `PUT`; Enter envia; Time 1 cheio com "5/5"; a 375 × 667, com 10 jogadores e falha simulada, o aviso fica na tela sem deslocar o botão tocado; 375 e 1280 px sem rolagem lateral. Com o aviso na tela e 2/4/4 jogadores, os botões à vista engolidos pela faixa eram 2 (1280 × 720) e 6 (800 × 600) com a faixa da largura da tela, e 0 com a correção.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; toque duplo no celular; leitor de tela.
+- **Próximo:** iniciar partida, resultado e histórico (`backend/apps/matches/urls.py`, sem tela; só li as rotas).
+
 ### 2026-12-27 — Sessão 39 (listar e revogar convites na página da comunidade, P-41 parcial, mixroom#745)
 
 - **Pedido:** "bora continuar"; plano aprovado. Produto da vez (anchor): nada.
