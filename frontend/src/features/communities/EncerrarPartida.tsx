@@ -94,7 +94,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
     setEmVoo(false);
     aoEnviar(false);
 
-    if (resultado.tipo === "ok") aoMudar();
+    if (resultado.tipo === "ok") setAviso(null);
     else if (resultado.tipo === "sessao") setSemSessao(true);
     else {
       // O digitado fica: é só corrigir o nome.
