@@ -2,6 +2,18 @@
 
 Mais recente no topo.
 
+### 2026-12-28 — Sessão 43 (corrigir resultado pela tela, P-41 parcial, mixroom#898)
+
+- **Pedido:** "bora continuar", sobre o próximo passo recomendado; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** só corrigir (apagar fica para depois); "Depois de salvar, só a responsável pode corrigir."; confirmação com antes e depois. **Na revisão:** a volta ao topo depois de salvar fica como limite e vira a próxima fatia. A pergunta feita a ele citou "Gerar convite" e "Corrigir resultado"; o revisor apontou depois que "Abrir lobby" também é alcançável.
+- **Aplicado da revisão (meu):** "Voltar" no formulário esquece o digitado (o plano dizia "abre preenchido com o resultado atual"); "Confirmar correção" descrito pela data; formulário na largura do item e margem do aviso.
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `899dac3` e no delta até `629426f`, sem crítico ou alto. Depois: um comentário e um teste (`e468ba3`).
+- **CI:** vermelho `2930ce8` (run 52347919632), 30 falhas, 29 delas por o botão não existir: quem prova o comportamento são as mutações. `7d0b8f9` caiu em 1 (teste sem fixar o fuso); `899dac3` verde. Testes da revisão `ec26464` (run 52350247696), 3 falhas, das quais 2 contam (a do "Atualizar" caiu por defeito do teste); `12491ad` e `e468ba3` verdes, 748 no frontend.
+- **Mutações:** 32 em PRs `mut/s43-*` sobre `e468ba3`, resultado abaixo.
+- **Prova no navegador (Chromium, build de produção):** com Postgres e API descartáveis, em `899dac3`: corrigir com o banco conferido (placar muda, `ended_at` não); toque duplo com um só `PUT` e nenhum convite; quem iniciou e não é a dona sem botão; mapa invisível recusado; 375 a 1280 px sem rolagem lateral. Com a API simulada: o toque depois da recarga (`899dac3`) e a largura do formulário (`629426f`).
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; leitor de tela.
+- **Próximo:** manter a posição da página depois de salvar (`CommunityPage.tsx` remonta `Conteudo` por `key={tentativa}`).
+
 ### 2026-12-28 — Sessão 42 (registrar resultado e cancelar partida, P-41 parcial, mixroom#861)
 
 - **Pedido:** "blz bora continuar", sobre o próximo passo recomendado; plano aprovado. Produto da vez (anchor): nada.
