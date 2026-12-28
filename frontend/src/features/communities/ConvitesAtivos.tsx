@@ -101,7 +101,7 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
       const ids = ativos.map((convite) => convite.id);
       if (naTela !== null && !ids.includes(naTela)) esquecer(naTela);
       const conviteId = semResposta.current;
-      if (conviteId === null || ids.includes(conviteId)) return;
+      if (conviteId === null) return;
       semResposta.current = null;
       setAviso(null);
       aoRevogar();
