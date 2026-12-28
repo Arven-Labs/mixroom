@@ -277,7 +277,7 @@ function Acoes({
                 key="confirmar"
                 type="button"
                 className="botao"
-                disabled={desabilitado}
+                disabled={emVoo}
                 onClick={(evento) => {
                   // O 2º clique de um clique duplo em "Iniciar partida" poderia cair aqui.
                   if (evento.detail > 1) return;
