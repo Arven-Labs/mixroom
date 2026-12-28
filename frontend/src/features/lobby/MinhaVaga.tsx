@@ -268,7 +268,7 @@ function Acoes({
           ) : null}
         </div>
       ) : null}
-      {mando ? (
+      {mando || sentado ? (
         <div className="acoes">
           {confirmando === "iniciar" ? (
             <>
