@@ -72,7 +72,6 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
   const desabilitado = emVoo || bloqueado;
 
   const ir = (proximo: Passo) => {
-    setAviso(null);
     setPasso(proximo);
   };
 
