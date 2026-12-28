@@ -20,7 +20,7 @@ function time(partida: Partida, numero: 1 | 2, membros: Membro[]): string {
     .filter((jogador) => jogador.team === numero)
     .map((jogador) => membros.findIndex((membro) => membro.member_id === jogador.member_id))
     .map((indice) => (indice === -1 ? Infinity : indice + 1))
-    .sort((a, b) => a - b);
+    .sort((a, b) => b - a);
   const nomes = posicoes.map((posicao) =>
     posicao === Infinity ? "Ex-membro" : `Membro ${posicao}`,
   );
