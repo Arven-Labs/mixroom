@@ -161,7 +161,6 @@ function Acoes({
   };
 
   const abrirConfirmacao = (qual: "iniciar" | "encerrar") => {
-    limparAvisos();
     setConfirmando(qual);
   };
 
