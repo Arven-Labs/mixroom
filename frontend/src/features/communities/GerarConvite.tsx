@@ -94,7 +94,7 @@ export function GerarConvite({
   gerar,
   bloqueado,
 }: ReturnType<typeof useConvite> & {
-  /** Encerramento de partida em voo: este botão sobe para o lugar do que foi tocado. */
+  /** Encerramento de partida ou moderação em voo: este botão sobe para o lugar do que foi tocado. */
   bloqueado: boolean;
 }) {
   // Guarda qual código foi copiado: o aviso não pode valer para o que veio depois.

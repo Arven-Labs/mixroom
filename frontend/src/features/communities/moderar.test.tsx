@@ -92,6 +92,8 @@ interface Opcoes {
   /** Uma resposta por busca dos banidos; a última se repete. */
   banidos?: Pedido[];
   partidas?: Pedido;
+  /** Os membros em cada busca do detalhe; a última lista se repete. */
+  membros?: (typeof MEMBROS)[];
   /** Por "MÉTODO url". */
   escritas?: Record<string, Pedido>;
 }
@@ -107,13 +109,18 @@ async function abrir(opcoes: Opcoes = {}) {
   vi.stubEnv("TZ", "America/Sao_Paulo");
   vi.useFakeTimers();
   const banidos = [...(opcoes.banidos ?? [responde(200, UM_BANIDO)])];
-  const corpo = detalhe({ member_id: opcoes.eu ?? MEMBRO_1, members: MEMBROS });
+  const membros = [...(opcoes.membros ?? [MEMBROS])];
+  const corpo = () =>
+    detalhe({
+      member_id: opcoes.eu ?? MEMBRO_1,
+      members: membros.length > 1 ? membros.shift() : membros[0],
+    });
 
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
     const metodo = init?.method ?? "GET";
     if (metodo === "GET") {
-      if (url === URL_DETALHE) return Promise.resolve(respostaJson(200, corpo));
+      if (url === URL_DETALHE) return Promise.resolve(respostaJson(200, corpo()));
       if (url === URL_LOBBIES) return Promise.resolve(respostaJson(200, []));
       if (url === URL_PARTIDAS) return (opcoes.partidas ?? PARTIDAS)(init);
       if (url === URL_CONVITES) return UM_CONVITE(init);
@@ -179,6 +186,20 @@ const desbanir = async () => {
   await clicar("Confirmar desbanimento");
 };
 
+async function sair() {
+  await act(async () => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
+async function mostrar(persisted: boolean) {
+  await act(async () => {
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
 describe("quem vê a moderação", () => {
   it("a responsável vê a data de cada um, os botões só nos outros, e os banidos", async () => {
     await abrir();
@@ -228,6 +249,48 @@ describe("os dois passos", () => {
     expect(screen.queryByText(frase)).not.toBeInTheDocument();
     expect(noMembro2(nome)).toBeEnabled();
     expect(tela.pedidos()).toHaveLength(antes);
+  });
+
+  it("no desbanir, Cancelar volta sem enviar", async () => {
+    const tela = await abrir();
+    await clicar("Desbanir");
+    expect(screen.getByText(FRASE_DESBANIR)).toBeInTheDocument();
+
+    await clicar("Cancelar");
+
+    expect(screen.queryByText(FRASE_DESBANIR)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Desbanir" })).toBeEnabled();
+    expect(tela.vezes(DESBANIR)).toBe(0);
+  });
+
+  it.each([
+    ["remover", REMOVER_2, () => noMembro2("Remover"), "Confirmar remoção"],
+    [
+      "desbanir",
+      DESBANIR,
+      () => screen.getByRole("button", { name: "Desbanir" }),
+      "Confirmar desbanimento",
+    ],
+  ])("%s pelo teclado (detail 0) envia", async (_nome, pedido, abre, confirma) => {
+    const tela = await abrir({ escritas: { [pedido]: preso } });
+
+    await clicarEm(abre(), 0);
+    await clicar(confirma, 0);
+
+    expect(tela.vezes(pedido)).toBe(1);
+  });
+
+  it.each([
+    ["nos membros", remover2, REMOVER_2, () => noMembro2("Banir")],
+    ["nos banidos", desbanir, DESBANIR, () => screen.getByRole("button", { name: "Desbanir" })],
+  ])("abrir outra confirmação %s apaga o aviso da falha", async (_nome, agir, pedido, outra) => {
+    await abrir({ escritas: { [pedido]: responde(500, { code: "internal_error" }) } });
+    await agir();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await clicarEm(outra());
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -296,6 +359,7 @@ describe("o que é enviado e o que volta", () => {
     await remover2();
 
     expect(screen.getByRole("alert")).toHaveTextContent(texto);
+    expect(within(secaoDosBanidos()).queryByRole("alert")).not.toBeInTheDocument();
     expect(tela.vezes(`GET ${URL_DETALHE}`)).toBe(1);
     expect(noMembro2("Remover")).toBeEnabled();
   });
@@ -314,15 +378,98 @@ describe("o que é enviado e o que volta", () => {
     const enviado = tela.sinal(REMOVER_2);
     expect(enviado?.aborted).toBe(false);
 
-    await act(async () => {
-      window.dispatchEvent(new PageTransitionEvent("pagehide"));
-      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
-      await vi.advanceTimersByTimeAsync(0);
-    });
-
+    await sair();
     expect(enviado?.aborted).toBe(true);
+    await mostrar(true);
+
     expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
     expect(noMembro2("Remover")).toBeEnabled();
+  });
+
+  it("restaurada e a lista já sem a pessoa removida: nenhum aviso", async () => {
+    const tela = await abrir({
+      membros: [MEMBROS, MEMBROS.filter((membro) => membro.member_id !== MEMBRO_2)],
+      escritas: { [REMOVER_2]: preso },
+    });
+    await remover2();
+
+    await sair();
+    await mostrar(true);
+
+    expect(tela.vezes(`GET ${URL_DETALHE}`)).toBe(2);
+    expect(linhaDoMembro(2)).toHaveTextContent("entrou em 04/12/2026 às 08:30");
+    expect(screen.queryByText("Membro 3")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("restaurada e a pessoa já fora dos banidos: nenhum aviso", async () => {
+    const tela = await abrir({
+      banidos: [responde(200, UM_BANIDO), responde(200, [])],
+      escritas: { [DESBANIR]: preso },
+    });
+    await desbanir();
+
+    await sair();
+    await mostrar(true);
+
+    expect(tela.vezes(`GET ${URL_BANIDOS}`)).toBe(2);
+    expect(secaoDosBanidos()).toHaveTextContent(NINGUEM);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("restaurada com a pessoa ainda banida: o aviso fica", async () => {
+    await abrir({ escritas: { [DESBANIR]: preso } });
+    await desbanir();
+
+    await sair();
+    await mostrar(true);
+
+    expect(within(secaoDosBanidos()).getByRole("alert")).toHaveTextContent(FALHA);
+  });
+
+  it("sair da tela com o envio em voo aborta", async () => {
+    const tela = await abrir({ escritas: { [REMOVER_2]: preso } });
+    await remover2();
+    expect(tela.sinal(REMOVER_2)?.aborted).toBe(false);
+
+    tela.unmount();
+
+    expect(tela.sinal(REMOVER_2)?.aborted).toBe(true);
+  });
+
+  it("sair da página apaga o aviso antigo", async () => {
+    await abrir({ escritas: { [REMOVER_2]: responde(500, { code: "internal_error" }) } });
+    await remover2();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await sair();
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("carga normal (persisted falso) não interrompe nem avisa", async () => {
+    const tela = await abrir({ escritas: { [REMOVER_2]: preso } });
+    await remover2();
+
+    await mostrar(false);
+
+    expect(tela.sinal(REMOVER_2)?.aborted).toBe(false);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("'Abrir lobby' recusado limpa o aviso antigo da moderação", async () => {
+    await abrir({
+      escritas: {
+        [REMOVER_2]: responde(500, { code: "internal_error" }),
+        [ABRIR_LOBBY]: responde(409, { code: "lobby_already_open" }),
+      },
+    });
+    await remover2();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+
+    await clicar("Abrir lobby");
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 
@@ -399,6 +546,36 @@ describe("uma escrita por vez", () => {
     for (const botao of [...botoes("Remover"), ...botoes("Banir"), ...botoes("Desbanir")]) {
       expect(botao).toBeDisabled();
     }
+  });
+
+  it("gerar convite em voo apaga a moderação", async () => {
+    const gerar = `POST ${URL_CONVITES}`;
+    const tela = await abrir({ escritas: { [gerar]: preso } });
+
+    await clicar("Gerar convite");
+
+    expect(tela.vezes(gerar)).toBe(1);
+    for (const botao of [...botoes("Remover"), ...botoes("Banir"), ...botoes("Desbanir")]) {
+      expect(botao).toBeDisabled();
+    }
+  });
+
+  it("remoção em voo apaga a confirmação de desbanimento já aberta", async () => {
+    await abrir({ escritas: { [REMOVER_2]: preso } });
+    await clicar("Desbanir");
+
+    await remover2();
+
+    expect(screen.getByRole("button", { name: "Confirmar desbanimento" })).toBeDisabled();
+  });
+
+  it("desbanimento em voo apaga a confirmação de remoção já aberta", async () => {
+    await abrir({ escritas: { [DESBANIR]: preso } });
+    await clicarEm(noMembro2("Remover"));
+
+    await desbanir();
+
+    expect(screen.getByRole("button", { name: "Confirmar remoção" })).toBeDisabled();
   });
 
   it("uma confirmação já aberta se apaga com outra escrita em voo", async () => {

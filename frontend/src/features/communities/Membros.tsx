@@ -1,6 +1,6 @@
 /** A lista de membros. Para a responsável, remover e banir em dois passos. */
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import type { Membro } from "../../api/communities";
 import { Aviso } from "./Avisos";
@@ -34,8 +34,15 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
     null,
   );
   const prefixo = useId();
-  const { aviso, emVoo, agir, limparAviso } = moderacao;
+  const { aviso, emVoo, agir, conferir, limparAviso } = moderacao;
   const desabilitado = emVoo || bloqueado;
+
+  useEffect(() => {
+    conferir(
+      "membros",
+      membros.map((membro) => membro.member_id),
+    );
+  }, [membros, conferir]);
 
   return (
     <>

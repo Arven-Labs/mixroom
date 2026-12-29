@@ -1,6 +1,6 @@
 /** Quem foi banido, para a responsável, com o desbanir em dois passos. */
 
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 
 import { carregarBanidos } from "../../api/communities";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
@@ -43,8 +43,16 @@ function Lista({
     [communityId],
   );
   const resultado = useCarga(carregar);
-  const { emVoo, agir, limparAviso } = moderacao;
+  const { emVoo, agir, conferir, limparAviso } = moderacao;
   const desabilitado = emVoo || bloqueado;
+
+  useEffect(() => {
+    if (resultado?.tipo !== "ok") return;
+    conferir(
+      "banidos",
+      resultado.banidos.map((banido) => banido.member_id),
+    );
+  }, [resultado, conferir]);
 
   if (resultado === null) return <Carregando />;
   if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;

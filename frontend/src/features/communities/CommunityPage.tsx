@@ -99,11 +99,13 @@ function Detalhe({
   revogando,
   saida,
   moderacao,
+  gerandoConvite,
 }: {
   communityId: string;
   comunidade: Comunidade;
   aoMudar: () => void;
   painelDaDona: (abrindoLobby: boolean, encerrando: boolean) => ReactNode;
+  gerandoConvite: boolean;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
   moderacao: ReturnType<typeof useModeracao>;
@@ -121,8 +123,8 @@ function Detalhe({
   );
   // Uma escrita por vez: a recarga (ou a troca de página) de uma cortaria a outra.
   const ocupada = abrindoLobby || saida.emVoo || revogando || encerrando || moderacao.emVoo;
-  // O que a moderação espera: as mesmas escritas, menos ela própria. Quem modera não sai.
-  const bloqueiaModeracao = abrindoLobby || revogando || encerrando;
+  // O que a moderação espera: as outras escritas da responsável. Ela não sai da comunidade.
+  const bloqueiaModeracao = abrindoLobby || revogando || encerrando || gerandoConvite;
   return (
     <>
       <header className="cabecalho">
@@ -209,11 +211,13 @@ function Conteudo({
   revogando,
   saida,
   moderacao,
+  gerandoConvite,
 }: {
   communityId: string;
   aoTentarDeNovo: () => void;
   aoMudar: () => void;
   painelDaDona: (abrindoLobby: boolean, encerrando: boolean) => ReactNode;
+  gerandoConvite: boolean;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
   moderacao: ReturnType<typeof useModeracao>;
@@ -243,6 +247,7 @@ function Conteudo({
       revogando={revogando}
       saida={saida}
       moderacao={moderacao}
+      gerandoConvite={gerandoConvite}
     />
   );
 }
@@ -328,6 +333,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         revogando={revogacao.emVoo}
         saida={saida}
         moderacao={moderacao}
+        gerandoConvite={convite.emVoo}
       />
     </main>
   );
