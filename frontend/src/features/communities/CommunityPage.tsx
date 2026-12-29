@@ -153,7 +153,7 @@ function Detalhe({
         resultado={partidas}
         membros={comunidade.members}
         aoTentarDeNovo={aoMudar}
-        bloqueado={abrindoLobby || moderacao.emVoo}
+        bloqueado={abrindoLobby}
         acoes={(partida) =>
           souDona || partida.iniciadaPor === comunidade.member_id ? (
             <EncerrarPartida
