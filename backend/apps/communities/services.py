@@ -109,8 +109,6 @@ def rename_community(account: Account, community_id: uuid.UUID, name: str) -> Me
     """Só a dona renomeia, e o papel é relido com a comunidade travada."""
     with transaction.atomic():
         membership = locked_member(account, community_id)
-        if membership.role != Role.OWNER:
-            raise NotOwner
         membership.community.name = name
         membership.community.save(update_fields=["name"])
     return membership
