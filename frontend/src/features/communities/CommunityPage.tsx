@@ -124,7 +124,7 @@ function Detalhe({
   // Uma escrita por vez: a recarga (ou a troca de página) de uma cortaria a outra.
   const ocupada = abrindoLobby || saida.emVoo || revogando || encerrando || moderacao.emVoo;
   // O que a moderação espera: as outras escritas da responsável. Ela não sai da comunidade.
-  const bloqueiaModeracao = abrindoLobby || revogando || encerrando || gerandoConvite;
+  const bloqueiaModeracao = gerandoConvite;
   return (
     <>
       <header className="cabecalho">
