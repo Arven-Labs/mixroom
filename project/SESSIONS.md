@@ -2,6 +2,14 @@
 
 Mais recente no topo.
 
+### 2026-12-29 — Sessão 50 (decisão do dono: banir não revoga convites, P-41 parcial, mixroom#1047)
+
+- **Pedido:** a recomendação da abertura (opção A: manter banir × convites) em sessão individual. Produto da vez (anchor): nada.
+- **Decisão do dono:** banir vale para a conta; convite é da comunidade. `ban` (`backend/apps/communities/services.py:246-257`) só encerra o pertencimento e marca `banned_at`, sem tocar convites; outra conta com convite ativo continua entrando, e a dona revoga convites ativos pela tela (`frontend/src/features/communities/ConvitesAtivos.tsx`). Registrado no limite (2) da 18ª fatia do P-41 (`project/PENDING.md`) e no `project/OVERVIEW.md`. Sem código, testes, revisão ou mutação.
+- **CI:** verde em `4d18bca`: `CI` (run `52580535768`) e `CI Private Files` (run `52580535690`), nos dois workflows.
+- **Não verificado:** nada de código mudou; o comportamento foi conferido por leitura do código (`ban` em `backend/apps/communities/services.py:246-257`), não por teste novo.
+- **Próximo:** P-01 (login) continua bloqueado no P-10 do arven; restam no P-41 os "por decidir" 3 e 4 da 18ª fatia (resposta perdida/prazo de 10 s; data até o minuto) e a confirmação de exclusão no servidor (limite 1 da 21ª fatia), não lidos nesta sessão.
+
 ### 2026-12-29 — Sessão 49 (teto de convites mortos por comunidade, P-23, mixroom#1035)
 
 - **Pedido:** seguir o P-23 em sessão individual, com plano apresentado e aprovado antes de implementar. Produto da vez (anchor): nada.
