@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { carregarBanidos } from "../../api/communities";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 import { AVISOS_DA_MODERACAO, type useModeracao } from "./moderacao";
-import { quandoComSegundos } from "./Partidas";
+import { quando } from "./Partidas";
 import { useCarga } from "./useCarga";
 
 interface Props {
@@ -68,7 +68,7 @@ function Lista({
         return (
           <li key={banido.member_id} className="lista__item">
             <span id={texto} className="assento__nome">
-              Banido em {quandoComSegundos(banido.banidoEm)}
+              Banido em {quando(banido.banidoEm)}
             </span>
             {confirmando === banido.member_id ? (
               <div className="acoes">
