@@ -58,7 +58,7 @@ export function RenomearComunidade({
 
   const salvar = async (evento: FormEvent) => {
     evento.preventDefault();
-    if (bloqueadoNoEnvio || nome.trim() === "") return;
+    if (bloqueadoNoEnvio && nome.trim() === "") return;
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
     setEmVoo(true);
