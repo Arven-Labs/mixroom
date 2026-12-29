@@ -270,7 +270,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     novaBusca,
     aoMudar: () => aoMudar(),
   });
-  const moderacao = useModeracao(communityId, () => aoMudar());
+  const moderacao = useModeracao(communityId, { aoMudar: () => aoMudar() });
   // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo" da
   // página em falha não se limpa: o que houver chegou com ela e ainda não apareceu.
   const aoMudar = () => {

@@ -32,7 +32,7 @@ interface Aviso {
  * Remover, banir e desbanir. Mora na página para o aviso do `pageshow` sobreviver à recarga do
  * "voltar". `aoMudar` recarrega a página. Quem autoriza cada ação é o servidor.
  */
-export function useModeracao(communityId: string, aoMudar: () => void) {
+export function useModeracao(communityId: string, efeitos: { aoMudar: () => void }) {
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [emVoo, setEmVoo] = useState(false);
   const pedidoEmVoo = useRef<{ controlador: AbortController; acao: Acao } | null>(null);
@@ -77,7 +77,7 @@ export function useModeracao(communityId: string, aoMudar: () => void) {
     pedidoEmVoo.current = null;
     setEmVoo(false);
 
-    if (resultado.tipo === "ok") aoMudar();
+    if (resultado.tipo === "ok") efeitos.aoMudar();
     else setAviso({ tipo: resultado.tipo, secao: secaoDe(acao) });
   };
 
