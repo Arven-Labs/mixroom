@@ -157,7 +157,7 @@ async function lerExclusao(
   if (resposta.status === sucesso) return { tipo: "ok" };
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
-  if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
+  if (status === 404) return { tipo: "nao_encontrado" };
   if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
   if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
   return { tipo: "falha" };
