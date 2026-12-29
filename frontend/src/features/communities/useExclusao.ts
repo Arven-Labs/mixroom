@@ -30,7 +30,7 @@ export function useExclusao({
 
   useEffect(() => {
     const aoSair = () => pedidoEmVoo.current?.abort();
-    window.addEventListener("pagehide", aoSair);
+    void aoSair;
     return () => {
       window.removeEventListener("pagehide", aoSair);
       pedidoEmVoo.current?.abort();
