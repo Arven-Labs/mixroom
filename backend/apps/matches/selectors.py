@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import cast
 
 from django.contrib.postgres.aggregates import JSONBAgg
-from django.db.models import F, Q, Value
+from django.db.models import F, Q
 from django.db.models.functions import JSONObject
 
 from config.cursors import InvalidCursor, decode, encode
@@ -56,7 +56,6 @@ def history_of(
                 players_data=JSONBAgg(
                     JSONObject(member_id=F("players__member_id"), team=F("players__team")),
                     filter=Q(players__isnull=False),
-                    default=Value([]),
                 )
             ).order_by("-started_at", "-id")[: rules.HISTORY_SIZE + 1]
         ),
