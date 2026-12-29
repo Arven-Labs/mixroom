@@ -114,13 +114,14 @@ def set_result(
     return match
 
 
-def _prune_history(community_id: uuid.UUID, keep_pk: uuid.UUID | None = None) -> None:
+def _prune_history(community_id: uuid.UUID, *, keep_pk: uuid.UUID) -> None:
     """Mantém as `HISTORY_MAX` partidas encerradas mais recentes da comunidade (P-43).
 
     Roda na transação e na trava da comunidade de `set_result`; a partida aberta não conta
     nem sai, e o corte usa a mesma ordem do histórico (`started_at`, `id`). A partida desta
     escrita (`keep_pk`) não é podada (P-48): se ela estava no excedente, o teto fica em
-    `HISTORY_MAX + 1` até o próximo resultado, que a poda.
+    `HISTORY_MAX + 1` até um resultado que não a mantenha protegida (partida nova ou
+    correção de partida dentro do topo), que a poda.
     """
     excess = list(
         Match.objects.filter(community_id=community_id, ended_at__isnull=False)
