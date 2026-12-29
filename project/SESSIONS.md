@@ -12,6 +12,7 @@ Mais recente no topo.
 - **Mutações:** 9 em PRs `mut/s44-*` (#937–#945) sobre `0e509ce`, todas derrubaram exatamente os testes previstos; PRs fechados e branches apagadas.
 - **Prova no navegador (Chromium headless, build de produção de `1f74b6c`, API e Postgres descartáveis):** corrigir, registrar e cancelar a 375, 390 e 430 px: `scrollY` igual antes e depois nos 15 casos; sem a regra, os 15 foram a 0. Sob o ponto tocado, nada ou "Revogar" (pede confirmação). O `no-repeat` (`0e509ce`) foi visto só pela revisão, com servidor falso.
 - **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; leitor de tela.
+- **Depois do merge (mesma sessão):** com aprovação do dono, mesclados dois bumps do Dependabot, mixroom#936 (`psycopg` 3.3.10 → 3.3.11) e mixroom#935 (`django-stubs` 6.1.3 → 6.1.4), com `security-auditor` e `merge-gate`. O dono também decidiu deixar Firefox e WebKit como não verificados.
 - **Próximo:** não li o código; a lista do que falta está na 16ª fatia do P-41 (`PENDING.md`).
 
 ### 2026-12-28 — Sessão 43 (corrigir resultado pela tela, P-41 parcial, mixroom#898)
