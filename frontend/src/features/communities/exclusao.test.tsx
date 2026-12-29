@@ -470,7 +470,7 @@ describe("uma escrita por vez", () => {
   it.each<Acao>(ACOES)(
     "$nome em voo apaga todas as outras escritas até a resposta",
     async (acao) => {
-      const tela = await abrir({
+      await abrir({
         partidas: [lista([ABERTA, partida(ID_NOVA)])],
         escritas: escritasPara(acao, preso),
       });
