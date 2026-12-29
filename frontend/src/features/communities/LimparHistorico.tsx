@@ -35,8 +35,8 @@ export function LimparHistorico({
       {confirmando ? (
         <div className="acoes">
           <p className="vazio acoes__frase">
-            Todas as partidas encerradas saem do histórico, inclusive as que não estão na tela. A
-            partida em andamento fica. Não dá para desfazer.
+            Todas as partidas encerradas saem do histórico. A partida em andamento fica. Não dá
+            para desfazer.
           </p>
           <button
             key="confirmar"
