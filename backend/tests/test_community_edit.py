@@ -28,12 +28,6 @@ def detail(community_id: object) -> str:
     return f"{URL}{community_id}/"
 
 
-def create(client: APIClient, name: str = "Mix de Quinta") -> str:
-    response = client.post(URL, {"name": name}, format="json")
-    assert response.status_code == 201, response.content
-    return str(response.json()["id"])
-
-
 def add_member(community: Community, account: Account) -> Membership:
     return Membership.objects.create(
         community=community, account=account, role=Role.MEMBER, member_id=uuid.uuid4()
@@ -66,7 +60,9 @@ def house(make_account: MakeAccount, client_for: ClientFor) -> House:
 def test_the_owner_renames_and_members_see_the_new_name(
     house: House, client_for: ClientFor
 ) -> None:
-    response = house.client.patch(detail(house.community.pk), {"name": "  Várzea São João  "})
+    response = house.client.patch(
+        detail(house.community.pk), {"name": "  Várzea São João  "}, format="json"
+    )
 
     assert response.status_code == 200
     assert response.json() == {
@@ -87,7 +83,7 @@ def test_the_owner_renames_and_members_see_the_new_name(
     ids=["60 caracteres", "número", "pontuação", "símbolo"],
 )
 def test_a_valid_name_can_be_used_to_rename(house: House, name: str) -> None:
-    response = house.client.patch(detail(house.community.pk), {"name": name})
+    response = house.client.patch(detail(house.community.pk), {"name": name}, format="json")
 
     assert response.status_code == 200
     assert response.json()["name"] == name
@@ -123,7 +119,7 @@ def test_a_valid_name_can_be_used_to_rename(house: House, name: str) -> None:
     ],
 )
 def test_an_invalid_name_does_not_rename(house: House, body: dict[str, object]) -> None:
-    response = house.client.patch(detail(house.community.pk), body)
+    response = house.client.patch(detail(house.community.pk), body, format="json")
 
     assert answer(response) == (400, {"code": "invalid_request"})
     house.community.refresh_from_db()
@@ -144,7 +140,7 @@ def test_anonymous_cannot_rename_or_delete(house: House) -> None:
     anonymous = APIClient()
 
     answers = {
-        "renomear": anonymous.patch(detail(house.community.pk), {"name": "Outra"}),
+        "renomear": anonymous.patch(detail(house.community.pk), {"name": "Outra"}, format="json"),
         "excluir": anonymous.delete(detail(house.community.pk)),
     }
 
@@ -160,7 +156,7 @@ def test_without_the_csrf_token_nothing_changes(house: House) -> None:
     no_token.force_login(house.ana)
 
     answers = {
-        "renomear": no_token.patch(detail(house.community.pk), {"name": "Outra"}),
+        "renomear": no_token.patch(detail(house.community.pk), {"name": "Outra"}, format="json"),
         "excluir": no_token.delete(detail(house.community.pk)),
     }
 
@@ -176,7 +172,7 @@ def test_a_member_cannot_rename_or_delete(house: House, client_for: ClientFor) -
     bia = client_for(house.bia)
 
     answers = {
-        "renomear": bia.patch(detail(house.community.pk), {"name": "Outra"}),
+        "renomear": bia.patch(detail(house.community.pk), {"name": "Outra"}, format="json"),
         "excluir": bia.delete(detail(house.community.pk)),
     }
 
@@ -200,7 +196,7 @@ def test_who_is_not_a_member_gets_not_found_for_rename_and_delete(
         target = uuid.uuid4()
 
     answers = {
-        "renomear": outsider.patch(detail(target), {"name": "Outra"}),
+        "renomear": outsider.patch(detail(target), {"name": "Outra"}, format="json"),
         "excluir": outsider.delete(detail(target)),
     }
 
@@ -291,7 +287,7 @@ def test_deleting_frees_the_owner_slot_at_the_limit(
 ) -> None:
     ana = make_account("ana")
     client = client_for(ana)
-    ids = [create(client, f"Comunidade {n}") for n in range(5)]
+    ids = [services.create_community(ana, f"Comunidade {n}").community.pk for n in range(5)]
     assert client.post(URL, {"name": "Sexta"}, format="json").status_code == 409
 
     assert client.delete(detail(ids[0])).status_code == 204
@@ -308,11 +304,13 @@ def test_deleting_again_is_not_found(house: House) -> None:
 def test_rename_and_delete_share_thirty_a_minute(house: House) -> None:
     community = house.community.pk
     for _ in range(15):
-        assert house.client.patch(detail(community), {"name": "Mix"}).status_code == 200
+        assert (
+            house.client.patch(detail(community), {"name": "Mix"}, format="json").status_code == 200
+        )
         assert house.client.delete(detail(uuid.uuid4())).status_code == 404
 
     refused = {
-        "renomear": house.client.patch(detail(community), {"name": "Outra"}),
+        "renomear": house.client.patch(detail(community), {"name": "Outra"}, format="json"),
         "excluir": house.client.delete(detail(community)),
     }
 
