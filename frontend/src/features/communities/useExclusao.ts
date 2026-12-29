@@ -57,7 +57,7 @@ export function useExclusao({
 
     if (resultado.tipo === "ok" || resultado.tipo === "nao_encontrado") aoMudar();
     else if (resultado.tipo === "sessao") setSemSessao(true);
-    else setAviso(resultado.tipo);
+    else setAviso(resultado.tipo === "muitas_tentativas" ? "falha" : resultado.tipo);
   };
 
   // O 2º clique de um clique duplo no botão anterior poderia cair na confirmação.
