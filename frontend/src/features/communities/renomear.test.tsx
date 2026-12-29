@@ -263,6 +263,8 @@ describe("renomear comunidade: o formulário", () => {
     expect(tela.patches()).toHaveLength(0);
     adiado.entregar(respostaJson(500, { code: "internal_error" }));
     await avancar();
+    expect(botao(SALVAR)).toBeEnabled();
+    expect(campo()).toHaveValue("CS de sexta");
   });
 
   it.each<[string, Pedido, string]>([

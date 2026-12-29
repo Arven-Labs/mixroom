@@ -342,7 +342,7 @@ describe("escritas da comunidade", () => {
     expect(await excluirComunidade(UUID_COMUNIDADE, sinal())).toEqual({ tipo: "falha" });
   });
 
-  it("aborto com o pedido em voo rejeita em vez de virar falha", async () => {
+  it("aborto com o token em voo rejeita em vez de virar falha", async () => {
     const { fetchFalso } = prepararFetchPreso();
     const controlador = new AbortController();
 
@@ -351,6 +351,36 @@ describe("escritas da comunidade", () => {
 
     await expect(pedido).rejects.toThrow();
     expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it("aborto com o PATCH em voo aborta o sinal e rejeita", async () => {
+    let sinalDoPATCH: AbortSignal | null | undefined;
+    let chegouAoPATCH: () => void = () => undefined;
+    const chamouPATCH = new Promise<void>((resolver) => {
+      chegouAoPATCH = resolver;
+    });
+    const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
+      if (String(entrada) === URL_CSRF) {
+        return Promise.resolve(respostaJson(200, { token: TOKEN }));
+      }
+      sinalDoPATCH = init?.signal;
+      chegouAoPATCH();
+      return new Promise<Response>((_resolver, rejeitar) => {
+        init?.signal?.addEventListener("abort", () =>
+          rejeitar(new DOMException("Aborted", "AbortError")),
+        );
+      });
+    });
+    vi.stubGlobal("fetch", fetchFalso);
+    const controlador = new AbortController();
+
+    const pedido = renomearComunidade(UUID_COMUNIDADE, "Várzea", controlador.signal);
+    await chamouPATCH;
+    controlador.abort();
+
+    await expect(pedido).rejects.toThrow();
+    expect(sinalDoPATCH?.aborted).toBe(true);
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
   });
 });
 

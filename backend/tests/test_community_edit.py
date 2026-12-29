@@ -422,10 +422,31 @@ def test_creating_an_invite_while_deleting_and_redeeming_does_not_deadlock(
             refusals=(services.InviteNotFound, services.MemberNotFound),
         )
 
+        assert len(outcomes) == 3
         assert set(outcomes) <= {"ok", "InviteNotFound", "MemberNotFound"}
-        assert "ok" in outcomes
+        assert len(pending) == len(codes) - (n + 1)
         assert not Community.objects.filter(pk=community.pk).exists()
         assert not Invite.objects.filter(community_id=community.pk).exists()
+
+
+def test_redeeming_after_the_community_vanishes_between_lookup_and_lock(
+    house: House, make_account: MakeAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, code = house.invite()
+    eva = make_account("eva")
+    original = services.lock_community
+
+    def gone(community_id: uuid.UUID) -> Community:
+        Community.objects.filter(pk=community_id).delete()
+        return original(community_id)
+
+    monkeypatch.setattr(services, "lock_community", gone)
+
+    with pytest.raises(services.InviteNotFound):
+        services.redeem_invite(eva, code)
+
+    assert Community.objects.filter(pk=house.community.pk).exists()
+    assert not Membership.objects.filter(community_id=house.community.pk, account=eva).exists()
 
 
 @pytest.mark.django_db(transaction=True)
