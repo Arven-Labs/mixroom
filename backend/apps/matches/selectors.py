@@ -2,8 +2,11 @@
 
 import uuid
 from datetime import datetime
+from typing import cast
 
-from django.db.models import Q
+from django.contrib.postgres.aggregates import JSONBAgg
+from django.db.models import F, Q, Value
+from django.db.models.functions import JSONObject
 
 from config.cursors import InvalidCursor, decode, encode
 
@@ -36,6 +39,9 @@ def history_of(
     """Uma página das mais novas primeiro, e o cursor da próxima, se houver.
 
     O corte por `(started_at, id)` não desloca com o que é criado ou apagado entre páginas.
+    Os jogadores vêm na mesma consulta das partidas (`players_data`, lido pelo serializer):
+    duas consultas veriam snapshots diferentes em READ COMMITTED, e uma partida apagada
+    entre elas sairia sem jogadores (P-46).
     """
     query = Match.objects.filter(community_id=community_id)
     if cursor is not None:
@@ -43,8 +49,17 @@ def history_of(
         query = query.filter(
             Q(started_at__lt=started_at) | Q(started_at=started_at, id__lt=match_id)
         )
-    found = list(
-        query.order_by("-started_at", "-id").prefetch_related("players")[: rules.HISTORY_SIZE + 1]
+    found = cast(
+        list[Match],
+        list(
+            query.annotate(
+                players_data=JSONBAgg(
+                    JSONObject(member_id=F("players__member_id"), team=F("players__team")),
+                    filter=Q(players__isnull=False),
+                    default=Value([]),
+                )
+            ).order_by("-started_at", "-id")[: rules.HISTORY_SIZE + 1]
+        ),
     )
     page = found[: rules.HISTORY_SIZE]
     next_cursor = encode_cursor(page[-1]) if len(found) > rules.HISTORY_SIZE else None
