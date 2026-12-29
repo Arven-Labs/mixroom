@@ -63,7 +63,7 @@ class CommunityLobbiesView(PostThrottledView):
         # Serializa dentro da transação: a leitura de `seats` fica com a trava da comunidade presa.
         with _refusals(), transaction.atomic():
             lobby = services.create_lobby(cast(Account, request.user), community_id)
-            body = LobbySerializer(lobby).data
+        body = LobbySerializer(lobby).data
         return Response(body, status=status.HTTP_201_CREATED)
 
 
