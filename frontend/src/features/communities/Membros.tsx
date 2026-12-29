@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from "react";
 import type { Membro } from "../../api/communities";
 import { Aviso } from "./Avisos";
 import { AVISOS_DA_MODERACAO, type useModeracao } from "./moderacao";
-import { quando } from "./Partidas";
+import { quandoComSegundos } from "./Partidas";
 
 const CONFIRMACOES = {
   remover: {
@@ -65,7 +65,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
               {membro.role === "owner" ? <span className="assento__marca">Responsável</span> : null}
               {membro.member_id === meuId ? <span className="assento__marca">Você</span> : null}
               <span id={entrada} className="vazio">
-                entrou em {quando(membro.entrouEm)}
+                entrou em {quandoComSegundos(membro.entrouEm)}
               </span>
               {!souDona || membro.member_id === meuId ? null : pedida !== null ? (
                 <div className="acoes">
