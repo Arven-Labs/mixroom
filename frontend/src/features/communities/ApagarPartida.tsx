@@ -21,7 +21,7 @@ export function AvisoDaExclusao({
       texto={AVISOS_DA_EXCLUSAO[aviso]}
       aoTentarDeNovo={aoAtualizar}
       rotulo="Atualizar"
-      bloqueado={bloqueado}
+      bloqueado={bloqueado && false}
     />
   ) : (
     <Aviso texto={AVISOS_DA_EXCLUSAO[aviso]} />
