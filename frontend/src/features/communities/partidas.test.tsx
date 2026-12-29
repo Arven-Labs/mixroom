@@ -9,6 +9,8 @@ import {
   URL_DETALHE,
   URL_LOBBIES,
   URL_PARTIDAS,
+  URL_BANIDOS,
+  semBanidos,
   detalhe,
   semPartidas,
 } from "../../test/comunidades";
@@ -29,8 +31,8 @@ const DONA: Pedido = () =>
       200,
       detalhe({
         members: [
-          { member_id: MEMBRO_1, role: "owner" },
-          { member_id: MEMBRO_3, role: "member" },
+          { member_id: MEMBRO_1, role: "owner", joined_at: "2026-12-01T00:00:00Z" },
+          { member_id: MEMBRO_3, role: "member", joined_at: "2026-12-02T00:00:00Z" },
         ],
       }),
     ),
@@ -114,6 +116,7 @@ async function abrir(
       if (pedido !== undefined) return pedido(init);
     }
     if (url === "/api/csrf/") return Promise.resolve(respostaJson(200, { token: "t".repeat(64) }));
+    if (url === URL_BANIDOS) return Promise.resolve(semBanidos());
     if (url === URL_LOBBIES) {
       if (init?.method !== "POST") return Promise.resolve(respostaJson(200, []));
       if (opcoes.abrirLobby !== undefined) return opcoes.abrirLobby(init);
@@ -306,7 +309,10 @@ describe("quando as partidas não vêm", () => {
 
   it("Tentar de novo recarrega membros e partidas juntos", async () => {
     const comNovato = detalhe({
-      members: [...detalhe().members, { member_id: SAIU, role: "member" }],
+      members: [
+        ...detalhe().members,
+        { member_id: SAIU, role: "member", joined_at: "2026-12-04T00:00:00Z" },
+      ],
     });
     const tela = await abrir(
       [responde(500, {}), lista([partida(ID_B, { players: [jogador(SAIU, 1)] })])],

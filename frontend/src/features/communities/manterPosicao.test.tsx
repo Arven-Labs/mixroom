@@ -9,7 +9,14 @@ import { cwd } from "node:process";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { URL_DETALHE, URL_LOBBIES, URL_PARTIDAS, detalhe } from "../../test/comunidades";
+import {
+  URL_BANIDOS,
+  URL_DETALHE,
+  URL_LOBBIES,
+  URL_PARTIDAS,
+  detalhe,
+  semBanidos,
+} from "../../test/comunidades";
 import { MEMBRO_1, MEMBRO_3, UUID_COMUNIDADE, respostaJson } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 
@@ -36,8 +43,8 @@ const preso: Pedido = (init) =>
 
 const donaOlha = {
   members: [
-    { member_id: MEMBRO_1, role: "owner" },
-    { member_id: MEMBRO_3, role: "member" },
+    { member_id: MEMBRO_1, role: "owner", joined_at: "2026-12-01T00:00:00Z" },
+    { member_id: MEMBRO_3, role: "member", joined_at: "2026-12-02T00:00:00Z" },
   ],
 };
 
@@ -83,6 +90,7 @@ async function abrir(opcoes: Opcoes = {}) {
     const url = String(entrada);
     if (url === URL_DETALHE) return (detalhes.shift() ?? preso)(init ?? undefined);
     if (url === URL_LOBBIES) return Promise.resolve(respostaJson(200, []));
+    if (url === URL_BANIDOS) return Promise.resolve(semBanidos());
     if (url === "/api/csrf/") return Promise.resolve(respostaJson(200, { token: "t".repeat(64) }));
     if (url === URL_PARTIDAS) {
       const matches = [ABERTA, partida(ID_ENCERRADA)];

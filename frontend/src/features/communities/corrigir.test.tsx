@@ -1,7 +1,14 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { URL_DETALHE, URL_LOBBIES, URL_PARTIDAS, detalhe } from "../../test/comunidades";
+import {
+  URL_BANIDOS,
+  URL_DETALHE,
+  URL_LOBBIES,
+  URL_PARTIDAS,
+  detalhe,
+  semBanidos,
+} from "../../test/comunidades";
 import { MEMBRO_1, MEMBRO_2, MEMBRO_3, UUID_COMUNIDADE, respostaJson } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 
@@ -63,8 +70,8 @@ const ABERTA = partida(ID_ABERTA, { ended_at: null, map: "", score1: null, score
 /** Quem olha é o `MEMBRO_1`, membro comum, salvo em `donaOlha`. */
 const donaOlha = {
   members: [
-    { member_id: MEMBRO_1, role: "owner" },
-    { member_id: MEMBRO_3, role: "member" },
+    { member_id: MEMBRO_1, role: "owner", joined_at: "2026-12-01T00:00:00Z" },
+    { member_id: MEMBRO_3, role: "member", joined_at: "2026-12-02T00:00:00Z" },
   ],
 };
 
@@ -90,6 +97,7 @@ async function abrir(opcoes: Opcoes = {}) {
       return Promise.resolve(respostaJson(200, detalhe(opcoes.comunidade ?? donaOlha)));
     }
     if (url === "/api/csrf/") return Promise.resolve(respostaJson(200, { token: "t".repeat(64) }));
+    if (url === URL_BANIDOS) return Promise.resolve(semBanidos());
     if (url === URL_PARTIDAS) {
       const matches = opcoes.partidas ?? [partida(ID_NOVA)];
       return Promise.resolve(respostaJson(200, { matches, next_cursor: null }));

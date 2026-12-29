@@ -15,6 +15,8 @@ export interface ResumoDeComunidade {
 export interface Membro {
   member_id: string;
   role: Papel;
+  /** Quando entrou: sem nomes, é o que distingue uma pessoa da outra. */
+  entrouEm: Date;
 }
 
 export interface Comunidade {
@@ -83,7 +85,7 @@ function lerResumo(item: unknown): ResumoDeComunidade | null {
 function lerMembro(item: unknown): Membro | null {
   if (!ehObjeto(item) || !ehUuid(item.member_id)) return null;
   if (item.role !== "owner" && item.role !== "member") return null;
-  return { member_id: item.member_id, role: item.role };
+  return { member_id: item.member_id, role: item.role, entrouEm: new Date(0) };
 }
 
 /** `null` se não for lista ou se um item só for inválido. */
@@ -326,6 +328,54 @@ export function sairDaComunidade(
   signal: AbortSignal,
 ): Promise<ResultadoDeSaida> {
   return escrever(`/api/communities/${communityId}/leave/`, "POST", null, signal, lerSaida);
+}
+
+/** As mesmas respostas de sair: 204, ou um 404 que já é o que se pedia. */
+export type ResultadoDeModeracao = ResultadoDeSaida;
+
+export function removerMembro(
+  communityId: string,
+  memberId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeModeracao> {
+  void [communityId, memberId, signal];
+  return Promise.resolve({ tipo: "falha" });
+}
+
+export function banirMembro(
+  communityId: string,
+  memberId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeModeracao> {
+  void [communityId, memberId, signal];
+  return Promise.resolve({ tipo: "falha" });
+}
+
+export function desbanirMembro(
+  communityId: string,
+  memberId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeModeracao> {
+  void [communityId, memberId, signal];
+  return Promise.resolve({ tipo: "falha" });
+}
+
+export interface Banido {
+  member_id: string;
+  banidoEm: Date;
+}
+
+export type ResultadoDeBanidos =
+  | { tipo: "ok"; banidos: Banido[] }
+  | { tipo: "sessao" }
+  | { tipo: "falha" };
+
+export function carregarBanidos(
+  communityId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeBanidos> {
+  void [communityId, signal];
+  return Promise.resolve({ tipo: "falha" });
 }
 
 export type ResultadoMeuMembro =
