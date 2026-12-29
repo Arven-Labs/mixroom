@@ -128,7 +128,7 @@ def delete_community(account: Account, community_id: uuid.UUID) -> None:
         if membership.role != Role.OWNER:
             raise NotOwner
         community = membership.community
-        community.delete()
+        community.save()
         community_deleted.send(sender=Community, community_id=community_id)
 
 
