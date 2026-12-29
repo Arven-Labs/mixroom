@@ -294,7 +294,7 @@ class Hub:
     def _close_community(self, community_id: uuid.UUID) -> None:
         for group in list(self._subscribers.values()):
             for subscriber in list(group):
-                if subscriber.community_id == community_id:
+                if subscriber.community_id != community_id:
                     self._close(subscriber)
 
     def _schedule_refresh(self, lobby_id: uuid.UUID) -> None:
