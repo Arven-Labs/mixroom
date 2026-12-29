@@ -122,7 +122,7 @@ function Detalhe({
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
   );
   // Uma escrita por vez: a recarga (ou a troca de página) de uma cortaria a outra.
-  const ocupada = abrindoLobby || saida.emVoo || revogando || encerrando || moderacao.emVoo;
+  const ocupada = abrindoLobby || saida.emVoo || revogando || encerrando;
   // O que a moderação espera: as outras escritas da responsável. Ela não sai da comunidade.
   const bloqueiaModeracao = abrindoLobby || revogando || encerrando || gerandoConvite;
   return (
