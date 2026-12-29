@@ -15,6 +15,8 @@ export interface ResumoDeComunidade {
 export interface Membro {
   member_id: string;
   role: Papel;
+  /** Quando entrou: sem nomes, é o que distingue uma pessoa da outra. */
+  entrouEm: Date;
 }
 
 export interface Comunidade {
@@ -80,10 +82,19 @@ function lerResumo(item: unknown): ResumoDeComunidade | null {
   return { id: item.id, name: item.name };
 }
 
+/** `null` se não for um texto de data. */
+function lerData(valor: unknown): Date | null {
+  if (typeof valor !== "string") return null;
+  const data = new Date(valor);
+  return Number.isNaN(data.getTime()) ? null : data;
+}
+
 function lerMembro(item: unknown): Membro | null {
   if (!ehObjeto(item) || !ehUuid(item.member_id)) return null;
   if (item.role !== "owner" && item.role !== "member") return null;
-  return { member_id: item.member_id, role: item.role };
+  const entrouEm = lerData(item.joined_at);
+  if (entrouEm === null) return null;
+  return { member_id: item.member_id, role: item.role, entrouEm };
 }
 
 /** `null` se não for lista ou se um item só for inválido. */
@@ -326,6 +337,68 @@ export function sairDaComunidade(
   signal: AbortSignal,
 ): Promise<ResultadoDeSaida> {
   return escrever(`/api/communities/${communityId}/leave/`, "POST", null, signal, lerSaida);
+}
+
+/** As mesmas respostas de sair: 204, ou um 404 que já é o que se pedia. */
+export type ResultadoDeModeracao = ResultadoDeSaida;
+
+export function removerMembro(
+  communityId: string,
+  memberId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeModeracao> {
+  const caminho = `/api/communities/${communityId}/members/${memberId}/`;
+  return escrever(caminho, "DELETE", null, signal, lerSaida);
+}
+
+export function banirMembro(
+  communityId: string,
+  memberId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeModeracao> {
+  const caminho = `/api/communities/${communityId}/bans/${memberId}/`;
+  return escrever(caminho, "PUT", null, signal, lerSaida);
+}
+
+export function desbanirMembro(
+  communityId: string,
+  memberId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeModeracao> {
+  const caminho = `/api/communities/${communityId}/bans/${memberId}/`;
+  return escrever(caminho, "DELETE", null, signal, lerSaida);
+}
+
+export interface Banido {
+  member_id: string;
+  banidoEm: Date;
+}
+
+export type ResultadoDeBanidos =
+  | { tipo: "ok"; banidos: Banido[] }
+  | { tipo: "sessao" }
+  | { tipo: "falha" };
+
+function lerBanido(item: unknown): Banido | null {
+  if (!ehObjeto(item) || !ehUuid(item.member_id)) return null;
+  const banidoEm = lerData(item.banned_at);
+  return banidoEm === null ? null : { member_id: item.member_id, banidoEm };
+}
+
+export function carregarBanidos(
+  communityId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeBanidos> {
+  return comPrazo<ResultadoDeBanidos>(
+    signal,
+    async (sinal) => {
+      const leitura = await ler(`/api/communities/${communityId}/bans/`, sinal);
+      if (leitura.tipo === "sessao") return { tipo: "sessao" };
+      const banidos = leitura.tipo === "ok" ? lerLista(leitura.corpo, lerBanido) : null;
+      return banidos === null ? { tipo: "falha" } : { tipo: "ok", banidos };
+    },
+    { tipo: "falha" },
+  );
 }
 
 export type ResultadoMeuMembro =

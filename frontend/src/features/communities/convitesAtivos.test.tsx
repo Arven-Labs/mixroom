@@ -2,10 +2,12 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  URL_BANIDOS,
   URL_DETALHE,
   URL_LOBBIES,
   URL_PARTIDAS,
   detalhe,
+  semBanidos,
   semPartidas,
 } from "../../test/comunidades";
 import {
@@ -129,6 +131,7 @@ async function abrir(opcoes: Opcoes = {}) {
     const metodo = init?.method ?? "GET";
     let pedido: Pedido | undefined;
     if (url === URL_PARTIDAS) return Promise.resolve(semPartidas());
+    if (url === URL_BANIDOS) return Promise.resolve(semBanidos());
     if (url === URL_DETALHE) pedido = daVez(cargas);
     else if (url === URL_LOBBIES) pedido = metodo === "GET" ? lista() : opcoes.abrirLobby;
     else if (url === URL_CSRF) pedido = opcoes.csrf ?? responde(200, { token: TOKEN });

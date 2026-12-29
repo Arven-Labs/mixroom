@@ -130,7 +130,7 @@ interface PropsDaSecao {
   /** O convite do código que está na tela. */
   conviteNaTela: string | null;
   revogacao: ReturnType<typeof useRevogacao>;
-  /** O lobby abrindo cortaria a revogação; encerrar uma partida em voo também apaga o botão. */
+  /** Lobby abrindo, partida sendo encerrada ou moderação em voo apagam o botão. */
   bloqueado: boolean;
   aoTentarDeNovo: () => void;
 }

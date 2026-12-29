@@ -38,12 +38,20 @@ export function detalhe(sobrescritas: Record<string, unknown> = {}) {
   };
 }
 
+export const URL_BANIDOS = `/api/communities/${UUID_COMUNIDADE}/bans/`;
+
+export const semBanidos = () => respostaJson(200, []);
+
 /**
  * `fetch` falso por URL. Cada chamada cria uma `Response` nova; URL não prevista é erro, menos a
- * das partidas, que por padrão vem vazia.
+ * das partidas e a dos banidos, que por padrão vêm vazias.
  */
 export function prepararRotas(rotas: Record<string, () => Response>) {
-  const todas: Record<string, () => Response> = { [URL_PARTIDAS]: semPartidas, ...rotas };
+  const todas: Record<string, () => Response> = {
+    [URL_PARTIDAS]: semPartidas,
+    [URL_BANIDOS]: semBanidos,
+    ...rotas,
+  };
   const fetchFalso = vi.fn<typeof fetch>((entrada) => {
     const rota = todas[String(entrada)];
     if (rota === undefined) {

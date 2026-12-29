@@ -216,9 +216,9 @@ describe("carregarComunidade", () => {
         name: "CS de sexta",
         member_id: MEMBRO_1,
         members: [
-          { member_id: MEMBRO_3, role: "owner" },
-          { member_id: MEMBRO_1, role: "member" },
-          { member_id: MEMBRO_2, role: "member" },
+          { member_id: MEMBRO_3, role: "owner", entrouEm: new Date("2026-12-01T00:00:00Z") },
+          { member_id: MEMBRO_1, role: "member", entrouEm: new Date("2026-12-02T00:00:00Z") },
+          { member_id: MEMBRO_2, role: "member", entrouEm: new Date("2026-12-03T00:00:00Z") },
         ],
         lobbyId: UUID_LOBBY,
       },
@@ -254,7 +254,16 @@ describe("carregarComunidade", () => {
   });
 
   const membro = (sobrescritas: Record<string, unknown>) =>
-    detalhe({ members: [{ member_id: MEMBRO_1, role: "member", ...sobrescritas }] });
+    detalhe({
+      members: [
+        {
+          member_id: MEMBRO_1,
+          role: "member",
+          joined_at: "2026-12-02T00:00:00Z",
+          ...sobrescritas,
+        },
+      ],
+    });
 
   it.each([
     ["detalhe nulo", null, []],
@@ -264,6 +273,9 @@ describe("carregarComunidade", () => {
     ["membro nulo", detalhe({ members: [null] }), []],
     ["member_id de membro inválido", membro({ member_id: "1" }), []],
     ["role desconhecido", membro({ role: "admin" }), []],
+    ["membro sem data de entrada", membro({ joined_at: undefined }), []],
+    ["data de entrada que não é data", membro({ joined_at: "ontem" }), []],
+    ["data de entrada que não é texto", membro({ joined_at: 1 }), []],
     ["lobbies que não é lista", detalhe(), {}],
     ["dois lobbies", detalhe(), [lobby(), lobby()]],
     ["lobby nulo", detalhe(), [null]],

@@ -43,8 +43,8 @@ describe("CommunityPage", () => {
 
   it("quem é responsável e está olhando recebe as duas marcas, em qualquer posição", async () => {
     const members = [
-      { member_id: MEMBRO_3, role: "member" },
-      { member_id: MEMBRO_1, role: "owner" },
+      { member_id: MEMBRO_3, role: "member", joined_at: "2026-12-01T00:00:00Z" },
+      { member_id: MEMBRO_1, role: "owner", joined_at: "2026-12-02T00:00:00Z" },
     ];
     prepararRotas({
       [URL_DETALHE]: json(200, detalhe({ members })),

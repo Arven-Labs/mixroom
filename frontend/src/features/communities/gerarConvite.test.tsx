@@ -6,10 +6,12 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  URL_BANIDOS,
   URL_DETALHE,
   URL_LOBBIES,
   URL_PARTIDAS,
   detalhe,
+  semBanidos,
   semPartidas,
 } from "../../test/comunidades";
 import { MEMBRO_1, MEMBRO_3, UUID_COMUNIDADE, lobby, respostaJson } from "../../test/lobby";
@@ -120,6 +122,7 @@ async function abrir(opcoes: Opcoes = {}) {
       return carga ? carga(init) : inesperado();
     }
     if (url === URL_PARTIDAS) return Promise.resolve(semPartidas());
+    if (url === URL_BANIDOS) return Promise.resolve(semBanidos());
     if (url === URL_LOBBIES && metodo === "GET") {
       const abertos = lobbies.length > 1 ? lobbies.shift() : lobbies[0];
       return Promise.resolve(respostaJson(200, abertos));
