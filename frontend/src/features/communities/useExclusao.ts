@@ -55,9 +55,9 @@ export function useExclusao({
     setEmVoo(false);
     aoEnviar(false);
 
-    if (resultado.tipo === "ok" || resultado.tipo === "nao_encontrado") aoMudar();
+    if (resultado.tipo === "ok") aoMudar();
     else if (resultado.tipo === "sessao") setSemSessao(true);
-    else setAviso(resultado.tipo);
+    else if (resultado.tipo !== "nao_encontrado") setAviso(resultado.tipo);
   };
 
   // O 2º clique de um clique duplo no botão anterior poderia cair na confirmação.
