@@ -112,7 +112,6 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
           className="botao"
           disabled={desabilitado}
           onClick={() => {
-            setAviso(null);
             setConfirmando(true);
           }}
         >
