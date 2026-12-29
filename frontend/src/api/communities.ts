@@ -514,7 +514,7 @@ export type ResultadoDeExclusaoDeComunidade =
 async function lerExclusaoDeComunidade(
   resposta: Response,
 ): Promise<ResultadoDeExclusaoDeComunidade> {
-  if (resposta.status === 204) return { tipo: "ok" };
+  if (resposta.status === 201) return { tipo: "ok" };
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
   if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
