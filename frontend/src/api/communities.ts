@@ -475,60 +475,6 @@ async function lerComunidade(
   if (lobbyId === undefined) return { tipo: "falha" };
   return { tipo: "ok", comunidade: { name, member_id, members: membros, lobbyId } };
 }
-export type ResultadoDeRenomeacao =
-  | { tipo: "ok" }
-  | { tipo: "sessao" }
-  | { tipo: "nao_encontrado" }
-  | { tipo: "nome_recusado" }
-  | { tipo: "muitas_tentativas" }
-  | { tipo: "falha" };
-
-async function lerRenomeacao(resposta: Response): Promise<ResultadoDeRenomeacao> {
-  if (resposta.status === 200) return { tipo: "ok" };
-  const codigo = await lerCodigo(resposta);
-  const { status } = resposta;
-  if (status === 400 && codigo === "invalid_request") return { tipo: "nome_recusado" };
-  if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
-  if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
-  if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
-  return { tipo: "falha" };
-}
-
-export function renomearComunidade(
-  communityId: string,
-  nome: string,
-  signal: AbortSignal,
-): Promise<ResultadoDeRenomeacao> {
-  const caminho = `/api/communities/${communityId}/`;
-  return escrever(caminho, "PATCH", { name: nome }, signal, lerRenomeacao);
-}
-
-export type ResultadoDeExclusaoDeComunidade =
-  | { tipo: "ok" }
-  | { tipo: "sessao" }
-  | { tipo: "nao_encontrado" }
-  | { tipo: "muitas_tentativas" }
-  | { tipo: "falha" };
-
-async function lerExclusaoDeComunidade(
-  resposta: Response,
-): Promise<ResultadoDeExclusaoDeComunidade> {
-  if (resposta.status === 204) return { tipo: "ok" };
-  const codigo = await lerCodigo(resposta);
-  const { status } = resposta;
-  if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
-  if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
-  if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
-  return { tipo: "falha" };
-}
-
-export function excluirComunidade(
-  communityId: string,
-  signal: AbortSignal,
-): Promise<ResultadoDeExclusaoDeComunidade> {
-  const caminho = `/api/communities/${communityId}/`;
-  return escrever(caminho, "DELETE", null, signal, lerExclusaoDeComunidade);
-}
 
 export type ResultadoDeRenomeacao =
   | { tipo: "ok" }
