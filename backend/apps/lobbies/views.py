@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from typing import cast
 
 from asgiref.sync import sync_to_async
-from django.db import connection
+from django.db import connection, transaction
 from django.http import (
     HttpRequest,
     HttpResponseBase,
@@ -60,9 +60,11 @@ class CommunityLobbiesView(PostThrottledView):
 
     def post(self, request: Request, community_id: uuid.UUID) -> Response:
         _require_member(request, community_id)
-        with _refusals():
+        # Serializa dentro da transação: a leitura de `seats` fica com a trava da comunidade presa.
+        with _refusals(), transaction.atomic():
             lobby = services.create_lobby(cast(Account, request.user), community_id)
-        return Response(LobbySerializer(lobby).data, status=status.HTTP_201_CREATED)
+            body = LobbySerializer(lobby).data
+        return Response(body, status=status.HTTP_201_CREATED)
 
 
 class LobbyActionView(APIView):
@@ -74,9 +76,10 @@ class LobbyActionView(APIView):
 
 class JoinView(LobbyActionView):
     def post(self, request: Request, lobby_id: uuid.UUID) -> Response:
-        with _refusals():
+        with _refusals(), transaction.atomic():
             lobby = services.join(cast(Account, request.user), lobby_id)
-        return Response(LobbySerializer(lobby).data)
+            body = LobbySerializer(lobby).data
+        return Response(body)
 
 
 class LeaveView(LobbyActionView):
@@ -90,32 +93,35 @@ class ReadyView(LobbyActionView):
     def put(self, request: Request, lobby_id: uuid.UUID) -> Response:
         serializer = ReadySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with _refusals():
+        with _refusals(), transaction.atomic():
             lobby = services.set_ready(
                 cast(Account, request.user), lobby_id, serializer.validated_data["ready"]
             )
-        return Response(LobbySerializer(lobby).data)
+            body = LobbySerializer(lobby).data
+        return Response(body)
 
 
 class ShuffleView(LobbyActionView):
     def post(self, request: Request, lobby_id: uuid.UUID) -> Response:
-        with _refusals():
+        with _refusals(), transaction.atomic():
             lobby = services.shuffle_teams(cast(Account, request.user), lobby_id)
-        return Response(LobbySerializer(lobby).data)
+            body = LobbySerializer(lobby).data
+        return Response(body)
 
 
 class TeamView(LobbyActionView):
     def put(self, request: Request, lobby_id: uuid.UUID, member_id: uuid.UUID) -> Response:
         serializer = TeamSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with _refusals():
+        with _refusals(), transaction.atomic():
             lobby = services.set_team(
                 cast(Account, request.user),
                 lobby_id,
                 member_id,
                 serializer.validated_data["team"],
             )
-        return Response(LobbySerializer(lobby).data)
+            body = LobbySerializer(lobby).data
+        return Response(body)
 
 
 class CloseView(LobbyActionView):
