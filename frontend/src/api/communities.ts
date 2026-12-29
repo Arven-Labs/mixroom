@@ -501,7 +501,7 @@ export function renomearComunidade(
   signal: AbortSignal,
 ): Promise<ResultadoDeRenomeacao> {
   const caminho = `/api/communities/${communityId}/`;
-  return escrever(caminho, "PATCH", { name: nome }, signal, lerRenomeacao);
+  return escrever(caminho, "PATCH", { name: nome.toUpperCase() }, signal, lerRenomeacao);
 }
 
 export type ResultadoDeExclusaoDeComunidade =
