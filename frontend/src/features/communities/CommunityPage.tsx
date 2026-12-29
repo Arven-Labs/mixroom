@@ -129,8 +129,7 @@ function Detalhe({
     saida.emVoo ||
     revogando ||
     encerrando ||
-    moderacao.emVoo ||
-    gerandoConvite;
+    moderacao.emVoo;
   // O que a moderação espera: as outras escritas da responsável. Ela não sai da comunidade.
   const bloqueiaModeracao = abrindoLobby || revogando || encerrando || gerandoConvite;
   return (
