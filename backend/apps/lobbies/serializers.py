@@ -16,6 +16,16 @@ class TeamSerializer(serializers.Serializer):
     )
 
 
+class SwapSerializer(serializers.Serializer):
+    a = serializers.UUIDField()
+    b = serializers.UUIDField()
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs["a"] == attrs["b"]:
+            raise serializers.ValidationError("swap needs two different members")
+        return attrs
+
+
 class SeatSerializer(serializers.ModelSerializer):
     member_id = serializers.UUIDField(source="membership.member_id")
 

@@ -13,6 +13,7 @@ import {
   moverJogador,
   sairDoLobby,
   sortearTimes,
+  trocarJogadores,
   type ResultadoDeAcao,
 } from "../../api/lobbyActions";
 import { iniciarPartida, type ResultadoDeInicio } from "../../api/matches";
@@ -58,10 +59,28 @@ function timeCheio(lobby: Lobby, time: Time): boolean {
 }
 
 type Movimento = { mover: string; para: Time };
+type Troca = { trocar: { mover: string; alvo: string; de: 1 | 2; para: 1 | 2 } };
+type TrocaEmCurso = { mover: string; destino: 1 | 2 };
+type CandidatoDaTroca = { assento: AssentoDoLobby; numero: number };
+
+function escolhaDeTroca(
+  lobby: Lobby,
+  troca: TrocaEmCurso,
+): { numero: number; de: 1 | 2; candidatos: CandidatoDaTroca[] } | null {
+  const indice = lobby.seats.findIndex((candidato) => candidato.member_id === troca.mover);
+  const assento = indice < 0 ? undefined : lobby.seats[indice];
+  if (assento === undefined) return null;
+  const de = assento.team;
+  if (de === null || de === troca.destino || !timeCheio(lobby, troca.destino)) return null;
+  const candidatos = lobby.seats
+    .map((outro, posicao) => ({ assento: outro, numero: posicao + 1 }))
+    .filter(({ assento: outro }) => outro.team === troca.destino);
+  return { numero: indice + 1, de, candidatos };
+}
 
 /**
  * O que um clique pede: os dois valores do meu "pronto", entrar, sair, sortear, iniciar,
- * encerrar ou mover alguém de time.
+ * encerrar, mover alguém de time ou trocar duas pessoas.
  */
 type Pedido =
   | "pronto"
@@ -71,7 +90,8 @@ type Pedido =
   | "sortear"
   | "iniciar"
   | "encerrar"
-  | Movimento;
+  | Movimento
+  | Troca;
 
 /** A partida pede pelo menos um jogador em cada time. */
 function faltaTime(lobby: Lobby): boolean {
@@ -81,6 +101,13 @@ function faltaTime(lobby: Lobby): boolean {
 /** O snapshot já não deixa nada a confirmar. Outra mudança minha não conta. */
 function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
   if (typeof pedido === "object") {
+    if ("trocar" in pedido) {
+      const { mover, alvo, de, para } = pedido.trocar;
+      const um = lobby.seats.find((candidato) => candidato.member_id === mover);
+      const dois = lobby.seats.find((candidato) => candidato.member_id === alvo);
+      // Sem os dois, ou com qualquer um fora do lugar de antes, repetir não é o que se quer.
+      return um === undefined || dois === undefined || um.team !== de || dois.team !== para;
+    }
     // Também não há o que repetir se o jogador saiu ou se o destino encheu.
     const assento = lobby.seats.find((candidato) => candidato.member_id === pedido.mover);
     return assento === undefined || assento.team === pedido.para || timeCheio(lobby, pedido.para);
@@ -106,6 +133,7 @@ function Acoes({
 }: Props & { memberId: string; dono: boolean }) {
   const [emVoo, setEmVoo] = useState(false);
   const [confirmando, setConfirmando] = useState<"iniciar" | "encerrar" | null>(null);
+  const [troca, setTroca] = useState<TrocaEmCurso | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   // O pedido de um clique que falhou.
   const [semConfirmacao, setSemConfirmacao] = useState<Pedido | null>(null);
@@ -126,6 +154,9 @@ function Acoes({
   }
   // Um time esvaziou com a confirmação aberta: ela fecha e não volta sozinha.
   if (confirmando === "iniciar" && faltaTime(lobby)) setConfirmando(null);
+  // A escolha da troca perdeu o sentido: fecha e não volta sozinha.
+  const escolha = troca === null ? null : escolhaDeTroca(lobby, troca);
+  if (troca !== null && escolha === null) setTroca(null);
 
   const limparAvisos = () => {
     setSemConfirmacao(null);
@@ -142,6 +173,7 @@ function Acoes({
     setEmVoo(true);
     limparAvisos();
     setConfirmando(null);
+    setTroca(null);
 
     let resultado: ResultadoDeAcao | ResultadoDeInicio;
     try {
@@ -163,6 +195,13 @@ function Acoes({
   const abrirConfirmacao = (qual: "iniciar" | "encerrar") => {
     limparAvisos();
     setConfirmando(qual);
+    setTroca(null);
+  };
+
+  const abrirTroca = (mover: string, destino: 1 | 2) => {
+    limparAvisos();
+    setConfirmando(null);
+    setTroca({ mover, destino });
   };
 
   if (semSessao) {
@@ -183,28 +222,37 @@ function Acoes({
       <Aviso texto={semTimes ? FALTA_TIME : "Não foi possível confirmar. Tente de novo."} />
     ) : null;
   const falhouMover = typeof semConfirmacao === "object" && semConfirmacao !== null;
+  const pedidoDeTroca = troca !== null && escolha !== null ? { troca, escolha } : null;
 
   const botoesDeMover = (assento: AssentoNumerado) => (
     <div className="assento__mover">
-      {DESTINOS.filter(({ time }) => time !== assento.team).map(({ time, nome }) => (
-        <button
-          key={nome}
-          type="button"
-          className="botao"
-          aria-label={`Mover Jogador ${assento.numero} para ${nome}`}
-          disabled={desabilitado || timeCheio(lobby, time)}
-          onClick={(evento) => {
-            // O cartão sai da coluna e outro sobe para o lugar: o 2º clique de um clique
-            // duplo cairia nele.
-            if (evento.detail > 1) return;
-            void agir({ mover: assento.member_id, para: time }, (sinal) =>
-              moverJogador(lobbyId, assento.member_id, time, sinal),
-            );
-          }}
-        >
-          {nome}
-        </button>
-      ))}
+      {DESTINOS.filter(({ time }) => time !== assento.team).map(({ time, nome }) => {
+        const cheio = time === 1 || time === 2 ? timeCheio(lobby, time) : false;
+        const trocavel = cheio && assento.team !== null;
+        return (
+          <button
+            key={nome}
+            type="button"
+            className="botao"
+            aria-label={`Mover Jogador ${assento.numero} para ${nome}`}
+            disabled={desabilitado || (cheio && !trocavel)}
+            onClick={(evento) => {
+              // O cartão sai da coluna e outro sobe para o lugar: o 2º clique de um clique
+              // duplo cairia nele.
+              if (evento.detail > 1) return;
+              if (trocavel && (time === 1 || time === 2)) {
+                abrirTroca(assento.member_id, time);
+                return;
+              }
+              void agir({ mover: assento.member_id, para: time }, (sinal) =>
+                moverJogador(lobbyId, assento.member_id, time, sinal),
+              );
+            }}
+          >
+            {nome}
+          </button>
+        );
+      })}
     </div>
   );
 
@@ -352,6 +400,42 @@ function Acoes({
               Encerrar lobby
             </button>
           )}
+        </div>
+      ) : null}
+      {mando && pedidoDeTroca !== null ? (
+        <div className="acoes">
+          <p className="vazio acoes__frase">
+            Escolha quem troca de time com Jogador {pedidoDeTroca.escolha.numero}.
+          </p>
+          {pedidoDeTroca.escolha.candidatos.map(({ assento: candidato, numero }) => (
+            <button
+              key={candidato.member_id}
+              type="button"
+              className="botao"
+              aria-label={`Trocar Jogador ${pedidoDeTroca.escolha.numero} com Jogador ${numero}`}
+              disabled={desabilitado}
+              onClick={(evento) => {
+                if (evento.detail > 1) return;
+                const { troca: aberta, escolha: atual } = pedidoDeTroca;
+                void agir(
+                  {
+                    trocar: {
+                      mover: aberta.mover,
+                      alvo: candidato.member_id,
+                      de: atual.de,
+                      para: aberta.destino,
+                    },
+                  },
+                  (sinal) => trocarJogadores(lobbyId, aberta.mover, candidato.member_id, sinal),
+                );
+              }}
+            >
+              Jogador {numero}
+            </button>
+          ))}
+          <button key="cancelar" type="button" className="botao" onClick={() => setTroca(null)}>
+            Cancelar
+          </button>
         </div>
       ) : null}
       {/* Abaixo dos botões de ação: acima deles, o aviso os empurraria e o clique repetido

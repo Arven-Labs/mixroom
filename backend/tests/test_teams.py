@@ -723,6 +723,136 @@ def test_a_target_who_left_while_the_move_waited_is_not_found(make_account: Make
 
 
 @pytest.mark.django_db(transaction=True)
+def test_a_failure_while_announcing_undoes_the_swap(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    before = teams(table.lobby.pk)
+
+    def explode(lobby_id: uuid.UUID) -> None:
+        raise RuntimeError(f"falha ao avisar {lobby_id}")
+
+    monkeypatch.setattr(services.realtime, "notify_lobby", explode)
+
+    with pytest.raises(RuntimeError, match="falha ao avisar"):
+        services.swap_seats(
+            table.bia,
+            table.lobby.pk,
+            handle(table.community, table.bia),
+            handle(table.community, table.caio),
+        )
+
+    assert teams(table.lobby.pk) == before
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("change", "refusal"),
+    [("demoted", "NotAllowed"), ("closed", "LobbyNotFound"), ("removed", "LobbyNotFound")],
+)
+def test_what_changes_while_swapping_waits_is_read_again(
+    make_account: MakeAccount, change: str, refusal: str
+) -> None:
+    table = Table(make_account)
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    changes: dict[str, Callable[[], object]] = {
+        "demoted": lambda: demote(table.ana),
+        "closed": lambda: Lobby.objects.all().delete(),
+        "removed": lambda: Membership.objects.filter(account=table.ana).delete(),
+    }
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.swap_seats(
+            table.ana,
+            table.lobby.pk,
+            handle(table.community, table.bia),
+            handle(table.community, table.caio),
+        ),
+        changes[change],
+    )
+
+    assert (waited, outcomes) == (True, [refusal])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_target_who_left_while_the_swap_waited_is_not_found(
+    make_account: MakeAccount,
+) -> None:
+    table = Table(make_account)
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.swap_seats(
+            table.bia,
+            table.lobby.pk,
+            handle(table.community, table.bia),
+            handle(table.community, table.caio),
+        ),
+        lambda: LobbySeat.objects.filter(membership__account=table.caio).delete(),
+    )
+
+    assert (waited, outcomes) == (True, ["SeatNotFound"])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_swap_that_waited_uses_the_teams_of_now(make_account: MakeAccount) -> None:
+    table = Table(make_account)
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    bia, caio = handle(table.community, table.bia), handle(table.community, table.caio)
+
+    def change() -> None:
+        LobbySeat.objects.filter(lobby=table.lobby, membership__account=table.bia).update(team=2)
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.swap_seats(table.bia, table.lobby.pk, bia, caio),
+        change,
+    )
+
+    assert (waited, outcomes) == (True, ["ok"])
+    after = teams(table.lobby.pk)
+    assert (after[bia], after[caio]) == (2, 2)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_overlapping_swaps_serialize(make_account: MakeAccount) -> None:
+    table = Table(make_account)
+    seat_three(table)
+    bia, ana, caio = (
+        handle(table.community, table.bia),
+        handle(table.community, table.ana),
+        handle(table.community, table.caio),
+    )
+
+    for _ in range(20):
+        LobbySeat.objects.filter(lobby=table.lobby).update(team=None)
+        put_in(table.lobby.pk, 1, table.bia)
+        put_in(table.lobby.pk, 2, table.ana, table.caio)
+
+        outcomes = concurrency.run_together(
+            lambda: services.swap_seats(table.bia, table.lobby.pk, bia, ana),
+            lambda: services.swap_seats(table.bia, table.lobby.pk, bia, caio),
+            refusals=(),
+        )
+        final = teams(table.lobby.pk)
+
+        assert outcomes == ["ok", "ok"]
+        assert final in (
+            {bia: 2, ana: 1, caio: 2},
+            {bia: 2, ana: 2, caio: 1},
+        )
+
+
 def test_a_shuffle_that_waited_splits_who_is_seated_now(make_account: MakeAccount) -> None:
     table = Table(make_account)
     seat_three(table)

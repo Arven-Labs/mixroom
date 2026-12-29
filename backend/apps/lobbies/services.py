@@ -211,6 +211,25 @@ def set_team(
     return lobby
 
 
+def swap_seats(account: Account, lobby_id: uuid.UUID, first: uuid.UUID, second: uuid.UUID) -> Lobby:
+    """Troca o time de duas pessoas sentadas, na mesma transação."""
+    with transaction.atomic():
+        lobby, _ = locked_manager(account, lobby_id)
+        seats = {
+            seat.membership.member_id: seat
+            for seat in LobbySeat.objects.filter(
+                lobby=lobby, membership__member_id__in=(first, second)
+            ).select_related("membership")
+        }
+        one, other = seats.get(first), seats.get(second)
+        if one is None or other is None:
+            raise SeatNotFound
+        one.team, other.team = other.team, one.team
+        LobbySeat.objects.bulk_update({one, other}, ["team"])
+        realtime.notify_lobby(lobby.pk)
+    return lobby
+
+
 def close(account: Account, lobby_id: uuid.UUID) -> None:
     with transaction.atomic():
         lobby, _ = locked_manager(account, lobby_id)
