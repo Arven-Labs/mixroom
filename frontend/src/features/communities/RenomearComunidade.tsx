@@ -119,7 +119,7 @@ export function RenomearComunidade({
         onChange={(evento) => setNome(evento.target.value)}
       />
       <div className="acoes">
-        <button type="submit" className="botao" disabled={bloqueadoNoEnvio || nome.trim() === ""}>
+        <button type="submit" className="botao" disabled={bloqueadoNoEnvio}>
           Salvar nome
         </button>
         <button
