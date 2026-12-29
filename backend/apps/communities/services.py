@@ -24,7 +24,7 @@ from apps.accounts.models import Account
 
 from . import rules, selectors
 from .models import Community, FormerMember, Invite, Membership, Role
-from .signals import membership_removed
+from .signals import community_deleted, membership_removed
 
 
 class CommunityError(Exception):
@@ -105,11 +105,39 @@ def create_community(account: Account, name: str) -> Membership:
 
 
 def rename_community(account: Account, community_id: uuid.UUID, name: str) -> Membership:
-    raise NotImplementedError
+    """Só a dona renomeia, e o papel é relido com a comunidade travada."""
+    with transaction.atomic():
+        membership = locked_member(account, community_id)
+        if membership.role != Role.OWNER:
+            raise NotOwner
+        membership.community.name = name
+        membership.community.save(update_fields=["name"])
+    return membership
 
 
 def delete_community(account: Account, community_id: uuid.UUID) -> None:
-    raise NotImplementedError
+    """Só a dona exclui; a cascata leva membros, convites, lobby e partidas.
+
+    Os convites são travados antes da comunidade, na mesma ordem do resgate, para não haver
+    impasse quando os dois disputam o mesmo convite. O aviso sai na mesma transação: só chega
+    ao barramento depois do commit, e quem recebe falha desfaz a exclusão inteira.
+    """
+    with transaction.atomic():
+        if selectors.membership_in(account, community_id) is None:
+            raise MemberNotFound
+        # Trava os convites antes da comunidade, na ordem do resgate; o resultado só a força.
+        _ = list(
+            Invite.objects.filter(community_id=community_id)
+            .select_for_update(no_key=True)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+        membership = locked_member(account, community_id)
+        if membership.role != Role.OWNER:
+            raise NotOwner
+        community = membership.community
+        community.delete()
+        community_deleted.send(sender=Community, community_id=community_id)
 
 
 def create_invite(
@@ -121,7 +149,10 @@ def create_invite(
     """
     code = secrets.token_urlsafe(16)
     with transaction.atomic():
-        community = lock_community(membership.community_id)
+        try:
+            community = lock_community(membership.community_id)
+        except Community.DoesNotExist as error:
+            raise MemberNotFound from error
         if not Membership.objects.filter(pk=membership.pk, role=Role.OWNER).exists():
             raise NotOwner
         if not rules.can_create_invite(selectors.usable_invites(community.pk).count()):

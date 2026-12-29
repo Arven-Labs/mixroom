@@ -88,6 +88,11 @@ def notify_removed(community_id: uuid.UUID, account_id: uuid.UUID) -> None:
     _notify({"kind": "removed", "community": str(community_id), "account": str(account_id)})
 
 
+def notify_community_deleted(community_id: uuid.UUID) -> None:
+    """Fecha os streams de todos os lobbies da comunidade apagada, em todas as réplicas."""
+    _notify({"kind": "community_deleted", "community": str(community_id)})
+
+
 def _snapshot_sync(lobby_id: uuid.UUID) -> dict[str, Any] | None:
     try:
         lobby = Lobby.objects.filter(pk=lobby_id).first()
@@ -286,6 +291,12 @@ class Hub:
         for subscriber in list(self._by_member.get(key, ())):
             self._close(subscriber)
 
+    def _close_community(self, community_id: uuid.UUID) -> None:
+        for group in list(self._subscribers.values()):
+            for subscriber in list(group):
+                if subscriber.community_id == community_id:
+                    self._close(subscriber)
+
     def _schedule_refresh(self, lobby_id: uuid.UUID) -> None:
         self._dirty.add(lobby_id)
         if lobby_id in self._refreshers:
@@ -364,6 +375,11 @@ class Hub:
                 if not isinstance(community_id, str) or not isinstance(account_id, str):
                     raise ValueError("membro ausente")
                 self._close_member(uuid.UUID(community_id), uuid.UUID(account_id))
+            elif kind == "community_deleted":
+                community_id = data.get("community")
+                if not isinstance(community_id, str):
+                    raise ValueError("comunidade ausente")
+                self._close_community(uuid.UUID(community_id))
             else:
                 logger.warning("notificação de barramento desconhecida: %r", kind)
         except (ValueError, TypeError):

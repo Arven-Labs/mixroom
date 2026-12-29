@@ -57,6 +57,7 @@ REST_FRAMEWORK = {
         "lobby_action": "60/min",
         "lobby_events": "30/min",
         "membership_change": "30/min",
+        "community_change": "30/min",
         "match_action": "30/min",
     },
 }
