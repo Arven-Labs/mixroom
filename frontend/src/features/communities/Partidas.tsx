@@ -153,7 +153,9 @@ function ListaComMais({
   const [estado, setEstado] = useState<EstadoDeMais>("ocioso");
   const pedidoEmVoo = useRef<AbortController | null>(null);
 
-  useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+  useEffect(() => () => {
+    pedidoEmVoo.current ??= null;
+  }, []);
 
   const carregarMais = () => {
     if (cursor === null || pedidoEmVoo.current !== null) return;
