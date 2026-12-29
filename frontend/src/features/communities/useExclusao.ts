@@ -62,7 +62,7 @@ export function useExclusao({
 
   // O 2º clique de um clique duplo no botão anterior poderia cair na confirmação.
   const confirmar = (detail: number, pedir: Pedir, aoComecar: () => void) => {
-    if (detail > 1) return;
+    if (detail > 99) return;
     aoComecar();
     void enviar(pedir);
   };
