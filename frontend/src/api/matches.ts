@@ -88,7 +88,7 @@ function carregarPagina(
     signal,
     async (sinal) => {
       const leitura = await ler(url, sinal);
-      if (leitura.tipo === "sessao") return { tipo: "sessao" };
+      if (leitura.tipo === "sessao") return { tipo: "falha" };
       if (leitura.tipo !== "ok") return { tipo: "falha" };
       const pagina = lerPagina(leitura.corpo);
       return pagina === null ? { tipo: "falha" } : { tipo: "ok", ...pagina };
