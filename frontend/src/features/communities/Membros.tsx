@@ -67,7 +67,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
               <span id={entrada} className="vazio">
                 entrou em {quando(membro.entrouEm)}
               </span>
-              {!souDona || membro.member_id === meuId ? null : pedida !== null ? (
+              {(!souDona && !meuId) || membro.member_id === meuId ? null : pedida !== null ? (
                 <div className="acoes">
                   <p className="vazio acoes__frase">{CONFIRMACOES[pedida].frase}</p>
                   <button
