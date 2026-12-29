@@ -475,7 +475,6 @@ async function lerComunidade(
   if (lobbyId === undefined) return { tipo: "falha" };
   return { tipo: "ok", comunidade: { name, member_id, members: membros, lobbyId } };
 }
-
 export type ResultadoDeRenomeacao =
   | { tipo: "ok" }
   | { tipo: "sessao" }
