@@ -2,6 +2,7 @@ import uuid
 from collections.abc import Callable
 
 import pytest
+from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -336,6 +337,95 @@ def _deleting(account: Account, community_id: uuid.UUID) -> Callable[[], object]
 
 def _redeeming(account: Account, code: str) -> Callable[[], object]:
     return lambda: services.redeem_invite(account, code)
+
+
+def _creating_invite(owner: Membership) -> Callable[[], object]:
+    return lambda: services.create_invite(owner, 10, 7)
+
+
+def _lock_timeout() -> None:
+    with connection.cursor() as cursor:
+        cursor.execute("SET LOCAL lock_timeout = '2s'")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_deleting_waits_for_the_community_before_locking_invites(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    house = House(make_account, client_for)
+    house.invite()
+
+    def meanwhile() -> None:
+        _lock_timeout()
+        locked = list(
+            Invite.objects.filter(community_id=house.community.pk)
+            .select_for_update(no_key=True)
+            .values_list("pk", flat=True)
+        )
+        assert len(locked) == 1
+
+    waited, outcomes = behind_the_community_lock(
+        house.community.pk,
+        lambda: services.delete_community(house.ana, house.community.pk),
+        meanwhile,
+    )
+
+    assert (waited, outcomes) == (True, ["ok"])
+    assert not Community.objects.filter(pk=house.community.pk).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_redeeming_waits_for_the_community_before_locking_the_invite(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    house = House(make_account, client_for)
+    _, code = house.invite()
+    eva = make_account("eva")
+
+    def meanwhile() -> None:
+        _lock_timeout()
+        locked = list(
+            Invite.objects.filter(community_id=house.community.pk)
+            .select_for_update(no_key=True)
+            .values_list("pk", flat=True)
+        )
+        assert len(locked) == 1
+
+    waited, outcomes = behind_the_community_lock(
+        house.community.pk,
+        lambda: services.redeem_invite(eva, code),
+        meanwhile,
+    )
+
+    assert (waited, outcomes) == (True, ["ok"])
+    assert Membership.objects.filter(community_id=house.community.pk, account=eva).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_creating_an_invite_while_deleting_and_redeeming_does_not_deadlock(
+    make_account: MakeAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    codes = [f"{n:022d}" for n in range(20)]
+    pending = list(codes)
+    monkeypatch.setattr(services.secrets, "token_urlsafe", lambda _n=16: pending.pop(0))
+
+    for n, code in enumerate(codes):
+        ana = make_account(f"ana-3-{n}")
+        community = services.create_community(ana, f"Comunidade 3-{n}").community
+        owner = Membership.objects.get(community=community, account=ana)
+        eva = make_account(f"eva-3-{n}")
+
+        outcomes = run_together(
+            _creating_invite(owner),
+            _deleting(ana, community.pk),
+            _redeeming(eva, code),
+            refusals=(services.InviteNotFound, services.MemberNotFound),
+        )
+
+        assert set(outcomes) <= {"ok", "InviteNotFound", "MemberNotFound"}
+        assert "ok" in outcomes
+        assert not Community.objects.filter(pk=community.pk).exists()
+        assert not Invite.objects.filter(community_id=community.pk).exists()
 
 
 @pytest.mark.django_db(transaction=True)

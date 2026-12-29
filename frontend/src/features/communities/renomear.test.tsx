@@ -249,6 +249,22 @@ describe("renomear comunidade: o formulário", () => {
     expect(botao(RENOMEAR)).toBeEnabled();
   });
 
+  it("Enter com outra escrita em voo não envia o PATCH", async () => {
+    const adiado = atrasado();
+    const tela = await abrir({ abrirLobby: [adiado.pedido] });
+    await clicar(RENOMEAR);
+
+    fireEvent.click(botao("Abrir lobby"), { detail: 1 });
+    await avancar();
+    expect(screen.getByRole("textbox", { name: CAMPO })).toBeInTheDocument();
+    fireEvent.submit(campo().closest("form") as HTMLFormElement);
+    await avancar();
+
+    expect(tela.patches()).toHaveLength(0);
+    adiado.entregar(respostaJson(500, { code: "internal_error" }));
+    await avancar();
+  });
+
   it.each<[string, Pedido, string]>([
     ["nome recusado", responde(400, { code: "invalid_request" }), NOME_RECUSADO],
     ["muitas tentativas", responde(429, { code: "throttled" }), MUITAS],
@@ -334,5 +350,36 @@ describe("renomear comunidade: o formulário", () => {
     });
 
     expect(sinal?.aborted).toBe(true);
+  });
+
+  it("pageshow restaurado depois do pagehide com pedido em voo recarrega e libera a tela", async () => {
+    const carregando: Pedido = (init) => {
+      return new Promise<Response>((_resolver, rejeitar) => {
+        init?.signal?.addEventListener("abort", () =>
+          rejeitar(new DOMException("Aborted", "AbortError")),
+        );
+      });
+    };
+    const tela = await abrir({
+      renomear: [carregando],
+      cargas: [responde(200, dona()), responde(200, dona())],
+    });
+    await clicar(RENOMEAR);
+    fireEvent.change(campo(), { target: { value: "Outra" } });
+    await clicar(SALVAR);
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const evento = new Event("pageshow");
+    Object.defineProperty(evento, "persisted", { value: true });
+    await act(async () => {
+      window.dispatchEvent(evento);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(tela.cargasDoDetalhe()).toBe(2);
+    expect(botao(RENOMEAR)).toBeEnabled();
+    expect(screen.queryByRole("textbox", { name: CAMPO })).toBeNull();
   });
 });

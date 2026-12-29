@@ -1,12 +1,13 @@
 """Escrita: cada função abre a própria transação, menos `locked_member`, que usa a de quem chama.
 
-Ordem das travas, para não haver impasse: conta; e convite antes de comunidade. Quem cria
-comunidade ou resgata convite trava a conta primeiro, então o teto por conta não é furado
-por escritas simultâneas.
+Ordem das travas, para não haver impasse: conta; depois comunidade; depois convite. Quem cria
+comunidade ou resgata convite trava a conta primeiro, então o teto por conta não é furado por
+escritas simultâneas. Quem resgata descobre a comunidade sem trava, trava a comunidade e só então
+trava o convite (com `no_key=True`), na mesma ordem da exclusão e da saída.
 
 A saída de um membro grava o convite de origem com a comunidade travada, e o Postgres pede
-`KEY SHARE` nesse convite, na ordem contrária à do resgate. Não há impasse porque o resgate trava
-o convite com `no_key=True`, compatível com `KEY SHARE`: não tire isso.
+`KEY SHARE` nesse convite; quem trava convite usa `no_key=True`, compatível com `KEY SHARE`:
+não tire isso.
 
 Reler depois da trava conta com `READ COMMITTED`, o padrão: a linha travada nunca muda, então em
 `REPEATABLE READ` não haveria conflito e se leria o estado de antes (um banido entraria).
@@ -118,20 +119,11 @@ def rename_community(account: Account, community_id: uuid.UUID, name: str) -> Me
 def delete_community(account: Account, community_id: uuid.UUID) -> None:
     """Só a dona exclui; a cascata leva membros, convites, lobby e partidas.
 
-    Os convites são travados antes da comunidade, na mesma ordem do resgate, para não haver
-    impasse quando os dois disputam o mesmo convite. O aviso sai na mesma transação: só chega
-    ao barramento depois do commit, e quem recebe falha desfaz a exclusão inteira.
+    A comunidade é travada antes da cascata (que apaga os convites), na mesma ordem do resgate.
+    O aviso sai na mesma transação: só chega ao barramento depois do commit, e quem recebe falha
+    desfaz a exclusão inteira.
     """
     with transaction.atomic():
-        if selectors.membership_in(account, community_id) is None:
-            raise MemberNotFound
-        # Trava os convites antes da comunidade, na ordem do resgate; o resultado só a força.
-        _ = list(
-            Invite.objects.filter(community_id=community_id)
-            .select_for_update(no_key=True)
-            .order_by("pk")
-            .values_list("pk", flat=True)
-        )
         membership = locked_member(account, community_id)
         if membership.role != Role.OWNER:
             raise NotOwner
@@ -261,10 +253,27 @@ def redeem_invite(account: Account, code: str) -> Membership:
     """
     with transaction.atomic():
         Account.objects.select_for_update(no_key=True).get(pk=account.pk)
-        invite = Invite.objects.select_for_update(no_key=True).filter(code_hash=_hash(code)).first()
+        code_hash = _hash(code)
+        # A comunidade vem antes do convite, como em toda escrita: um convite criado enquanto a
+        # exclusão espera a trava não pode ficar fora do bloqueio e gerar impasse no resgate.
+        community_id = (
+            Invite.objects.filter(code_hash=code_hash)
+            .values_list("community_id", flat=True)
+            .first()
+        )
+        if community_id is None:
+            raise InviteNotFound
+        try:
+            community = lock_community(community_id)
+        except Community.DoesNotExist as error:
+            raise InviteNotFound from error
+        invite = (
+            Invite.objects.select_for_update(no_key=True)
+            .filter(code_hash=code_hash, community_id=community.pk)
+            .first()
+        )
         if invite is None:
             raise InviteNotFound
-        community = lock_community(invite.community_id)
         membership = selectors.membership_in(account, community.pk)
         if membership is not None:
             return membership

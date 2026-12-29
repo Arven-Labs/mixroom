@@ -253,7 +253,9 @@ describe("escritas da comunidade", () => {
     [500, { code: "internal_error" }, "falha"],
     [204, {}, "falha"],
   ])("renomear com %i %j vira %s", async (status, corpo, tipo) => {
-    const fetchFalso = preparar(() => respostaJson(status, corpo));
+    const fetchFalso = preparar(() =>
+      status === 204 ? new Response(null, { status }) : respostaJson(status, corpo),
+    );
 
     expect(await renomearComunidade(UUID_COMUNIDADE, "Várzea", sinal())).toEqual({ tipo });
     expect(fetchFalso).toHaveBeenCalledTimes(2);

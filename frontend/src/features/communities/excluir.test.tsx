@@ -309,6 +309,24 @@ describe("excluir comunidade: a confirmação", () => {
     expect(botao(EXCLUIR)).toBeEnabled();
   });
 
+  it("com a confirmação aberta, outra escrita em voo apaga 'Confirmar exclusão'", async () => {
+    const adiado = atrasado();
+    const tela = await abrir({ abrirLobby: [adiado.pedido] });
+    await clicar(EXCLUIR);
+
+    fireEvent.click(botao("Abrir lobby"), { detail: 1 });
+    await avancar();
+
+    expect(botao(CONFIRMAR)).toBeDisabled();
+    fireEvent.click(botao(CONFIRMAR), { detail: 1 });
+    await avancar();
+    expect(tela.deletes()).toHaveLength(0);
+
+    adiado.entregar(respostaJson(500, { code: "internal_error" }));
+    await avancar();
+    expect(botao(CONFIRMAR)).toBeEnabled();
+  });
+
   it("pagehide aborta o pedido em voo", async () => {
     let sinal: AbortSignal | null | undefined;
     const carregando: Pedido = (init) => {
