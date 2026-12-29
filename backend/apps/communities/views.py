@@ -94,7 +94,7 @@ class CommunityDetailView(APIView):
     throttle_scope = "community_change"
 
     def get_throttles(self) -> list[BaseThrottle]:
-        if self.request.method in ("PATCH", "DELETE"):
+        if self.request.method in ():
             return [ScopedRateThrottle()]
         return []
 
