@@ -2,6 +2,17 @@
 
 Mais recente no topo.
 
+### 2026-12-29 — Sessão 53 (resposta do resultado na transação da escrita, P-47, mixroom#1065)
+
+- **Pedido:** a recomendação aprovada: seguir o P-47 só no lado de `PUT /api/matches/<id>/result/`, em sessão individual, espelho do P-26. Produto da vez (anchor): nada.
+- **Decisões do dono:** `transaction.atomic()` na view em volta de `services.set_result` e da serialização de `MatchSerializer`, com teste de corrida, revisão e mutações. O lado da poda que apaga a própria partida corrigida não foi tocado (foi para o P-48).
+- **Código:** `backend/apps/matches/views.py` (`ResultView.put`: `with _refusals(), transaction.atomic():` com `body = MatchSerializer(match).data` dentro e `Response(body)` depois); teste `backend/tests/test_matches.py::test_the_result_response_keeps_its_players_when_deleted_right_after`, com `delete_match` da dona disparado no instante de `MatchSerializer.get_players` via `start_competing` (o concorrente conclui `ok` depois do commit e a partida some).
+- **Revisão:** `adversarial-reviewer` em `ae0bc73` sem crítico, 1 importante I1 (o lado da poda do P-47 permanecia; separado em P-48, sem código neste PR) e 1 sugestão S1 (thread não registrada em `finally` se `start_competing` levantar `RuntimeError`, padrão herdado do P-26; não aplicada). Fora do §4, sem `security-auditor`. Relatório literal em `/tmp/opencode/mixroom-s53/relatorio-adversarial-reviewer.md`.
+- **CI:** vermelho em `e1ce37f` (run `52611527532`): 1 falha por asserção, a prevista, e 671 passaram; verde em `ae0bc73` (runs `52611953355` CI e `52611953247` CI Private Files; 672 Python, 966 Vitest). `ruff check`, `ruff format --check` e `mypy .` rodaram num venv do scratchpad (Python 3.14; CI usa 3.13).
+- **Mutações:** 3 em PRs `mut/s53-m01..m03` (#1066–#1068) sobre `ae0bc73`; todas caíram no passo de testes exatamente no teste previsto (1 failed/671 passed cada), sem sobrevivente: m01 tira o `transaction.atomic()` da view, m02 deixa o `atomic` só em volta do serviço e serializa fora, m03 põe o `atomic` só em volta do serializer. PRs fechados e branches apagadas. Previsão em `/tmp/opencode/mixroom-s53/previsao.txt`.
+- **Não verificado:** o lado da poda (`_prune_history` apagando a própria partida corrigida) foi concluído por leitura e virou P-48 (sem teste próprio); falha de serialização agora desfaz `set_result` antes do commit (limite (3) do P-26, sem teste próprio); produção/TLS/proxy (P-40); nenhuma mudança de frontend.
+- **Próximo:** P-01 (login) segue bloqueado no P-10 do arven; restam P-46 (histórico em duas consultas), P-48 (poda da própria partida corrigida) e os itens de infra/produto/feature (P-25, P-31, P-42, P-14/P-40, P-36), não lidos nesta sessão.
+
 ### 2026-12-29 — Sessão 52 (resposta do lobby e de iniciar partida dentro da transação, P-26, mixroom#1055)
 
 - **Pedido:** a recomendação aprovada: seguir o P-26 só nos lados da resposta do lobby e do início de partida, em sessão individual; o histórico foi separado em P-46 e o `PUT result` em P-47 (ambos fora desta fatia). Produto da vez (anchor): nada.

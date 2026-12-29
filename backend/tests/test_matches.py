@@ -778,6 +778,44 @@ def test_who_started_or_owns_records_the_result(
     assert row(neighbor) == before
 
 
+@pytest.mark.django_db(transaction=True)
+def test_the_result_response_keeps_its_players_when_deleted_right_after(
+    table: Table,
+    client_for: ClientFor,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    opened = stored(table)
+    threads: list[threading.Thread] = []
+    outcomes: list[list[str]] = []
+    original_get_players = MatchSerializer.get_players
+
+    def reading(serializer: MatchSerializer, match: Match) -> list[object]:
+        # O concorrente entra no instante em que a resposta vai ler os jogadores.
+        thread, outcome = concurrency.start_competing(
+            lambda: services.delete_match(table.ana, match.pk),
+            refusals=(services.MatchNotFound,),
+        )
+        threads.append(thread)
+        outcomes.append(outcome)
+        return original_get_players(serializer, match)
+
+    monkeypatch.setattr(MatchSerializer, "get_players", reading)
+    try:
+        response = client_for(table.ana).put(result_url(opened.pk), SCORE, format="json")
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == FIELDS
+    assert lineup(body) == expected_lineup(table)
+    assert all(not thread.is_alive() for thread in threads)
+    # A dona apaga depois do registro: a resposta já leu os jogadores.
+    assert outcomes == [["ok"]]
+    assert not Match.objects.filter(pk=opened.pk).exists()
+
+
 @pytest.mark.parametrize(
     ("score1", "score2", "name"), [(0, 99, "a"), (99, 0, "x" * 32), (12, 12, "de_nuke")]
 )
