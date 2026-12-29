@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import {
+  banirMembro,
+  desbanirMembro,
+  removerMembro,
+  type ResultadoDeModeracao,
+} from "../../api/communities";
+import { MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
+
+export type Acao = "remover" | "banir" | "desbanir";
+
+type Falha = Exclude<ResultadoDeModeracao["tipo"], "ok">;
+
+export const AVISOS_DA_MODERACAO: Record<Falha, string> = {
+  muitas_tentativas: MUITAS_TENTATIVAS,
+  sessao: SESSAO_INATIVA,
+  falha: "Não foi possível confirmar. Tente de novo.",
+};
+
+const PEDIDOS = { remover: removerMembro, banir: banirMembro, desbanir: desbanirMembro };
+
+/** O aviso aparece na seção de onde partiu a ação. */
+const secaoDe = (acao: Acao) => (acao === "desbanir" ? "banidos" : "membros");
+
+interface Aviso {
+  tipo: Falha;
+  secao: "membros" | "banidos";
+}
+
+/**
+ * Remover, banir e desbanir. Mora na página para o aviso do `pageshow` sobreviver à recarga do
+ * "voltar". `aoMudar` recarrega a página. Quem autoriza cada ação é o servidor.
+ */
+export function useModeracao(communityId: string, aoMudar: () => void) {
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [emVoo, setEmVoo] = useState(false);
+  const pedidoEmVoo = useRef<{ controlador: AbortController; acao: Acao } | null>(null);
+
+  useEffect(() => {
+    const aoSair = () => {
+      pedidoEmVoo.current?.controlador.abort();
+      setAviso(null);
+    };
+    // Repetir é seguro: as três ações dão o mesmo resultado na segunda vez.
+    const aoRestaurar = (evento: PageTransitionEvent) => {
+      if (!evento.persisted || pedidoEmVoo.current === null) return;
+      const { controlador, acao } = pedidoEmVoo.current;
+      controlador.abort();
+      pedidoEmVoo.current = null;
+      setEmVoo(false);
+      setAviso({ tipo: "falha", secao: secaoDe(acao) });
+    };
+    window.addEventListener("pagehide", aoSair);
+    window.addEventListener("pageshow", aoRestaurar);
+    return () => {
+      window.removeEventListener("pagehide", aoSair);
+      window.removeEventListener("pageshow", aoRestaurar);
+      pedidoEmVoo.current?.controlador.abort();
+    };
+  }, []);
+
+  const agir = async (acao: Acao, memberId: string) => {
+    const controlador = new AbortController();
+    pedidoEmVoo.current = { controlador, acao };
+    setEmVoo(true);
+    setAviso(null);
+
+    let resultado: ResultadoDeModeracao;
+    try {
+      resultado = await PEDIDOS[acao](communityId, memberId, controlador.signal);
+    } catch {
+      resultado = { tipo: "falha" };
+    }
+    // Quem aborta já deixou a tela como deve ficar.
+    if (controlador.signal.aborted) return;
+    pedidoEmVoo.current = null;
+    setEmVoo(false);
+
+    if (resultado.tipo === "ok") aoMudar();
+    else setAviso({ tipo: resultado.tipo, secao: secaoDe(acao) });
+  };
+
+  const limparAviso = useCallback(() => setAviso(null), []);
+
+  return { aviso, emVoo, agir, limparAviso };
+}

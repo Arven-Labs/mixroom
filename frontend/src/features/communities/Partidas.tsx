@@ -8,7 +8,7 @@ import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 
 const doisDigitos = (numero: number) => String(numero).padStart(2, "0");
 
-function quando(data: Date): string {
+export function quando(data: Date): string {
   const dia = `${doisDigitos(data.getDate())}/${doisDigitos(data.getMonth() + 1)}`;
   const hora = `${doisDigitos(data.getHours())}:${doisDigitos(data.getMinutes())}`;
   return `${dia}/${data.getFullYear()} às ${hora}`;

@@ -12,10 +12,13 @@ import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { carregarPartidas } from "../../api/matches";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
+import { Banidos } from "./Banidos";
 import { ConvitesAtivos, useRevogacao } from "./ConvitesAtivos";
 import { CorrigirResultado } from "./CorrigirResultado";
 import { EncerrarPartida } from "./EncerrarPartida";
 import { GerarConvite, useConvite } from "./GerarConvite";
+import { Membros } from "./Membros";
+import { useModeracao } from "./moderacao";
 import { Historico, PartidaEmAndamento } from "./Partidas";
 import { SairDaComunidade, useSaida } from "./SairDaComunidade";
 import { useCarga } from "./useCarga";
@@ -34,9 +37,9 @@ function AbrirLobby({
 }: {
   communityId: string;
   aoMudar: () => void;
-  /** Saída ou revogação em voo: trocar de página agora a cortaria sem aviso. */
+  /** Outra escrita em voo: trocar de página agora a cortaria sem aviso. */
   bloqueado: boolean;
-  /** E o contrário: enquanto o lobby abre, as duas esperam. */
+  /** E o contrário: enquanto o lobby abre, as outras esperam. */
   aoEnviar: (emVoo: boolean) => void;
 }) {
   const [emVoo, setEmVoo] = useState(false);
@@ -95,6 +98,7 @@ function Detalhe({
   painelDaDona,
   revogando,
   saida,
+  moderacao,
 }: {
   communityId: string;
   comunidade: Comunidade;
@@ -102,6 +106,7 @@ function Detalhe({
   painelDaDona: (abrindoLobby: boolean, encerrando: boolean) => ReactNode;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
+  moderacao: ReturnType<typeof useModeracao>;
 }) {
   const [abrindoLobby, setAbrindoLobby] = useState(false);
   const [encerrando, setEncerrando] = useState(false);
@@ -115,7 +120,9 @@ function Detalhe({
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
   );
   // Uma escrita por vez: a recarga (ou a troca de página) de uma cortaria a outra.
-  const ocupada = abrindoLobby || saida.emVoo || revogando || encerrando;
+  const ocupada = abrindoLobby || saida.emVoo || revogando || encerrando || moderacao.emVoo;
+  // O que a moderação espera: as mesmas escritas, menos ela própria. Quem modera não sai.
+  const bloqueiaModeracao = abrindoLobby || revogando || encerrando;
   return (
     <>
       <header className="cabecalho">
@@ -133,7 +140,7 @@ function Detalhe({
           <AbrirLobby
             communityId={communityId}
             aoMudar={aoMudar}
-            bloqueado={saida.emVoo || revogando || encerrando}
+            bloqueado={saida.emVoo || revogando || encerrando || moderacao.emVoo}
             aoEnviar={setAbrindoLobby}
           />
         </>
@@ -144,7 +151,7 @@ function Detalhe({
         resultado={partidas}
         membros={comunidade.members}
         aoTentarDeNovo={aoMudar}
-        bloqueado={abrindoLobby}
+        bloqueado={abrindoLobby || moderacao.emVoo}
         acoes={(partida) =>
           souDona || partida.iniciadaPor === comunidade.member_id ? (
             <EncerrarPartida
@@ -157,18 +164,20 @@ function Detalhe({
         }
       />
       {souDona ? painelDaDona(abrindoLobby, encerrando) : null}
-      <h2>Membros</h2>
-      <ul className="lista">
-        {comunidade.members.map((membro, indice) => (
-          <li key={membro.member_id} className="lista__item">
-            <span className="assento__nome">Membro {indice + 1}</span>
-            {membro.role === "owner" ? <span className="assento__marca">Responsável</span> : null}
-            {membro.member_id === comunidade.member_id ? (
-              <span className="assento__marca">Você</span>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      <Membros
+        membros={comunidade.members}
+        meuId={comunidade.member_id}
+        souDona={souDona}
+        moderacao={moderacao}
+        bloqueado={bloqueiaModeracao}
+      />
+      {souDona ? (
+        <Banidos
+          communityId={communityId}
+          moderacao={moderacao}
+          bloqueado={bloqueiaModeracao}
+        />
+      ) : null}
       {souDona ? null : (
         <SairDaComunidade {...saida} bloqueado={abrindoLobby || encerrando} />
       )}
@@ -199,6 +208,7 @@ function Conteudo({
   painelDaDona,
   revogando,
   saida,
+  moderacao,
 }: {
   communityId: string;
   aoTentarDeNovo: () => void;
@@ -206,6 +216,7 @@ function Conteudo({
   painelDaDona: (abrindoLobby: boolean, encerrando: boolean) => ReactNode;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
+  moderacao: ReturnType<typeof useModeracao>;
 }) {
   const carregar = useCallback(
     (signal: AbortSignal) => carregarComunidade(communityId, signal),
@@ -231,6 +242,7 @@ function Conteudo({
       painelDaDona={painelDaDona}
       revogando={revogando}
       saida={saida}
+      moderacao={moderacao}
     />
   );
 }
@@ -258,12 +270,14 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     novaBusca,
     aoMudar: () => aoMudar(),
   });
+  const moderacao = useModeracao(communityId, () => aoMudar());
   // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo" da
   // página em falha não se limpa: o que houver chegou com ela e ainda não apareceu.
   const aoMudar = () => {
     convite.limparAviso();
     saida.limparAviso();
     revogacao.limparAviso();
+    moderacao.limparAviso();
     recarregar();
   };
 
@@ -300,19 +314,20 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         aoMudar={aoMudar}
         painelDaDona={(abrindoLobby, encerrando) => (
           <>
-            <GerarConvite {...convite} bloqueado={encerrando} />
+            <GerarConvite {...convite} bloqueado={encerrando || moderacao.emVoo} />
             <ConvitesAtivos
               communityId={communityId}
               versao={versaoDaLista}
               conviteNaTela={convite.conviteId}
               revogacao={revogacao}
-              bloqueado={abrindoLobby || encerrando}
+              bloqueado={abrindoLobby || encerrando || moderacao.emVoo}
               aoTentarDeNovo={novaBusca}
             />
           </>
         )}
         revogando={revogacao.emVoo}
         saida={saida}
+        moderacao={moderacao}
       />
     </main>
   );
