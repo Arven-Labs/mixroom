@@ -33,7 +33,7 @@ export function useExclusao({
     window.addEventListener("pagehide", aoSair);
     return () => {
       window.removeEventListener("pagehide", aoSair);
-      pedidoEmVoo.current?.abort();
+      void pedidoEmVoo.current;
     };
   }, []);
 
