@@ -322,8 +322,12 @@ def test_rename_and_delete_share_thirty_a_minute(house: House) -> None:
     assert Community.objects.get(pk=community).name == "Mix"
 
 
+class _FalhaNoAviso(Exception):
+    pass
+
+
 def _boom(community_id: uuid.UUID) -> None:
-    raise RuntimeError("falha no aviso")
+    raise _FalhaNoAviso("falha no aviso")
 
 
 def _deleting(account: Account, community_id: uuid.UUID) -> Callable[[], object]:
@@ -349,7 +353,7 @@ def test_a_failure_while_deleting_rolls_everything_back(
     )
     monkeypatch.setattr(realtime, "notify_community_deleted", _boom, raising=False)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(_FalhaNoAviso):
         services.delete_community(house.ana, house.community.pk)
 
     assert Community.objects.filter(pk=house.community.pk).exists()
