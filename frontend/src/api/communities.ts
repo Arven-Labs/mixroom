@@ -530,3 +530,40 @@ export function excluirComunidade(
   const caminho = `/api/communities/${communityId}/`;
   return escrever(caminho, "DELETE", null, signal, lerExclusaoDeComunidade);
 }
+
+export type ResultadoDeRenomeacao =
+  | { tipo: "ok" }
+  | { tipo: "sessao" }
+  | { tipo: "nao_encontrado" }
+  | { tipo: "nome_recusado" }
+  | { tipo: "muitas_tentativas" }
+  | { tipo: "falha" };
+
+export function renomearComunidade(
+  communityId: string,
+  nome: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeRenomeacao> {
+  void communityId;
+  void nome;
+  void signal;
+  const falha: ResultadoDeRenomeacao = { tipo: "falha" };
+  return Promise.resolve(falha);
+}
+
+export type ResultadoDeExclusaoDeComunidade =
+  | { tipo: "ok" }
+  | { tipo: "sessao" }
+  | { tipo: "nao_encontrado" }
+  | { tipo: "muitas_tentativas" }
+  | { tipo: "falha" };
+
+export function excluirComunidade(
+  communityId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeExclusaoDeComunidade> {
+  void communityId;
+  void signal;
+  const falha: ResultadoDeExclusaoDeComunidade = { tipo: "falha" };
+  return Promise.resolve(falha);
+}
