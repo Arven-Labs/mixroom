@@ -62,5 +62,5 @@ class MatchSerializer(serializers.ModelSerializer):
                 match.players.all(), key=lambda p: (p.team, str(p.member_id))
             )
         else:
-            players = sorted(snapshot, key=lambda p: (p["team"], str(p["member_id"])))
+            players = list(snapshot)
         return list(PlayerSerializer(players, many=True).data)
