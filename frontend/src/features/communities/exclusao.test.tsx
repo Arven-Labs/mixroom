@@ -122,7 +122,7 @@ async function abrir(opcoes: Opcoes = {}) {
     const metodo = init?.method ?? "GET";
     if (metodo === "GET") {
       if (url === URL_DETALHE) {
-        return Promise.resolve(respostaJson(200, opcoes.comunidade ?? DONA));
+        return Promise.resolve(respostaJson(200, detalhe(opcoes.comunidade ?? DONA)));
       }
       if (url === URL_LOBBIES) return Promise.resolve(respostaJson(200, []));
       if (url === URL_BANIDOS) {
