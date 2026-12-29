@@ -12,6 +12,7 @@ from apps.communities import services as communities
 from apps.communities.models import Community, Membership, Role
 from apps.lobbies import selectors, services
 from apps.lobbies.models import Lobby, LobbySeat
+from apps.lobbies.serializers import LobbySerializer
 from tests import concurrency
 from tests.concurrency import behind_the_community_lock
 
@@ -645,58 +646,47 @@ def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
         services.join(table.caio, table.lobby.pk)
     threads: list[threading.Thread] = []
     outcomes: list[list[str]] = []
-    lobby_ids: list[uuid.UUID] = []
+    original_get_seats = LobbySerializer.get_seats
 
-    def racing(original: Callable[..., Lobby]) -> Callable[..., Lobby]:
-        def wrapped(*args: object, **kwargs: object) -> Lobby:
-            lobby = original(*args, **kwargs)
-            lobby_ids.append(lobby.pk)
-            thread, outcome = concurrency.start_competing(
-                lambda: services.close(table.ana, lobby.pk),
-                refusals=(services.LobbyNotFound,),
-            )
-            threads.append(thread)
-            outcomes.append(outcome)
-            return lobby
+    def reading(serializer: LobbySerializer, lobby: Lobby) -> list[object]:
+        # O concorrente entra no instante em que a resposta vai ler os assentos.
+        thread, outcome = concurrency.start_competing(
+            lambda: services.close(table.ana, lobby.pk),
+            refusals=(services.LobbyNotFound,),
+        )
+        threads.append(thread)
+        outcomes.append(outcome)
+        return original_get_seats(serializer, lobby)
 
-        return wrapped
-
+    monkeypatch.setattr(LobbySerializer, "get_seats", reading)
     client = client_for(table.caio if action in ("join", "ready") else table.bia)
+    expected_status = 201 if action == "create" else 200
     try:
         if action == "create":
-            monkeypatch.setattr(services, "create_lobby", racing(services.create_lobby))
             response = client.post(lobbies_url(table.community.pk))
-            expected_status = 201
         elif action == "join":
-            monkeypatch.setattr(services, "join", racing(services.join))
             response = client.post(action_url(table.lobby.pk, "join"))
-            expected_status = 200
         elif action == "ready":
-            monkeypatch.setattr(services, "set_ready", racing(services.set_ready))
             response = client.put(
                 action_url(table.lobby.pk, "ready"), {"ready": True}, format="json"
             )
-            expected_status = 200
         elif action == "shuffle":
-            monkeypatch.setattr(services, "shuffle_teams", racing(services.shuffle_teams))
             response = client.post(f"/api/lobbies/{table.lobby.pk}/teams/shuffle/")
-            expected_status = 200
         else:
-            monkeypatch.setattr(services, "set_team", racing(services.set_team))
             target = handle(table.community, table.caio)
             response = client.put(
                 f"/api/lobbies/{table.lobby.pk}/seats/{target}/team/",
                 {"team": 1},
                 format="json",
             )
-            expected_status = 200
     finally:
         for thread in threads:
             thread.join(timeout=30)
 
     assert response.status_code == expected_status
     body = response.json()
-    assert lobby_ids == [uuid.UUID(body["id"])]
+    lobby_id = uuid.UUID(body["id"]) if action == "create" else table.lobby.pk
+    assert body["id"] == str(lobby_id)
     people = [table.bia] if action == "create" else [table.bia, table.caio]
     seats = {seat["member_id"]: seat for seat in body["seats"]}
     assert set(seats) == {str(handle(table.community, account)) for account in people}
@@ -710,10 +700,10 @@ def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
     if action == "create":
         # O encerramento chegou antes do commit: ainda não há lobby para ele ver.
         assert outcomes == [["LobbyNotFound"]]
-        assert Lobby.objects.filter(pk=lobby_ids[0]).exists()
+        assert Lobby.objects.filter(pk=lobby_id).exists()
     else:
         assert outcomes == [["ok"]]
-        assert not Lobby.objects.filter(pk=lobby_ids[0]).exists()
+        assert not Lobby.objects.filter(pk=lobby_id).exists()
 
 
 # --- o que o banco garante ---

@@ -78,7 +78,10 @@ def start_competing(
 
     thread = threading.Thread(target=attempt)
     thread.start()
-    if not a_query_is_waiting(thread):
+    waited = a_query_is_waiting(thread)
+    if not waited and thread.is_alive():
+        raise RuntimeError("a chamada concorrente não terminou nem espera uma trava")
+    if not waited:
         thread.join(timeout=30)
     return thread, outcomes
 
