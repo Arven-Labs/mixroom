@@ -24,7 +24,7 @@ function lerToken(corpo: unknown): string | null {
  */
 export function escrever<T>(
   caminho: string,
-  metodo: "POST" | "PUT" | "DELETE",
+  metodo: "POST" | "PUT" | "PATCH" | "DELETE",
   corpo: object | null,
   signal: AbortSignal,
   ler: (resposta: Response) => Promise<T>,
