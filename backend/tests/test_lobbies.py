@@ -1,3 +1,4 @@
+import threading
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
@@ -11,6 +12,7 @@ from apps.communities import services as communities
 from apps.communities.models import Community, Membership, Role
 from apps.lobbies import selectors, services
 from apps.lobbies.models import Lobby, LobbySeat
+from apps.lobbies.serializers import LobbySerializer
 from tests import concurrency
 from tests.concurrency import behind_the_community_lock
 
@@ -624,6 +626,84 @@ def test_the_last_two_leaving_at_once_delete_the_lobby(make_account: MakeAccount
 
         assert outcomes == ["ok", "ok"]
         assert not Lobby.objects.filter(pk=lobby.pk).exists()
+
+
+# --- a resposta montada na mesma transação da escrita ---
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("action", ["create", "join", "ready", "shuffle", "move"])
+def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
+    make_account: MakeAccount,
+    client_for: ClientFor,
+    monkeypatch: pytest.MonkeyPatch,
+    action: str,
+) -> None:
+    table = Table(make_account)
+    if action == "create":
+        Lobby.objects.all().delete()
+    elif action in ("ready", "shuffle", "move"):
+        services.join(table.caio, table.lobby.pk)
+    threads: list[threading.Thread] = []
+    outcomes: list[list[str]] = []
+    original_get_seats = LobbySerializer.get_seats
+
+    def reading(serializer: LobbySerializer, lobby: Lobby) -> list[object]:
+        # O concorrente entra no instante em que a resposta vai ler os assentos.
+        thread, outcome = concurrency.start_competing(
+            lambda: services.close(table.ana, lobby.pk),
+            refusals=(services.LobbyNotFound,),
+        )
+        threads.append(thread)
+        outcomes.append(outcome)
+        return original_get_seats(serializer, lobby)
+
+    monkeypatch.setattr(LobbySerializer, "get_seats", reading)
+    client = client_for(table.caio if action in ("join", "ready") else table.bia)
+    expected_status = 201 if action == "create" else 200
+    try:
+        if action == "create":
+            response = client.post(lobbies_url(table.community.pk))
+        elif action == "join":
+            response = client.post(action_url(table.lobby.pk, "join"))
+        elif action == "ready":
+            response = client.put(
+                action_url(table.lobby.pk, "ready"), {"ready": True}, format="json"
+            )
+        elif action == "shuffle":
+            response = client.post(f"/api/lobbies/{table.lobby.pk}/teams/shuffle/")
+        else:
+            target = handle(table.community, table.caio)
+            response = client.put(
+                f"/api/lobbies/{table.lobby.pk}/seats/{target}/team/",
+                {"team": 1},
+                format="json",
+            )
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert response.status_code == expected_status
+    body = response.json()
+    lobby_id = uuid.UUID(body["id"]) if action == "create" else table.lobby.pk
+    assert body["id"] == str(lobby_id)
+    people = [table.bia] if action == "create" else [table.bia, table.caio]
+    seats = {seat["member_id"]: seat for seat in body["seats"]}
+    assert set(seats) == {str(handle(table.community, account)) for account in people}
+    if action == "ready":
+        assert seats[str(handle(table.community, table.caio))]["ready"] is True
+    elif action == "shuffle":
+        assert {seat["team"] for seat in seats.values()} == {1, 2}
+    elif action == "move":
+        assert seats[str(handle(table.community, table.caio))]["team"] == 1
+    assert all(not thread.is_alive() for thread in threads)
+    if action == "create":
+        # O encerramento chegou antes do commit: ainda não há lobby para ele ver.
+        assert outcomes == [["LobbyNotFound"]]
+        assert Lobby.objects.filter(pk=lobby_id).exists()
+    else:
+        assert outcomes == [["ok"]]
+        assert not Lobby.objects.filter(pk=lobby_id).exists()
 
 
 # --- o que o banco garante ---
