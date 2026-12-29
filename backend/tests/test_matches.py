@@ -1,4 +1,5 @@
 import base64
+import threading
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
@@ -18,6 +19,7 @@ from apps.lobbies import services as lobbies
 from apps.lobbies.models import Lobby, LobbySeat
 from apps.matches import rules, services
 from apps.matches.models import Match, MatchPlayer
+from apps.matches.serializers import MatchSerializer
 from tests import concurrency
 from tests.concurrency import behind_the_community_lock
 from tests.test_lobbies import Table, community_of
@@ -231,6 +233,45 @@ def test_starting_copies_the_two_teams(table: Table, client_for: ClientFor, who:
     assert str(Match.objects.get().pk) == body["id"]
     # O lobby continua como estava.
     assert LobbySeat.objects.filter(lobby=table.lobby).count() == 3
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_start_response_keeps_its_players_when_cancelled_right_after(
+    make_account: MakeAccount,
+    client_for: ClientFor,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    table = Table(make_account)
+    teams_of(table)
+    threads: list[threading.Thread] = []
+    outcomes: list[list[str]] = []
+    original_get_players = MatchSerializer.get_players
+
+    def reading(serializer: MatchSerializer, match: Match) -> list[object]:
+        # O concorrente entra no instante em que a resposta vai ler os jogadores.
+        thread, outcome = concurrency.start_competing(
+            lambda: services.cancel_match(table.ana, match.pk),
+            refusals=(services.MatchNotFound,),
+        )
+        threads.append(thread)
+        outcomes.append(outcome)
+        return original_get_players(serializer, match)
+
+    monkeypatch.setattr(MatchSerializer, "get_players", reading)
+    try:
+        response = client_for(table.bia).post(start_url(table.lobby.pk))
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert set(body) == FIELDS
+    assert lineup(body) == expected_lineup(table)
+    assert all(not thread.is_alive() for thread in threads)
+    # O cancelamento chegou antes do commit: a partida ainda não existe para ele.
+    assert outcomes == [["MatchNotFound"]]
+    assert Match.objects.filter(pk=uuid.UUID(body["id"])).exists()
 
 
 @pytest.mark.parametrize(

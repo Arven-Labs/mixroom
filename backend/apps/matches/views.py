@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import cast
 
+from django.db import transaction
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.request import Request
@@ -43,9 +44,11 @@ class MatchActionView(APIView):
 
 class LobbyMatchesView(MatchActionView):
     def post(self, request: Request, lobby_id: uuid.UUID) -> Response:
-        with _refusals():
+        # Serializa na transação: a leitura de `players` fica com a trava da comunidade presa.
+        with _refusals(), transaction.atomic():
             match = services.start_match(cast(Account, request.user), lobby_id)
-        return Response(MatchSerializer(match).data, status=status.HTTP_201_CREATED)
+            body = MatchSerializer(match).data
+        return Response(body, status=status.HTTP_201_CREATED)
 
 
 class CommunityMatchesView(APIView):
