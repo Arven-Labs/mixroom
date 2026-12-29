@@ -168,8 +168,6 @@ function ListaComMais({
           setExtras((atuais) => [...atuais, ...resultado.partidas]);
           setCursor(resultado.proximoCursor);
           setEstado("ocioso");
-        } else if (resultado.tipo === "sessao") {
-          setEstado("sessao");
         } else {
           setEstado("falha");
         }
