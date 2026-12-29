@@ -93,7 +93,7 @@ class ReadyView(LobbyActionView):
     def put(self, request: Request, lobby_id: uuid.UUID) -> Response:
         serializer = ReadySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with _refusals(), transaction.atomic():
+        with _refusals():
             lobby = services.set_ready(
                 cast(Account, request.user), lobby_id, serializer.validated_data["ready"]
             )
