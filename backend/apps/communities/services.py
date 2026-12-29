@@ -112,7 +112,6 @@ def rename_community(account: Account, community_id: uuid.UUID, name: str) -> Me
         if membership.role != Role.OWNER:
             raise NotOwner
         membership.community.name = name
-        membership.community.save(update_fields=["name"])
     return membership
 
 
