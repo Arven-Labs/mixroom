@@ -525,6 +525,8 @@ describe("uma escrita por vez", () => {
     "Registrar resultado",
     "Cancelar partida",
     "Corrigir resultado",
+    "Apagar partida",
+    "Limpar histórico",
     "Desbanir",
   ])("remoção em voo apaga %s", async (nome) => {
     await abrir({ escritas: { [REMOVER_2]: preso } });

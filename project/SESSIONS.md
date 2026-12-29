@@ -2,6 +2,18 @@
 
 Mais recente no topo.
 
+### 2026-12-29 — Sessão 46 (apagar partida e limpar histórico pela tela, P-41 parcial, mixroom#968)
+
+- **Pedido:** a próxima fatia do P-41 pela tela (apagar resultado ou limpar o histórico), em sessão individual; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** escopo A (as duas ações na mesma fatia) e Pacote 1 de textos (`Apagar partida`/`Confirmar exclusão`/frase; `Limpar histórico`/`Confirmar limpeza`/frase com as ocultas e a aberta; falha com `Atualizar`); os pontos 2, 3 e 4 do P-41 da 18ª fatia ficam como estavam.
+- **Desvios do plano, reversíveis:** nenhum de produto; o `ocupada` passou a incluir `gerandoConvite` só para as escritas do histórico (EncerrarPartida/CorrigirResultado/Apagar/Limpar), preservando a concorrência de convite/lobby que os testes existentes exigem; `AvisoDaExclusao` ficou em `ApagarPartida.tsx`.
+- **Revisão:** `security-auditor` sem achados e `adversarial-reviewer` sem crítico/importante em `63aec77`; 4 sugestões, aplicadas em testes (descrição acessível do confirmar, 404 com outro código, `pageshow` restaurado e `Atualizar` travado); foco/aria e local do aviso ficaram como limite. Relatórios literais em `/tmp/opencode/mixroom-s46/relatorio-security-auditor.md` e `/tmp/opencode/mixroom-s46/relatorio-adversarial-reviewer.md`.
+- **CI:** vermelho válido em `2ede6b9` (run 52457935595), 39 falhas por asserção e 3 de caracterização verdes de primeira (`ce80038` e `6f5cfc9` não contam: lint e fixture); verdes em `63aec77` (run 52460066011) e `36eada0` (run 52462668209; 613 Python, 867 Vitest; `guard` run 52462668292). Testes acrescentados depois da revisão (`36eada0`) sem rodada vermelha própria.
+- **Mutações:** 25 em PRs `mut/s46-*` (#969–#993) sobre `36eada0`; todas caíram no passo de testes, exatamente nos testes previstos, sem sobrevivente; PRs fechados e branches apagadas.
+- **Prova na VM** (Postgres 17.12 descartável, API, `npm run build` + `vite preview`, Chromium headless) em `36eada0`: a responsável vê 3 `Apagar partida` (nenhum na partida em andamento) e 1 `Limpar histórico`; abrir e Cancelar não envia; confirmar apaga só a partida escolhida (banco: 3 encerradas → 2, aberta 1); limpar apaga as 2 restantes e mantém a aberta (total 1, aberta 1); membro comum não vê os botões; sem rolagem lateral em 375, 390 e 1280 px.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; leitor de tela; o "voltar" e o clique duplo reais no navegador (só teste); partidas ocultas além das 50.
+- **Próximo:** a lista do que falta está no topo do P-41 (ver além das 50 mais recentes, renomear ou excluir comunidade sem rota e login P-01). Não li o código dessas fatias.
+
 ### 2026-12-29 — Sessão 45 (remover, banir e desbanir pela tela, P-41 parcial, mixroom#947)
 
 - **Pedido:** a fatia recomendada na abertura, em sessão individual; plano aprovado. Produto da vez (anchor): nada.

@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { carregarPartidas } from "../../api/matches";
+import { ApagarPartida } from "./ApagarPartida";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { Banidos } from "./Banidos";
 import { ConvitesAtivos, useRevogacao } from "./ConvitesAtivos";
@@ -19,6 +20,7 @@ import { EncerrarPartida } from "./EncerrarPartida";
 import { GerarConvite, useConvite } from "./GerarConvite";
 import { Membros } from "./Membros";
 import { useModeracao } from "./moderacao";
+import { LimparHistorico } from "./LimparHistorico";
 import { Historico, PartidaEmAndamento } from "./Partidas";
 import { SairDaComunidade, useSaida } from "./SairDaComunidade";
 import { useCarga } from "./useCarga";
@@ -122,7 +124,13 @@ function Detalhe({
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
   );
   // Uma escrita por vez: a recarga (ou a troca de página) de uma cortaria a outra.
-  const ocupada = abrindoLobby || saida.emVoo || revogando || encerrando || moderacao.emVoo;
+  const ocupada =
+    abrindoLobby ||
+    saida.emVoo ||
+    revogando ||
+    encerrando ||
+    moderacao.emVoo ||
+    gerandoConvite;
   // O que a moderação espera: as outras escritas da responsável. Ela não sai da comunidade.
   const bloqueiaModeracao = abrindoLobby || revogando || encerrando || gerandoConvite;
   return (
@@ -186,16 +194,35 @@ function Detalhe({
       <Historico
         resultado={partidas}
         membros={comunidade.members}
-        acoes={(partida, placar, idDaData) =>
+        limpar={
           souDona ? (
-            <CorrigirResultado
-              matchId={partida.id}
-              atual={placar}
-              descritoPor={idDaData}
+            <LimparHistorico
+              communityId={communityId}
               bloqueado={ocupada}
               aoEnviar={setEncerrando}
               aoMudar={aoMudar}
             />
+          ) : null
+        }
+        acoes={(partida, placar, idDaData) =>
+          souDona ? (
+            <>
+              <CorrigirResultado
+                matchId={partida.id}
+                atual={placar}
+                descritoPor={idDaData}
+                bloqueado={ocupada}
+                aoEnviar={setEncerrando}
+                aoMudar={aoMudar}
+              />
+              <ApagarPartida
+                matchId={partida.id}
+                descritoPor={idDaData}
+                bloqueado={ocupada}
+                aoEnviar={setEncerrando}
+                aoMudar={aoMudar}
+              />
+            </>
           ) : null
         }
       />

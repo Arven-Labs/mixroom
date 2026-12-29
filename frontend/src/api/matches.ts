@@ -142,6 +142,46 @@ export function cancelarPartida(
   );
 }
 
+/** `falha` não diz se o servidor apagou: a resposta pode ter se perdido. */
+export type ResultadoDeExclusao =
+  | { tipo: "ok" }
+  | { tipo: "sessao" }
+  | { tipo: "nao_encontrado" }
+  | { tipo: "muitas_tentativas" }
+  | { tipo: "falha" };
+
+async function lerExclusao(
+  resposta: Response,
+  sucesso: 200 | 204,
+): Promise<ResultadoDeExclusao> {
+  if (resposta.status === sucesso) return { tipo: "ok" };
+  const codigo = await lerCodigo(resposta);
+  const { status } = resposta;
+  if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
+  if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
+  if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
+  return { tipo: "falha" };
+}
+
+/** Apaga uma partida encerrada; só a dona. */
+export function apagarPartida(
+  matchId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeExclusao> {
+  return escrever(`/api/matches/${matchId}/`, "DELETE", null, signal, (resposta) =>
+    lerExclusao(resposta, 204),
+  );
+}
+
+/** Apaga o histórico encerrado da comunidade; a partida em andamento fica. Só a dona. */
+export function limparHistorico(
+  communityId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeExclusao> {
+  const caminho = `/api/communities/${communityId}/matches/clear/`;
+  return escrever(caminho, "POST", null, signal, (resposta) => lerExclusao(resposta, 200));
+}
+
 /** Grava os times como estão no servidor; só de quem abriu o lobby ou da dona. */
 export function iniciarPartida(
   lobbyId: string,
