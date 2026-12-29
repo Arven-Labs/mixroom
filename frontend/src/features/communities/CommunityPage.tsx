@@ -195,14 +195,12 @@ function Detalhe({
         resultado={partidas}
         membros={comunidade.members}
         limpar={
-          souDona ? (
-            <LimparHistorico
-              communityId={communityId}
-              bloqueado={ocupada}
-              aoEnviar={setEncerrando}
-              aoMudar={aoMudar}
-            />
-          ) : null
+          <LimparHistorico
+            communityId={communityId}
+            bloqueado={ocupada}
+            aoEnviar={setEncerrando}
+            aoMudar={aoMudar}
+          />
         }
         acoes={(partida, placar, idDaData) =>
           souDona ? (
