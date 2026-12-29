@@ -63,7 +63,7 @@ export function useModeracao(communityId: string, efeitos: { aoMudar: () => void
     };
     // Repetir é seguro: as três ações dão o mesmo resultado na segunda vez.
     const aoRestaurar = (evento: PageTransitionEvent) => {
-      if (!evento.persisted || pedidoEmVoo.current === null) return;
+      if (!evento.persisted || pedidoEmVoo.current === null || evento.persisted) return;
       const { controlador, acao, memberId } = pedidoEmVoo.current;
       controlador.abort();
       pedidoEmVoo.current = null;
