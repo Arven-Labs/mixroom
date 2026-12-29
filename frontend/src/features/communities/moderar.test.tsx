@@ -247,8 +247,10 @@ describe("quem vê a moderação", () => {
 
     expect(linhaDoMembro(1)).toHaveTextContent("entrou em 01/12/2026 às 12:00:49");
     expect(linhaDoMembro(2)).toHaveTextContent("entrou em 02/12/2026 às 14:05:07");
-    expect(secaoDosBanidos()).toHaveTextContent("Banido em 03/12/2026 às 09:00:10");
-    expect(secaoDosBanidos()).toHaveTextContent("Banido em 03/12/2026 às 09:00:50");
+    const banidos = within(secaoDosBanidos()).getAllByRole("listitem");
+    expect(banidos).toHaveLength(2);
+    expect(banidos[0]).toHaveTextContent("Banido em 03/12/2026 às 09:00:10");
+    expect(banidos[1]).toHaveTextContent("Banido em 03/12/2026 às 09:00:50");
   });
 });
 
