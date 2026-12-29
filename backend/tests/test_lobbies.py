@@ -652,7 +652,8 @@ def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
             lobby = original(*args, **kwargs)
             lobby_ids.append(lobby.pk)
             thread, outcome = concurrency.start_competing(
-                lambda: services.close(table.ana, lobby.pk)
+                lambda: services.close(table.ana, lobby.pk),
+                refusals=(services.LobbyNotFound,),
             )
             threads.append(thread)
             outcomes.append(outcome)
@@ -660,7 +661,7 @@ def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
 
         return wrapped
 
-    client = client_for(table.caio if action == "join" else table.bia)
+    client = client_for(table.caio if action in ("join", "ready") else table.bia)
     try:
         if action == "create":
             monkeypatch.setattr(services, "create_lobby", racing(services.create_lobby))
@@ -696,9 +697,6 @@ def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
     assert response.status_code == expected_status
     body = response.json()
     assert lobby_ids == [uuid.UUID(body["id"])]
-    assert outcomes == [["ok"]]
-    assert all(not thread.is_alive() for thread in threads)
-    assert not Lobby.objects.filter(pk=lobby_ids[0]).exists()
     people = [table.bia] if action == "create" else [table.bia, table.caio]
     seats = {seat["member_id"]: seat for seat in body["seats"]}
     assert set(seats) == {str(handle(table.community, account)) for account in people}
@@ -708,6 +706,14 @@ def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
         assert {seat["team"] for seat in seats.values()} == {1, 2}
     elif action == "move":
         assert seats[str(handle(table.community, table.caio))]["team"] == 1
+    assert all(not thread.is_alive() for thread in threads)
+    if action == "create":
+        # O encerramento chegou antes do commit: ainda não há lobby para ele ver.
+        assert outcomes == [["LobbyNotFound"]]
+        assert Lobby.objects.filter(pk=lobby_ids[0]).exists()
+    else:
+        assert outcomes == [["ok"]]
+        assert not Lobby.objects.filter(pk=lobby_ids[0]).exists()
 
 
 # --- o que o banco garante ---

@@ -54,11 +54,14 @@ def a_query_is_waiting(thread: threading.Thread) -> bool:
     return False
 
 
-def start_competing(call: Callable[[], object]) -> tuple[threading.Thread, list[str]]:
+def start_competing(
+    call: Callable[[], object], refusals: tuple[type[Exception], ...] = ()
+) -> tuple[threading.Thread, list[str]]:
     """Dispara `call` em outra conexão e espera ela terminar ou parar numa trava.
 
     Quem chama faz o `join` depois de responder: se a escrita ainda segura a trava que `call`
-    espera, a outra thread só termina quando a transação da resposta confirmar.
+    espera, a outra thread só termina quando a transação da resposta confirmar. `refusals` são
+    as recusas esperadas, anotadas pelo nome da exceção como em `run_together`.
     """
     outcomes: list[str] = []
 
@@ -66,6 +69,8 @@ def start_competing(call: Callable[[], object]) -> tuple[threading.Thread, list[
         try:
             call()
             outcomes.append("ok")
+        except refusals as error:
+            outcomes.append(type(error).__name__)
         except Exception as error:
             outcomes.append(f"erro inesperado: {type(error).__name__}")
         finally:

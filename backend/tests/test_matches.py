@@ -251,7 +251,8 @@ def test_the_start_response_keeps_its_players_when_cancelled_right_after(
         match = original(account, lobby_id)
         matches.append(match.pk)
         thread, outcome = concurrency.start_competing(
-            lambda: services.cancel_match(table.ana, match.pk)
+            lambda: services.cancel_match(table.ana, match.pk),
+            refusals=(services.MatchNotFound,),
         )
         threads.append(thread)
         outcomes.append(outcome)
@@ -269,9 +270,10 @@ def test_the_start_response_keeps_its_players_when_cancelled_right_after(
     assert set(body) == FIELDS
     assert lineup(body) == expected_lineup(table)
     assert matches == [uuid.UUID(body["id"])]
-    assert outcomes == [["ok"]]
     assert all(not thread.is_alive() for thread in threads)
-    assert not Match.objects.filter(pk=matches[0]).exists()
+    # O cancelamento chegou antes do commit: a partida ainda não existe para ele.
+    assert outcomes == [["MatchNotFound"]]
+    assert Match.objects.filter(pk=matches[0]).exists()
 
 
 @pytest.mark.parametrize(
