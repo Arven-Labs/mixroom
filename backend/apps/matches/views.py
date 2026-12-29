@@ -47,7 +47,7 @@ class LobbyMatchesView(MatchActionView):
         # Serializa na transação: a leitura de `players` fica com a trava da comunidade presa.
         with _refusals(), transaction.atomic():
             match = services.start_match(cast(Account, request.user), lobby_id)
-            body = MatchSerializer(match).data
+        body = MatchSerializer(match).data
         return Response(body, status=status.HTTP_201_CREATED)
 
 
