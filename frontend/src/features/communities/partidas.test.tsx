@@ -291,6 +291,17 @@ describe("ver mais antigas", () => {
     expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
   });
 
+  it("codifica o cursor na URL antes de pedir a próxima página", async () => {
+    const cursor = "a+b/c=";
+    const tela = await abrir([lista([inicio], cursor)], { mais: [pagina2()] });
+
+    await clicar(MAIS);
+
+    expect(tela.chamadas(comCursor("a%2Bb%2Fc%3D"))).toHaveLength(1);
+    expect(tela.chamadas(comCursor(cursor))).toHaveLength(0);
+    expect(itens()).toHaveLength(2);
+  });
+
   it("na página seguinte, usa o cursor novo e some quando acaba", async () => {
     const tela = await abrir([pagina1()], { mais: [pagina2("c2"), pagina3] });
 
@@ -342,6 +353,7 @@ describe("ver mais antigas", () => {
     ["sem rede", semRede],
     ["corpo que não é objeto", responde(200, [])],
     ["sem a lista", responde(200, { next_cursor: null })],
+    ["cursor vazio", lista([partida(ID_D)], "")],
     ["cursor que não é texto", lista([partida(ID_D)], 3)],
     ["um item bom e um ruim", lista([partida(ID_D), 7])],
     ["data ilegível", lista([partida(ID_D, { started_at: "ontem" })])],
@@ -393,6 +405,40 @@ describe("ver mais antigas", () => {
     expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
   });
 
+  it("falha na página 3 mantém as páginas já carregadas e o retry refaz o cursor certo", async () => {
+    const tela = await abrir([pagina1()], { mais: [pagina2("c2"), responde(500, {}), pagina3] });
+
+    await clicar(MAIS);
+    await clicar(MAIS);
+
+    expect(itens()).toHaveLength(2);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA_MAIS);
+
+    await clicar(DE_NOVO);
+
+    expect(tela.chamadas(comCursor("c2"))).toHaveLength(2);
+    expect(itens().map((item) => textos(item)[0])).toEqual([
+      "02/01/2027 às 14:05",
+      "01/01/2027 às 14:05",
+      "31/12/2026 às 14:05",
+    ]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+  });
+
+  it("sessão expirada na página 3 mantém as páginas já carregadas", async () => {
+    await abrir([pagina1()], {
+      mais: [pagina2("c2"), responde(403, { code: "not_authenticated" })],
+    });
+
+    await clicar(MAIS);
+    await clicar(MAIS);
+
+    expect(itens()).toHaveLength(2);
+    expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.queryByRole("button", { name: DE_NOVO })).not.toBeInTheDocument();
+  });
+
   it("para a responsável, as partidas novas também têm Corrigir resultado e Apagar partida", async () => {
     await abrir([pagina1()], { detalhes: [DONA], mais: [pagina2()] });
 
@@ -436,6 +482,26 @@ describe("ver mais antigas", () => {
     expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
   });
 
+  it("depois de limpar, a recarga volta à primeira página sem as páginas antigas", async () => {
+    await abrir([pagina1(), lista([])], {
+      detalhes: [DONA],
+      mais: [pagina2()],
+      escritas: {
+        [`POST /api/communities/${UUID_COMUNIDADE}/matches/clear/`]: responde(200, { deleted: 2 }),
+      },
+    });
+
+    await clicar(MAIS);
+    expect(itens()).toHaveLength(2);
+
+    await clicar("Limpar histórico");
+    await clicar("Confirmar limpeza");
+
+    expect(itens()).toHaveLength(0);
+    expect(within(secao()).getByText(VAZIO)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+  });
+
   it("a partida em andamento continua uma vez no alto ao carregar mais", async () => {
     await abrir([lista([ABERTA, inicio], "c1")], { mais: [pagina2()] });
 
@@ -456,6 +522,7 @@ describe("quando as partidas não vêm", () => {
     ["404", responde(404, { code: "not_found" })],
     ["corpo que não é objeto", responde(200, [])],
     ["sem a lista", responde(200, { next_cursor: null })],
+    ["cursor vazio", lista([], "")],
     ["cursor que não é texto", lista([], 3)],
     ["id que não é UUID", lista([partida("x")])],
     ["data ilegível", lista([partida(ID_B, { started_at: "ontem" })])],

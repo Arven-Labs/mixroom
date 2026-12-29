@@ -74,7 +74,9 @@ function lerPagina(corpo: unknown): Pagina | null {
   const { matches, next_cursor } = corpo;
   const partidas = lerLista(matches, lerPartida);
   if (partidas === null) return null;
-  if (next_cursor !== null && typeof next_cursor !== "string") return null;
+  if (next_cursor !== null && (typeof next_cursor !== "string" || next_cursor === "")) {
+    return null;
+  }
   return { partidas, proximoCursor: next_cursor };
 }
 
