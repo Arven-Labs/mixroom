@@ -1,10 +1,10 @@
 import hashlib
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -1010,19 +1010,33 @@ def test_a_legacy_backlog_is_pruned_in_batches_to_the_fifty_newest(
     ana = make_account("ana")
     membership = owned(ana)
     now = timezone.now()
-    count = rules.MAX_DEAD_INVITES + rules.DEAD_INVITE_PRUNE_BATCH + 20
+    # 170 = 50 mantidos + 120 excedentes, mais que um lote de 100.
+    count = 170
     dead = plant_dead_batch(membership, "legado", count, start=now - timedelta(hours=4))
+    sizes: list[int] = []
 
-    created, _ = services.create_invite(membership, 10, 7)
+    def spy(
+        execute: Callable[..., object],
+        sql: str,
+        params: Sequence[object] | None,
+        many: bool,
+        context: object,
+    ) -> object:
+        sizes.append(len(params) if params is not None else 0)
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(spy):
+        created, _ = services.create_invite(membership, 10, 7)
 
     remaining = set(
         Invite.objects.filter(community=membership.community).values_list("pk", flat=True)
     )
-    cut = count - rules.MAX_DEAD_INVITES
-    newest = {invite.pk for invite in dead[cut:]}
-    oldest = {invite.pk for invite in dead[:cut]}
+    newest = {invite.pk for invite in dead[count - 50 :]}
+    oldest = {invite.pk for invite in dead[: count - 50]}
     assert oldest.isdisjoint(remaining)
     assert remaining == newest | {created.pk}
+    # Nenhuma consulta leva o excedente inteiro num `IN` só (o teto são os 50 + um lote).
+    assert max(sizes) <= rules.DEAD_INVITE_PRUNE_BATCH + 3
 
 
 def test_the_resting_state_can_reach_sixty_dead_invites(make_account: MakeAccount) -> None:
