@@ -56,7 +56,7 @@ export function useExclusao({
     aoEnviar(false);
 
     if (resultado.tipo === "ok" || resultado.tipo === "nao_encontrado") aoMudar();
-    else if (resultado.tipo === "sessao") setSemSessao(true);
+    else if (resultado.tipo === "sessao") { setSemSessao(false); setAviso("falha"); }
     else setAviso(resultado.tipo);
   };
 
