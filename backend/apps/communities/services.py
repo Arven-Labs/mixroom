@@ -19,7 +19,7 @@ import uuid
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import Account
@@ -170,7 +170,7 @@ def _prune_dead_invites(community_id: uuid.UUID) -> None:
     """
     now = timezone.now()
     dead = Invite.objects.filter(community_id=community_id).filter(
-        Q(revoked_at__isnull=False) | Q(expires_at__lte=now) | Q(uses__gte=F("max_uses"))
+        Q(revoked_at__isnull=False) | Q(expires_at__lte=now)
     )
     ordered = dead.order_by("-created_at", "-pk").values_list("pk", flat=True)
     while batch := list(
