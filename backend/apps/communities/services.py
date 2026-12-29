@@ -141,10 +141,7 @@ def create_invite(
     """
     code = secrets.token_urlsafe(16)
     with transaction.atomic():
-        try:
-            community = lock_community(membership.community_id)
-        except Community.DoesNotExist as error:
-            raise MemberNotFound from error
+        community = lock_community(membership.community_id)
         if not Membership.objects.filter(pk=membership.pk, role=Role.OWNER).exists():
             raise NotOwner
         if not rules.can_create_invite(selectors.usable_invites(community.pk).count()):
