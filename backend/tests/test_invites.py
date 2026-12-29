@@ -9,7 +9,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Account
-from apps.communities import services
+from apps.communities import rules, services
 from apps.communities.models import Community, FormerMember, Invite, Membership, Role
 from tests import concurrency
 
@@ -1000,7 +1000,42 @@ def test_creating_and_revoking_in_a_loop_keeps_the_table_bounded(
         invite, _ = services.create_invite(membership, 10, 7)
         services.revoke_invite(membership, invite.pk)
 
+    # 50 mais recentes mantidos na última criação + o que acabou de ser revogado = 51.
     assert Invite.objects.filter(community=membership.community).count() == 51
+
+
+def test_a_legacy_backlog_is_pruned_in_batches_to_the_fifty_newest(
+    make_account: MakeAccount,
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    now = timezone.now()
+    count = rules.MAX_DEAD_INVITES + rules.DEAD_INVITE_PRUNE_BATCH + 20
+    dead = plant_dead_batch(membership, "legado", count, start=now - timedelta(hours=4))
+
+    created, _ = services.create_invite(membership, 10, 7)
+
+    remaining = set(
+        Invite.objects.filter(community=membership.community).values_list("pk", flat=True)
+    )
+    cut = count - rules.MAX_DEAD_INVITES
+    newest = {invite.pk for invite in dead[cut:]}
+    oldest = {invite.pk for invite in dead[:cut]}
+    assert oldest.isdisjoint(remaining)
+    assert remaining == newest | {created.pk}
+
+
+def test_the_resting_state_can_reach_sixty_dead_invites(make_account: MakeAccount) -> None:
+    """Contrato em repouso: 50 mortos da poda + até 10 ativos que morrem sem passar por ela."""
+    ana = make_account("ana")
+    membership = owned(ana)
+    now = timezone.now()
+    plant_dead_batch(membership, "morto", rules.MAX_DEAD_INVITES, start=now - timedelta(hours=1))
+    active = [services.create_invite(membership, 10, 7)[0] for _ in range(10)]
+    for invite in active:
+        services.revoke_invite(membership, invite.pk)
+
+    assert Invite.objects.filter(community=membership.community).count() == 60
 
 
 def test_pruning_the_invite_of_origin_nulls_it_on_members_and_former_members(
@@ -1037,6 +1072,8 @@ def test_a_pruned_dead_code_is_not_found_instead_of_naming_its_death(
     ana = make_account("ana")
     membership = owned(ana)
     invite, code = services.create_invite(membership, 10, 7)
+    caio = make_account("caio")
+    assert client_for(caio).post(REDEEM, {"invite_code": code}, format="json").status_code == 200
     services.revoke_invite(membership, invite.pk)
     client = client_for(make_account("bia"))
     before = client.post(REDEEM, {"invite_code": code}, format="json")
@@ -1049,6 +1086,8 @@ def test_a_pruned_dead_code_is_not_found_instead_of_naming_its_death(
 
     after = client.post(REDEEM, {"invite_code": code}, format="json")
     assert (after.status_code, after.json()) == (404, {"code": "not_found"})
+    member_again = client_for(caio).post(REDEEM, {"invite_code": code}, format="json")
+    assert (member_again.status_code, member_again.json()) == (404, {"code": "not_found"})
 
 
 def test_dead_invites_created_at_the_same_instant_are_cut_by_id(
