@@ -1726,6 +1726,73 @@ def test_correcting_a_result_also_applies_the_cap(
     assert not Match.objects.filter(pk=oldest.pk).exists()
 
 
+def test_correcting_a_match_in_excess_keeps_it_and_returns_its_players(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rules, "HISTORY_MAX", 2)
+    oldest = stored(table, finished=True, age=30)
+    middle = stored(table, finished=True, age=20)
+    recent = stored(table, finished=True, age=10)
+    correction = {"score1": 16, "score2": 14, "map": "Inferno"}
+
+    response = client_for(table.ana).put(result_url(oldest.pk), correction, format="json")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == FIELDS
+    assert (body["map"], body["score1"], body["score2"]) == ("Inferno", 16, 14)
+    assert lineup(body) == expected_lineup(table)
+    assert state(oldest) == (True, "Inferno", 16, 14)
+    assert MatchPlayer.objects.filter(match_id=oldest.pk).count() == 2
+    kept = set(Match.objects.filter(community=table.community).values_list("pk", flat=True))
+    # A corrigida fica; o teto passa a HISTORY_MAX + 1 até o próximo resultado.
+    assert kept == {oldest.pk, middle.pk, recent.pk}
+
+
+def test_correcting_a_match_in_excess_still_prunes_the_other_excess(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rules, "HISTORY_MAX", 2)
+    oldest = stored(table, finished=True, age=40)
+    middle = stored(table, finished=True, age=30)
+    newer = stored(table, finished=True, age=20)
+    recent = stored(table, finished=True, age=10)
+    correction = {"score1": 16, "score2": 14, "map": "Inferno"}
+
+    response = client_for(table.ana).put(result_url(middle.pk), correction, format="json")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert lineup(body) == expected_lineup(table)
+    assert state(middle) == (True, "Inferno", 16, 14)
+    assert MatchPlayer.objects.filter(match_id=middle.pk).count() == 2
+    kept = set(Match.objects.filter(community=table.community).values_list("pk", flat=True))
+    assert kept == {middle.pk, newer.pk, recent.pk}
+    assert not Match.objects.filter(pk=oldest.pk).exists()
+
+
+def test_the_next_result_prunes_the_corrected_match_kept_past_the_cap(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rules, "HISTORY_MAX", 2)
+    oldest = stored(table, finished=True, age=30)
+    middle = stored(table, finished=True, age=20)
+    recent = stored(table, finished=True, age=10)
+    client = client_for(table.ana)
+    correction = client.put(result_url(oldest.pk), SCORE | {"map": "Inferno"}, format="json")
+    assert correction.status_code == 200
+    assert Match.objects.filter(pk=oldest.pk).exists()
+
+    running = stored(table)
+    response = client.put(result_url(running.pk), SCORE, format="json")
+
+    assert response.status_code == 200
+    assert response.json()["ended_at"] is not None
+    kept = set(Match.objects.filter(community=table.community).values_list("pk", flat=True))
+    assert kept == {running.pk, recent.pk}
+    assert not Match.objects.filter(pk__in=[oldest.pk, middle.pk]).exists()
+
+
 # --- limpar histórico ---
 
 
