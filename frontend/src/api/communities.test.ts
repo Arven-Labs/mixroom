@@ -341,13 +341,14 @@ describe("escritas da comunidade", () => {
   });
 
   it("aborto com o pedido em voo rejeita em vez de virar falha", async () => {
+    const { fetchFalso } = prepararFetchPreso();
     const controlador = new AbortController();
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => new Promise<Response>(() => undefined)));
 
     const pedido = renomearComunidade(UUID_COMUNIDADE, "Várzea", controlador.signal);
     controlador.abort();
 
     await expect(pedido).rejects.toThrow();
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
   });
 });
 
