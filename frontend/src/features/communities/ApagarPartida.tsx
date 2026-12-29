@@ -59,7 +59,7 @@ export function ApagarPartida({
       {confirmando ? (
         <div className="acoes">
           <p className="vazio acoes__frase">
-            A partida sai do histórico e não dá para desfazer.
+            A partida sai do histórico.
           </p>
           <button
             key="confirmar"
