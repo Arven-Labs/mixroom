@@ -154,7 +154,7 @@ async function lerExclusao(
   resposta: Response,
   sucesso: 200 | 204,
 ): Promise<ResultadoDeExclusao> {
-  if (resposta.status === sucesso) return { tipo: "ok" };
+  if (resposta.status === sucesso || resposta.ok) return { tipo: "ok" };
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
   if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
