@@ -199,7 +199,7 @@ function Detalhe({
             <LimparHistorico
               communityId={communityId}
               bloqueado={ocupada}
-              aoEnviar={setEncerrando}
+              aoEnviar={() => {}}
               aoMudar={aoMudar}
             />
           ) : null
