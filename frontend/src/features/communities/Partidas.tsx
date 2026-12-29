@@ -78,13 +78,18 @@ export function PartidaEmAndamento({
 }
 
 /** Some na falha: o aviso fica no alto. */
-export function Historico({ resultado, membros, acoes }: Props & { acoes: AcoesDaEncerrada }) {
+export function Historico({
+  resultado,
+  membros,
+  acoes,
+  limpar,
+}: Props & { acoes: AcoesDaEncerrada; limpar?: ReactNode }) {
   const titulo = useId();
   if (resultado?.tipo === "falha") return null;
   return (
     <section aria-labelledby={titulo}>
       <h2 id={titulo}>Partidas</h2>
-      <Lista resultado={resultado} membros={membros} acoes={acoes} />
+      <Lista resultado={resultado} membros={membros} acoes={acoes} limpar={limpar} />
     </section>
   );
 }
@@ -98,10 +103,12 @@ function Lista({
   resultado,
   membros,
   acoes,
+  limpar,
 }: {
   resultado: Vinda;
   membros: Membro[];
   acoes: AcoesDaEncerrada;
+  limpar?: ReactNode;
 }) {
   const prefixo = useId();
   if (resultado === null) return <Carregando />;
@@ -130,6 +137,7 @@ function Lista({
         </ul>
       )}
       {resultado.cortada ? <p className="vazio">Mostrando as 50 mais recentes.</p> : null}
+      {encerradas.length > 0 ? limpar : null}
     </>
   );
 }

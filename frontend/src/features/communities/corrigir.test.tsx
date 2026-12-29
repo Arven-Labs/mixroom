@@ -21,6 +21,8 @@ const URL_CONVITES = `/api/communities/${UUID_COMUNIDADE}/invites/`;
 const URL_CONVITE = `/api/communities/${UUID_COMUNIDADE}/invites/${ID_CONVITE}/`;
 
 const CORRIGIR = "Corrigir resultado";
+const APAGAR = "Apagar partida";
+const LIMPAR = "Limpar histórico";
 const CONTINUAR = "Continuar";
 const VOLTAR = "Voltar";
 const CONFIRMAR = "Confirmar correção";
@@ -368,6 +370,8 @@ describe("salvar", () => {
 describe("uma escrita por vez", () => {
   const tudo = () => [
     ...botoes(CORRIGIR),
+    ...botoes(APAGAR),
+    botao(LIMPAR),
     botao("Registrar resultado"),
     botao("Cancelar partida"),
     botao("Abrir lobby"),

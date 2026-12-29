@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { carregarPartidas } from "../../api/matches";
+import { ApagarPartida } from "./ApagarPartida";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { Banidos } from "./Banidos";
 import { ConvitesAtivos, useRevogacao } from "./ConvitesAtivos";
@@ -19,6 +20,7 @@ import { EncerrarPartida } from "./EncerrarPartida";
 import { GerarConvite, useConvite } from "./GerarConvite";
 import { Membros } from "./Membros";
 import { useModeracao } from "./moderacao";
+import { LimparHistorico } from "./LimparHistorico";
 import { Historico, PartidaEmAndamento } from "./Partidas";
 import { SairDaComunidade, useSaida } from "./SairDaComunidade";
 import { useCarga } from "./useCarga";
@@ -104,7 +106,7 @@ function Detalhe({
   communityId: string;
   comunidade: Comunidade;
   aoMudar: () => void;
-  painelDaDona: (abrindoLobby: boolean, encerrando: boolean) => ReactNode;
+  painelDaDona: (ocupada: boolean) => ReactNode;
   gerandoConvite: boolean;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
@@ -122,9 +124,13 @@ function Detalhe({
     (membro) => membro.member_id === comunidade.member_id && membro.role === "owner",
   );
   // Uma escrita por vez: a recarga (ou a troca de página) de uma cortaria a outra.
-  const ocupada = abrindoLobby || saida.emVoo || revogando || encerrando || moderacao.emVoo;
-  // O que a moderação espera: as outras escritas da responsável. Ela não sai da comunidade.
-  const bloqueiaModeracao = abrindoLobby || revogando || encerrando || gerandoConvite;
+  const ocupada =
+    abrindoLobby ||
+    saida.emVoo ||
+    revogando ||
+    encerrando ||
+    moderacao.emVoo ||
+    gerandoConvite;
   return (
     <>
       <header className="cabecalho">
@@ -142,7 +148,7 @@ function Detalhe({
           <AbrirLobby
             communityId={communityId}
             aoMudar={aoMudar}
-            bloqueado={saida.emVoo || revogando || encerrando || moderacao.emVoo}
+            bloqueado={ocupada}
             aoEnviar={setAbrindoLobby}
           />
         </>
@@ -153,7 +159,7 @@ function Detalhe({
         resultado={partidas}
         membros={comunidade.members}
         aoTentarDeNovo={aoMudar}
-        bloqueado={abrindoLobby || moderacao.emVoo}
+        bloqueado={ocupada}
         acoes={(partida) =>
           souDona || partida.iniciadaPor === comunidade.member_id ? (
             <EncerrarPartida
@@ -165,37 +171,56 @@ function Detalhe({
           ) : null
         }
       />
-      {souDona ? painelDaDona(abrindoLobby, encerrando) : null}
+      {souDona ? painelDaDona(ocupada) : null}
       <Membros
         membros={comunidade.members}
         meuId={comunidade.member_id}
         souDona={souDona}
         moderacao={moderacao}
-        bloqueado={bloqueiaModeracao}
+        bloqueado={ocupada}
       />
       {souDona ? (
         <Banidos
           communityId={communityId}
           moderacao={moderacao}
-          bloqueado={bloqueiaModeracao}
+          bloqueado={ocupada}
         />
       ) : null}
       {souDona ? null : (
-        <SairDaComunidade {...saida} bloqueado={abrindoLobby || encerrando} />
+        <SairDaComunidade {...saida} bloqueado={ocupada} />
       )}
       <Historico
         resultado={partidas}
         membros={comunidade.members}
-        acoes={(partida, placar, idDaData) =>
+        limpar={
           souDona ? (
-            <CorrigirResultado
-              matchId={partida.id}
-              atual={placar}
-              descritoPor={idDaData}
+            <LimparHistorico
+              communityId={communityId}
               bloqueado={ocupada}
               aoEnviar={setEncerrando}
               aoMudar={aoMudar}
             />
+          ) : null
+        }
+        acoes={(partida, placar, idDaData) =>
+          souDona ? (
+            <>
+              <CorrigirResultado
+                matchId={partida.id}
+                atual={placar}
+                descritoPor={idDaData}
+                bloqueado={ocupada}
+                aoEnviar={setEncerrando}
+                aoMudar={aoMudar}
+              />
+              <ApagarPartida
+                matchId={partida.id}
+                descritoPor={idDaData}
+                bloqueado={ocupada}
+                aoEnviar={setEncerrando}
+                aoMudar={aoMudar}
+              />
+            </>
           ) : null
         }
       />
@@ -216,7 +241,7 @@ function Conteudo({
   communityId: string;
   aoTentarDeNovo: () => void;
   aoMudar: () => void;
-  painelDaDona: (abrindoLobby: boolean, encerrando: boolean) => ReactNode;
+  painelDaDona: (ocupada: boolean) => ReactNode;
   gerandoConvite: boolean;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
@@ -317,15 +342,15 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         communityId={communityId}
         aoTentarDeNovo={recarregar}
         aoMudar={aoMudar}
-        painelDaDona={(abrindoLobby, encerrando) => (
+        painelDaDona={(ocupada) => (
           <>
-            <GerarConvite {...convite} bloqueado={encerrando || moderacao.emVoo} />
+            <GerarConvite {...convite} bloqueado={ocupada} />
             <ConvitesAtivos
               communityId={communityId}
               versao={versaoDaLista}
               conviteNaTela={convite.conviteId}
               revogacao={revogacao}
-              bloqueado={abrindoLobby || encerrando || moderacao.emVoo}
+              bloqueado={ocupada}
               aoTentarDeNovo={novaBusca}
             />
           </>
