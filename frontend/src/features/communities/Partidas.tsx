@@ -14,6 +14,11 @@ export function quando(data: Date): string {
   return `${dia}/${data.getFullYear()} às ${hora}`;
 }
 
+/** Com segundos: distingue linhas que a lista mostra uma ao lado da outra (membros, banidos). */
+export function quandoComSegundos(data: Date): string {
+  return `${quando(data)}:${doisDigitos(data.getSeconds())}`;
+}
+
 /** O número é o da lista de membros desta carga; quem saiu vai para o fim. */
 function time(partida: Partida, numero: 1 | 2, membros: Membro[]): string {
   const posicoes = partida.jogadores

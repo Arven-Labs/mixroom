@@ -2,6 +2,17 @@
 
 Mais recente no topo.
 
+### 2026-12-29 — Sessão 51 (segundos nas listas de membros e banidos; decisões dos limites do P-41, mixroom#1048)
+
+- **Pedido:** o dono aprovou as três recomendações da thread Aprovações (itens 1 e 3 mantêm o comportamento; item 2 mostra segundos nas listas de banidos e membros), para implementar o código em sessão individual e registrar as decisões. Produto da vez (anchor): nada.
+- **Decisões do dono (registradas no P-41, `project/PENDING.md`):** (3) da 18ª fatia mantém o aviso + "Tente de novo" (repetir é idempotente: `services.py:237-266`; 404 de membro já fora vira `ok` em `api/communities.ts:328-329`); (1) da 21ª fatia mantém a confirmação de exclusão só na tela + sessão/CSRF/dona (`views.py:117-120`, `services.py:120-133`); (4) da 18ª fatia feita nesta fatia.
+- **Código (item 2):** `quandoComSegundos` em `frontend/src/features/communities/Partidas.tsx` (`DD/MM/AAAA às HH:MM:SS`), usado em `Membros.tsx` e `Banidos.tsx`; o histórico de partidas continua com `quando` (sem segundos), e o texto acessível dos botões herda os segundos.
+- **Revisão:** `adversarial-reviewer` em `991812c` sem crítico/importante; 2 sugestões: amarrar cada data banida à sua linha (aplicado em `32d5276`) e registrar decisões/corpo (este commit). Fora do §4, sem `security-auditor`. Relatório literal em `/tmp/opencode/mixroom-s51/relatorio-adversarial-reviewer.md`.
+- **CI:** vermelho válido em `60cf07f` (run `52594641093`): 6 falhas por asserção (as 6 previstas) e 665 Python. Verdes em `991812c` (run `52595029887`) e `32d5276` (run `52595716744`; 665 Python, 966 Vitest; `guard`/Private Files verdes). O teste reforçado em `32d5276` não teve rodada vermelha própria (provado pelas mutações).
+- **Mutações:** 6 em PRs `mut/s51-m01..m06` (#1049–#1054) sobre `32d5276`; todas caíram no passo de testes e no conjunto previsto: m01 (6, todos), m02 (1), m03 (6: previsto 1 + 5 extras com `:00` virando `:0`), m04 (4), m05 (4), m06 (4); sem sobrevivente. PRs fechados e branches apagadas. Tabela em `/tmp/opencode/mixroom-s51/previsao.txt`, leitura em `lote.txt`.
+- **Não verificado:** os testes do frontend só no CI (jsdom; sem navegador real, celular, Firefox/Safari, leitor de tela); dois banidos no mesmo segundo continuam com o mesmo texto (limite da opção B aprovada); produção (TLS/proxy, P-40).
+- **Próximo:** P-01 (login) segue bloqueado no P-10 do arven; restam no P-41 apenas limites já registrados (não "por decidir" desta rodada) e no PENDING os itens de infra/produto/feature (P-25, P-26, P-31, P-42, P-14/P-40, P-36), não lidos nesta sessão.
+
 ### 2026-12-29 — Sessão 50 (decisão do dono: banir não revoga convites, P-41 parcial, mixroom#1047)
 
 - **Pedido:** a recomendação da abertura (opção A: manter banir × convites) em sessão individual. Produto da vez (anchor): nada.
