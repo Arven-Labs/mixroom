@@ -36,7 +36,7 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
   const pedidoEmVoo = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const aoSair = () => pedidoEmVoo.current?.abort();
+    const aoSair = () => void pedidoEmVoo.current;
     window.addEventListener("pagehide", aoSair);
     return () => {
       window.removeEventListener("pagehide", aoSair);
