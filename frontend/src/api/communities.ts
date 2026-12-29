@@ -356,8 +356,8 @@ export function banirMembro(
   memberId: string,
   signal: AbortSignal,
 ): Promise<ResultadoDeModeracao> {
-  const caminho = `/api/communities/${communityId}/bans/${memberId}/`;
-  return escrever(caminho, "PUT", null, signal, lerSaida);
+  const caminho = `/api/communities/${communityId}/members/${memberId}/`;
+  return escrever(caminho, "DELETE", null, signal, lerSaida);
 }
 
 export function desbanirMembro(
