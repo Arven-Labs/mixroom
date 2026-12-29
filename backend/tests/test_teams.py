@@ -473,6 +473,8 @@ def test_swap_only_reaches_seated_members_of_this_lobby(
     for outsider in outsiders:
         refused = client.post(swap_url(table.lobby.pk), swap_body(bia, outsider), format="json")
         assert answer(refused) == NOT_FOUND
+        refused = client.post(swap_url(table.lobby.pk), swap_body(outsider, bia), format="json")
+        assert answer(refused) == NOT_FOUND
 
     for lobby_id in (uuid.uuid4(), other_lobby.pk):
         refused = client.post(swap_url(lobby_id), swap_body(bia, caio), format="json")
@@ -728,6 +730,24 @@ def test_a_target_who_left_while_the_move_waited_is_not_found(make_account: Make
     )
 
     assert (waited, outcomes) == (True, ["SeatNotFound"])
+
+
+def test_swapping_in_the_same_team_does_not_announce(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia, table.caio)
+    calls: list[uuid.UUID] = []
+    monkeypatch.setattr(services.realtime, "notify_lobby", calls.append)
+
+    services.swap_seats(
+        table.bia,
+        table.lobby.pk,
+        handle(table.community, table.bia),
+        handle(table.community, table.caio),
+    )
+
+    assert calls == []
 
 
 def test_a_failure_while_announcing_undoes_the_swap(

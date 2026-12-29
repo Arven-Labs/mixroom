@@ -21,8 +21,10 @@ const TOKEN = "t".repeat(64);
 
 const FALHA = "Não foi possível confirmar. Tente de novo.";
 const SESSAO = "Sessão não ativa. Entre novamente.";
+const BOTAO_DE_MOVER = /^Mover Jogador /;
 const BOTAO_DE_TROCAR = /^Trocar Jogador /;
 const FRASE = "Escolha quem troca de time com Jogador 1.";
+const PRIMEIRO_DO_TIME1 = "aaaaaaaa-0000-4000-8000-000000000100";
 
 type Assento = ReturnType<typeof assento>;
 type Pedido = (init: RequestInit | undefined) => Promise<Response>;
@@ -72,6 +74,13 @@ const TROCADO: Assento[] = [
   ...noTime(1, 4),
   ...noTime(2, 4),
 ];
+
+/** Só o candidato mudou de time; o Time 2 continua cheio (5 no total). */
+const CANDIDATO_MUDOU: Assento[] = CHEIO.map((um) => {
+  if (um.member_id === MEMBRO_2) return assento(MEMBRO_2, { team: 1 });
+  if (um.member_id === PRIMEIRO_DO_TIME1) return assento(PRIMEIRO_DO_TIME1, { team: 2 });
+  return um;
+});
 
 async function abrir(
   opcoes: {
@@ -167,6 +176,16 @@ describe("o botão do time cheio", () => {
     expect(botao(mover(2, "Time 1"))).toBeEnabled();
     expect(botao(mover(1, "Time 2"))).toBeEnabled();
     expect(screen.getByRole("heading", { name: "Time 1 (5/5)" })).toBeInTheDocument();
+  });
+
+  it("outro membro não vê os botões nem a escolha da troca", async () => {
+    await abrir({ criadoPor: MEMBRO_2, papel: "member" });
+
+    expect(screen.getByRole("heading", { name: "Time 1 (5/5)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Time 2 (5/5)" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: BOTAO_DE_MOVER })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: BOTAO_DE_TROCAR })).not.toBeInTheDocument();
+    expect(screen.queryByText(FRASE)).not.toBeInTheDocument();
   });
 });
 
@@ -341,7 +360,7 @@ describe("a escolha e o snapshot", () => {
 describe("falha da troca", () => {
   it.each<[string, Pedido]>([
     ["400", responde(400, { code: "invalid_request" })],
-    ["409", responde(409, { code: "team_full" })],
+    ["403", responde(403, { code: "permission_denied" })],
     ["429", responde(429, { code: "throttled" })],
     ["500", responde(500, { code: "internal_error" })],
     ["rede", () => Promise.reject(new TypeError("Failed to fetch"))],
@@ -373,6 +392,12 @@ describe("falha da troca", () => {
     ["a troca foi feita", TROCADO],
     ["o jogador saiu do lobby", CHEIO.filter((a) => a.member_id !== MEMBRO_1)],
     ["o candidato saiu do lobby", CHEIO.filter((a) => a.member_id !== MEMBRO_2)],
+    [
+      "o jogador mudou de time",
+      CHEIO.map((a) => (a.member_id === MEMBRO_1 ? assento(MEMBRO_1) : a)),
+    ],
+    ["o candidato mudou de time", CANDIDATO_MUDOU],
+    ["o destino deixou de estar cheio", CHEIO.slice(0, -1)],
   ])("o aviso some quando %s, e não volta", async (_caso, assentos) => {
     const tela = await abrir({ trocas: [responde(500, {})] });
     await clicar(mover(1, "Time 2"));

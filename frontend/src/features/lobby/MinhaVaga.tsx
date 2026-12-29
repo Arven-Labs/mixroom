@@ -105,8 +105,15 @@ function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
       const { mover, alvo, de, para } = pedido.trocar;
       const um = lobby.seats.find((candidato) => candidato.member_id === mover);
       const dois = lobby.seats.find((candidato) => candidato.member_id === alvo);
-      // Sem os dois, ou com qualquer um fora do lugar de antes, repetir não é o que se quer.
-      return um === undefined || dois === undefined || um.team !== de || dois.team !== para;
+      // Sem os dois, com qualquer um fora do lugar de antes ou com o destino menos que
+      // cheio, repetir não é o que se quer.
+      return (
+        um === undefined ||
+        dois === undefined ||
+        um.team !== de ||
+        dois.team !== para ||
+        !timeCheio(lobby, para)
+      );
     }
     // Também não há o que repetir se o jogador saiu ou se o destino encheu.
     const assento = lobby.seats.find((candidato) => candidato.member_id === pedido.mover);
