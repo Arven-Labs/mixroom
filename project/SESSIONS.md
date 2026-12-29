@@ -2,6 +2,19 @@
 
 Mais recente no topo.
 
+### 2026-12-29 — Sessão 45 (remover, banir e desbanir pela tela, P-41 parcial, mixroom#947)
+
+- **Pedido:** a fatia recomendada na abertura, em sessão individual; plano aprovado. Produto da vez (anchor): nada.
+- **Decisões do dono:** entram remover, banir e a lista de banidos com desbanir, todos em dois passos; cada membro mostra a data de entrada; os textos das três confirmações e os rótulos.
+- **Desvios do plano, reversíveis:** o hook ficou em `moderacao.ts`; o aviso de envio interrompido pelo "voltar" sai quando a lista nova mostra o efeito (a revisão achou que a lista renumerada ao lado de "Tente de novo" podia levar a tirar a pessoa errada).
+- **Aplicado da revisão:** esse aviso; o banimento se confirma pela lista de banidos, não pela ausência nos membros; "Gerar convite" em voo apaga a moderação; testes do ciclo de vida.
+- **Revisão:** `security-auditor` e `adversarial-reviewer` no diff até `96eb084` e nos deltas até `453924b`, sem achado crítico, alto, médio ou importante aberto. Os baixos que ficaram são os limites do P-41.
+- **CI:** vermelho do esqueleto `16e5d7b` (run 52432161340), 43 falhas; `c0619dc` caiu no lint (run 52433419287); verdes em `96eb084`, `0195906` e `453924b` (run 52435450837; 613 testes de Python). Sem rodada vermelha própria: os testes acrescentados depois da revisão.
+- **Mutações:** 20 em PRs `mut/s45-*` (#948–#967) sobre `453924b`; todas caíram no passo de testes, nos testes previstos, sem sobrevivente.
+- **Prova na VM** (Postgres descartável, API, build de produção no `vite preview`, Chromium a 390 px) em `453924b`: o clique duplo em "Remover" só abre a confirmação; remover, banir e desbanir com o banco conferido; membro comum vê as datas, sem botões nem "Banidos"; sem rolagem lateral em 375, 390 e 1280 px.
+- **Não verificado:** produção (TLS e proxy, P-40); aparelho real, Firefox e Safari; o "voltar" no navegador; leitor de tela.
+- **Próximo:** decidir os itens "por decidir" dos limites da 18ª fatia (P-41). Não li as demais fatias que faltam.
+
 ### 2026-12-28 — Sessão 44 (manter a posição depois de salvar, P-41 parcial, mixroom#934)
 
 - **Pedido:** a próxima fatia combinada na Sessão 43; plano aprovado. Produto da vez (anchor): nada.
