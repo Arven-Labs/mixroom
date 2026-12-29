@@ -1,9 +1,9 @@
 /** Partidas na página da comunidade: a em andamento no alto e o histórico no fim. */
 
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import type { Membro } from "../../api/communities";
-import type { Partida, Placar, ResultadoDePartidas } from "../../api/matches";
+import { carregarMaisPartidas, type Partida, type Placar, type ResultadoDePartidas } from "../../api/matches";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 
 const doisDigitos = (numero: number) => String(numero).padStart(2, "0");
@@ -79,17 +79,24 @@ export function PartidaEmAndamento({
 
 /** Some na falha: o aviso fica no alto. */
 export function Historico({
+  communityId,
   resultado,
   membros,
   acoes,
   limpar,
-}: Props & { acoes: AcoesDaEncerrada; limpar?: ReactNode }) {
+}: Props & { communityId: string; acoes: AcoesDaEncerrada; limpar?: ReactNode }) {
   const titulo = useId();
   if (resultado?.tipo === "falha") return null;
   return (
     <section aria-labelledby={titulo}>
       <h2 id={titulo}>Partidas</h2>
-      <Lista resultado={resultado} membros={membros} acoes={acoes} limpar={limpar} />
+      <Lista
+        communityId={communityId}
+        resultado={resultado}
+        membros={membros}
+        acoes={acoes}
+        limpar={limpar}
+      />
     </section>
   );
 }
@@ -100,22 +107,102 @@ type Vinda = Exclude<ResultadoDePartidas, { tipo: "falha" }> | null;
 type AcoesDaEncerrada = (partida: Partida, placar: Placar, idDaData: string) => ReactNode;
 
 function Lista({
+  communityId,
   resultado,
   membros,
   acoes,
   limpar,
 }: {
+  communityId: string;
   resultado: Vinda;
   membros: Membro[];
   acoes: AcoesDaEncerrada;
   limpar?: ReactNode;
 }) {
-  const prefixo = useId();
   if (resultado === null) return <Carregando />;
   if (resultado.tipo === "sessao") return <Aviso texto={SESSAO_INATIVA} />;
-  const encerradas = resultado.partidas.flatMap((partida) =>
+  return (
+    <ListaComMais
+      communityId={communityId}
+      inicial={resultado}
+      membros={membros}
+      acoes={acoes}
+      limpar={limpar}
+    />
+  );
+}
+
+type EstadoDeMais = "ocioso" | "carregando" | "falha" | "sessao";
+
+function ListaComMais({
+  communityId,
+  inicial,
+  membros,
+  acoes,
+  limpar,
+}: {
+  communityId: string;
+  inicial: Extract<ResultadoDePartidas, { tipo: "ok" }>;
+  membros: Membro[];
+  acoes: AcoesDaEncerrada;
+  limpar?: ReactNode;
+}) {
+  const prefixo = useId();
+  const [extras, setExtras] = useState<Partida[]>([]);
+  const [cursor, setCursor] = useState<string | null>(inicial.proximoCursor);
+  const [estado, setEstado] = useState<EstadoDeMais>("ocioso");
+  const pedidoEmVoo = useRef<AbortController | null>(null);
+
+  useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+
+  const carregarMais = () => {
+    if (cursor === null || pedidoEmVoo.current !== null) return;
+    const controlador = new AbortController();
+    pedidoEmVoo.current = controlador;
+    setEstado("carregando");
+    void carregarMaisPartidas(communityId, cursor, controlador.signal).then(
+      (resultado) => {
+        if (controlador.signal.aborted) return;
+        pedidoEmVoo.current = null;
+        if (resultado.tipo === "ok") {
+          setExtras((atuais) => [...atuais, ...resultado.partidas]);
+          setCursor(resultado.proximoCursor);
+          setEstado("ocioso");
+        } else if (resultado.tipo === "sessao") {
+          setEstado("sessao");
+        } else {
+          setEstado("falha");
+        }
+      },
+      () => {
+        // Só rejeita quando a tela sai (aborto); nada a mostrar.
+      },
+    );
+  };
+
+  const encerradas = [...inicial.partidas, ...extras].flatMap((partida) =>
     partida.placar === null ? [] : [{ partida, placar: partida.placar }],
   );
+
+  const controle =
+    estado === "falha" ? (
+      <Aviso
+        texto="Não foi possível carregar as partidas mais antigas."
+        aoTentarDeNovo={carregarMais}
+      />
+    ) : estado === "sessao" ? (
+      <Aviso texto={SESSAO_INATIVA} />
+    ) : cursor === null ? null : (
+      <button
+        type="button"
+        className="botao"
+        disabled={estado === "carregando"}
+        onClick={carregarMais}
+      >
+        {estado === "carregando" ? "Carregando…" : "Ver mais antigas"}
+      </button>
+    );
+
   return (
     <>
       {encerradas.length === 0 ? (
@@ -136,7 +223,7 @@ function Lista({
           ))}
         </ul>
       )}
-      {resultado.cortada ? <p className="vazio">Mostrando as 50 mais recentes.</p> : null}
+      {controle}
       {encerradas.length > 0 ? limpar : null}
     </>
   );
