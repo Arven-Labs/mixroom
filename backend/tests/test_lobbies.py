@@ -1,3 +1,4 @@
+import threading
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
@@ -624,6 +625,89 @@ def test_the_last_two_leaving_at_once_delete_the_lobby(make_account: MakeAccount
 
         assert outcomes == ["ok", "ok"]
         assert not Lobby.objects.filter(pk=lobby.pk).exists()
+
+
+# --- a resposta montada na mesma transação da escrita ---
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("action", ["create", "join", "ready", "shuffle", "move"])
+def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
+    make_account: MakeAccount,
+    client_for: ClientFor,
+    monkeypatch: pytest.MonkeyPatch,
+    action: str,
+) -> None:
+    table = Table(make_account)
+    if action == "create":
+        Lobby.objects.all().delete()
+    elif action in ("ready", "shuffle", "move"):
+        services.join(table.caio, table.lobby.pk)
+    threads: list[threading.Thread] = []
+    outcomes: list[list[str]] = []
+    lobby_ids: list[uuid.UUID] = []
+
+    def racing(original: Callable[..., Lobby]) -> Callable[..., Lobby]:
+        def wrapped(*args: object, **kwargs: object) -> Lobby:
+            lobby = original(*args, **kwargs)
+            lobby_ids.append(lobby.pk)
+            thread, outcome = concurrency.start_competing(
+                lambda: services.close(table.ana, lobby.pk)
+            )
+            threads.append(thread)
+            outcomes.append(outcome)
+            return lobby
+
+        return wrapped
+
+    client = client_for(table.caio if action == "join" else table.bia)
+    try:
+        if action == "create":
+            monkeypatch.setattr(services, "create_lobby", racing(services.create_lobby))
+            response = client.post(lobbies_url(table.community.pk))
+            expected_status = 201
+        elif action == "join":
+            monkeypatch.setattr(services, "join", racing(services.join))
+            response = client.post(action_url(table.lobby.pk, "join"))
+            expected_status = 200
+        elif action == "ready":
+            monkeypatch.setattr(services, "set_ready", racing(services.set_ready))
+            response = client.put(
+                action_url(table.lobby.pk, "ready"), {"ready": True}, format="json"
+            )
+            expected_status = 200
+        elif action == "shuffle":
+            monkeypatch.setattr(services, "shuffle_teams", racing(services.shuffle_teams))
+            response = client.post(f"/api/lobbies/{table.lobby.pk}/teams/shuffle/")
+            expected_status = 200
+        else:
+            monkeypatch.setattr(services, "set_team", racing(services.set_team))
+            target = handle(table.community, table.caio)
+            response = client.put(
+                f"/api/lobbies/{table.lobby.pk}/seats/{target}/team/",
+                {"team": 1},
+                format="json",
+            )
+            expected_status = 200
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert response.status_code == expected_status
+    body = response.json()
+    assert lobby_ids == [uuid.UUID(body["id"])]
+    assert outcomes == [["ok"]]
+    assert all(not thread.is_alive() for thread in threads)
+    assert not Lobby.objects.filter(pk=lobby_ids[0]).exists()
+    people = [table.bia] if action == "create" else [table.bia, table.caio]
+    seats = {seat["member_id"]: seat for seat in body["seats"]}
+    assert set(seats) == {str(handle(table.community, account)) for account in people}
+    if action == "ready":
+        assert seats[str(handle(table.community, table.caio))]["ready"] is True
+    elif action == "shuffle":
+        assert {seat["team"] for seat in seats.values()} == {1, 2}
+    elif action == "move":
+        assert seats[str(handle(table.community, table.caio))]["team"] == 1
 
 
 # --- o que o banco garante ---

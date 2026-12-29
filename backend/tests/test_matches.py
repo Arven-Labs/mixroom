@@ -1,4 +1,5 @@
 import base64
+import threading
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
@@ -231,6 +232,46 @@ def test_starting_copies_the_two_teams(table: Table, client_for: ClientFor, who:
     assert str(Match.objects.get().pk) == body["id"]
     # O lobby continua como estava.
     assert LobbySeat.objects.filter(lobby=table.lobby).count() == 3
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_start_response_keeps_its_players_when_cancelled_right_after(
+    make_account: MakeAccount,
+    client_for: ClientFor,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    table = Table(make_account)
+    teams_of(table)
+    threads: list[threading.Thread] = []
+    outcomes: list[list[str]] = []
+    matches: list[uuid.UUID] = []
+    original = services.start_match
+
+    def racing(account: Account, lobby_id: uuid.UUID) -> Match:
+        match = original(account, lobby_id)
+        matches.append(match.pk)
+        thread, outcome = concurrency.start_competing(
+            lambda: services.cancel_match(table.ana, match.pk)
+        )
+        threads.append(thread)
+        outcomes.append(outcome)
+        return match
+
+    monkeypatch.setattr(services, "start_match", racing)
+    try:
+        response = client_for(table.bia).post(start_url(table.lobby.pk))
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert set(body) == FIELDS
+    assert lineup(body) == expected_lineup(table)
+    assert matches == [uuid.UUID(body["id"])]
+    assert outcomes == [["ok"]]
+    assert all(not thread.is_alive() for thread in threads)
+    assert not Match.objects.filter(pk=matches[0]).exists()
 
 
 @pytest.mark.parametrize(
