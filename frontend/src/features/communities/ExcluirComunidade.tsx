@@ -70,7 +70,7 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
       // Substitui a entrada: o "voltar" não deve reabrir a comunidade que não existe mais.
       window.location.replace("/");
     } else if (resultado.tipo === "sessao") {
-      setSemSessao(true);
+      setSemSessao(false);
     } else {
       setAviso(resultado.tipo);
     }
