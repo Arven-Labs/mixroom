@@ -103,7 +103,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                     className="botao"
                     disabled={desabilitado}
                     aria-describedby={descricao}
-                    onClick={() => abrir("remover")}
+                    onClick={() => void agir("remover", membro.member_id)}
                   >
                     Remover
                   </button>
