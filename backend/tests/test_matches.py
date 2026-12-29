@@ -1695,7 +1695,7 @@ def test_a_failure_while_pruning_undoes_the_result(
 ) -> None:
     match = stored(table)
 
-    def explode(community_id: uuid.UUID) -> None:
+    def explode(community_id: uuid.UUID, keep_pk: uuid.UUID | None = None) -> None:
         raise RuntimeError(f"falha na poda de {community_id}")
 
     monkeypatch.setattr(services, "_prune_history", explode)
