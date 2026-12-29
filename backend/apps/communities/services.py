@@ -168,9 +168,8 @@ def _prune_dead_invites(community_id: uuid.UUID) -> None:
     `usable_invites`: revogado, vencido ou esgotado; o corte é pela criação (`created_at`, `pk`).
     O expurgo vai em lotes para um legado grande não virar um `IN` gigante.
     """
-    now = timezone.now()
     dead = Invite.objects.filter(community_id=community_id).filter(
-        Q(revoked_at__isnull=False) | Q(expires_at__lte=now) | Q(uses__gte=F("max_uses"))
+        Q(revoked_at__isnull=False) | Q(uses__gte=F("max_uses"))
     )
     ordered = dead.order_by("-created_at", "-pk").values_list("pk", flat=True)
     while batch := list(
