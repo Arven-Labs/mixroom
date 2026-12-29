@@ -19,6 +19,7 @@ import uuid
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.accounts.models import Account
@@ -156,7 +157,25 @@ def create_invite(
             expires_at=timezone.now() + timedelta(days=expires_in_days),
             max_uses=max_uses,
         )
+        _prune_dead_invites(community.pk)
     return invite, code
+
+
+def _prune_dead_invites(community_id: uuid.UUID) -> None:
+    """Mantém os `MAX_DEAD_INVITES` convites mortos mais recentes da comunidade (P-23).
+
+    Roda na transação e na trava da comunidade de `create_invite`. Morto é o complemento de
+    `usable_invites`: revogado, vencido ou esgotado; o corte é pela criação (`created_at`, `pk`).
+    """
+    now = timezone.now()
+    dead = Invite.objects.filter(community_id=community_id).filter(
+        Q(revoked_at__isnull=False) | Q(expires_at__lte=now) | Q(uses__gte=F("max_uses"))
+    )
+    excess = list(
+        dead.order_by("-created_at", "-pk").values_list("pk", flat=True)[rules.MAX_DEAD_INVITES :]
+    )
+    if excess:
+        Invite.objects.filter(pk__in=excess).delete()
 
 
 def revoke_invite(membership: Membership, invite_id: uuid.UUID) -> None:

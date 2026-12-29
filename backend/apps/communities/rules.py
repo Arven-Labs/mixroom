@@ -14,6 +14,9 @@ COMMUNITY_CURSOR_MAX_LENGTH = 200
 MAX_MEMBERS = 50
 
 MAX_ACTIVE_INVITES = 10
+# Convites mortos (revogado, vencido ou esgotado) mantidos por comunidade (P-23); os mais
+# antigos saem quando uma nova criação passa do teto.
+MAX_DEAD_INVITES = 50
 DEFAULT_INVITE_DAYS = 7
 MAX_INVITE_DAYS = 30
 DEFAULT_INVITE_USES = 10
