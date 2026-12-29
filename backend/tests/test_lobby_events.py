@@ -379,6 +379,44 @@ def test_removing_a_member_closes_their_stream_and_updates_the_others(table: Tab
 
 
 @pytest.mark.django_db(transaction=True)
+def test_deleting_the_community_closes_its_streams_and_keeps_other_communities(
+    table: Table, make_account: Callable[[str], Account]
+) -> None:
+    dani = make_account("dani")
+    other_community = communities.create_community(dani, "Outra").community
+    other_lobby = services.create_lobby(dani, other_community.pk)
+
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        deleted_stream = streaming(await watcher.get(events_url(table.lobby.pk)))
+        await next_event(deleted_stream)
+
+        outsider = await logged_in(dani)
+        kept_stream = streaming(await outsider.get(events_url(other_lobby.pk)))
+        await next_event(kept_stream)
+
+        await sync_to_async(communities.delete_community, thread_sensitive=True)(
+            table.ana, table.community.pk
+        )
+
+        assert await next_event(deleted_stream) == {"lobby": None}
+        with pytest.raises(StopAsyncIteration):
+            await next_event(deleted_stream)
+        await _wait_until(lambda: table.lobby.pk not in realtime.hub._subscribers)
+        assert other_lobby.pk in realtime.hub._subscribers
+
+        await sync_to_async(services.set_ready, thread_sensitive=True)(dani, other_lobby.pk, True)
+        event = await read_until(
+            kept_stream,
+            lambda e: e["lobby"] is not None and e["lobby"]["seats"][0]["ready"] is True,
+        )
+        assert event["lobby"]["id"] == str(other_lobby.pk)
+        await close_stream(kept_stream)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
 def test_a_refused_write_does_not_notify(table: Table) -> None:
     async def scenario() -> None:
         watcher = await logged_in(table.caio)

@@ -9,6 +9,7 @@ from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.models import Account
@@ -90,10 +91,33 @@ class CommunityListView(PostThrottledView):
 
 
 class CommunityDetailView(APIView):
+    throttle_scope = "community_change"
+
+    def get_throttles(self) -> list[BaseThrottle]:
+        if self.request.method in ("PATCH", "DELETE"):
+            return [ScopedRateThrottle()]
+        return []
+
     def get(self, request: Request, community_id: uuid.UUID) -> Response:
         membership = _membership(request, community_id)
         members = MemberSerializer(selectors.members_of(membership), many=True)
         return Response({**CommunitySerializer(membership).data, "members": members.data})
+
+    def patch(self, request: Request, community_id: uuid.UUID) -> Response:
+        serializer = NewCommunitySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with _refusals():
+            membership = services.rename_community(
+                cast(Account, request.user),
+                community_id,
+                serializer.validated_data["name"],
+            )
+        return Response(CommunitySerializer(membership).data)
+
+    def delete(self, request: Request, community_id: uuid.UUID) -> Response:
+        with _refusals():
+            services.delete_community(cast(Account, request.user), community_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class InviteListView(PostThrottledView):
@@ -108,12 +132,8 @@ class InviteListView(PostThrottledView):
         membership = _owner(request, community_id)
         serializer = NewInviteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        try:
+        with _refusals():
             invite, code = services.create_invite(membership, **serializer.validated_data)
-        except services.NotOwner as error:
-            raise PermissionDenied from error
-        except services.CommunityError as error:
-            raise Conflict(code=error.code) from error
         body = {**InviteSerializer(invite).data, "invite_code": code}
         return Response(body, status=status.HTTP_201_CREATED)
 

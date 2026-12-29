@@ -13,7 +13,12 @@ import {
   resumo,
 } from "../test/comunidades";
 import { MEMBRO_1, MEMBRO_2, MEMBRO_3, UUID_COMUNIDADE, UUID_LOBBY, lobby } from "../test/lobby";
-import { carregarComunidade, listarComunidades } from "./communities";
+import {
+  carregarComunidade,
+  excluirComunidade,
+  listarComunidades,
+  renomearComunidade,
+} from "./communities";
 
 const sinal = () => new AbortController().signal;
 const html = () => () => new Response("<!doctype html>", { status: 200 });
@@ -181,6 +186,201 @@ describe("listarComunidades", () => {
 
     await expect(listarComunidades(controlador.signal)).rejects.toThrow();
     expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("escritas da comunidade", () => {
+  const URL_CSRF = "/api/csrf/";
+  const TOKEN = "t".repeat(64);
+
+  type Pedido = () => Response;
+
+  function preparar(
+    alvo: Pedido,
+    csrf: Pedido = () => respostaJson(200, { token: TOKEN }),
+  ) {
+    const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
+      const chave = `${init?.method ?? "GET"} ${String(entrada)}`;
+      if (chave === `GET ${URL_CSRF}`) return Promise.resolve(csrf());
+      if (chave === `PATCH ${URL_DETALHE}` || chave === `DELETE ${URL_DETALHE}`) {
+        return Promise.resolve(alvo());
+      }
+      return Promise.reject(new Error(`pedido não previsto: ${chave}`));
+    });
+    vi.stubGlobal("fetch", fetchFalso);
+    return fetchFalso;
+  }
+
+  function respostaJson(status: number, corpo: unknown): Response {
+    return new Response(JSON.stringify(corpo), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  it("renomear pede o token, manda PATCH com o nome e confirma o 200", async () => {
+    const fetchFalso = preparar(() => respostaJson(200, { name: "Várzea" }));
+
+    expect(await renomearComunidade(UUID_COMUNIDADE, "Várzea", sinal())).toEqual({
+      tipo: "ok",
+    });
+
+    const chamadas = fetchFalso.mock.calls;
+    expect(chamadas.map(([url, init]) => `${init?.method} ${String(url)}`)).toEqual([
+      `GET ${URL_CSRF}`,
+      `PATCH ${URL_DETALHE}`,
+    ]);
+    const [, init] = chamadas[1] ?? [];
+    expect(init).toMatchObject({
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: expect.any(AbortSignal),
+    });
+    expect(new Headers(init?.headers).get("X-CSRFToken")).toBe(TOKEN);
+    expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
+    expect(JSON.parse(String(init?.body))).toEqual({ name: "Várzea" });
+  });
+
+  it.each<[number, object, string]>([
+    [400, { code: "invalid_request" }, "nome_recusado"],
+    [404, { code: "not_found" }, "nao_encontrado"],
+    [403, { code: "not_authenticated" }, "sessao"],
+    [429, { code: "throttled" }, "muitas_tentativas"],
+    [403, { code: "permission_denied" }, "falha"],
+    [400, { code: "outro" }, "falha"],
+    [429, {}, "falha"],
+    [404, {}, "falha"],
+    [500, { code: "internal_error" }, "falha"],
+    [204, {}, "falha"],
+  ])("renomear com %i %j vira %s", async (status, corpo, tipo) => {
+    const fetchFalso = preparar(() =>
+      status === 204 ? new Response(null, { status }) : respostaJson(status, corpo),
+    );
+
+    expect(await renomearComunidade(UUID_COMUNIDADE, "Várzea", sinal())).toEqual({ tipo });
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
+  });
+
+  it.each<[string, Pedido, string]>([
+    ["sem sessão", () => respostaJson(403, { code: "not_authenticated" }), "sessao"],
+    ["500", () => respostaJson(500, {}), "falha"],
+    ["token ausente", () => respostaJson(200, {}), "falha"],
+  ])("renomear com o token falhando (%s) vira %s sem chamar a rota", async (_caso, csrf, tipo) => {
+    const fetchFalso = preparar(
+      () => {
+        throw new Error("não devia chamar a rota");
+      },
+      csrf,
+    );
+
+    expect(await renomearComunidade(UUID_COMUNIDADE, "Várzea", sinal())).toEqual({ tipo });
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it("renomear com rejeição de rede vira falha", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.reject(new TypeError("sem rede"))));
+
+    expect(await renomearComunidade(UUID_COMUNIDADE, "Várzea", sinal())).toEqual({
+      tipo: "falha",
+    });
+  });
+
+  it("excluir pede o token, manda DELETE sem corpo e confirma o 204", async () => {
+    const fetchFalso = preparar(() => new Response(null, { status: 204 }));
+
+    expect(await excluirComunidade(UUID_COMUNIDADE, sinal())).toEqual({ tipo: "ok" });
+
+    const chamadas = fetchFalso.mock.calls;
+    expect(chamadas.map(([url, init]) => `${init?.method} ${String(url)}`)).toEqual([
+      `GET ${URL_CSRF}`,
+      `DELETE ${URL_DETALHE}`,
+    ]);
+    const [, init] = chamadas[1] ?? [];
+    expect(init?.body).toBeUndefined();
+    expect(new Headers(init?.headers).get("X-CSRFToken")).toBe(TOKEN);
+    expect(new Headers(init?.headers).has("Content-Type")).toBe(false);
+  });
+
+  it.each<[number, object, string]>([
+    [404, { code: "not_found" }, "nao_encontrado"],
+    [403, { code: "not_authenticated" }, "sessao"],
+    [429, { code: "throttled" }, "muitas_tentativas"],
+    [403, { code: "permission_denied" }, "falha"],
+    [404, { code: "outro" }, "falha"],
+    [429, {}, "falha"],
+    [500, { code: "internal_error" }, "falha"],
+    [200, {}, "falha"],
+    [204, {}, "ok"],
+  ])("excluir com %i %j vira %s", async (status, corpo, tipo) => {
+    const fetchFalso = preparar(() =>
+      status === 204 ? new Response(null, { status }) : respostaJson(status, corpo),
+    );
+
+    expect(await excluirComunidade(UUID_COMUNIDADE, sinal())).toEqual({ tipo });
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
+  });
+
+  it.each<[string, Pedido, string]>([
+    ["sem sessão", () => respostaJson(403, { code: "not_authenticated" }), "sessao"],
+    ["500", () => respostaJson(500, {}), "falha"],
+    ["token ausente", () => respostaJson(200, {}), "falha"],
+  ])("excluir com o token falhando (%s) vira %s sem chamar a rota", async (_caso, csrf, tipo) => {
+    const fetchFalso = preparar(
+      () => {
+        throw new Error("não devia chamar a rota");
+      },
+      csrf,
+    );
+
+    expect(await excluirComunidade(UUID_COMUNIDADE, sinal())).toEqual({ tipo });
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it("excluir com rejeição de rede vira falha", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.reject(new TypeError("sem rede"))));
+
+    expect(await excluirComunidade(UUID_COMUNIDADE, sinal())).toEqual({ tipo: "falha" });
+  });
+
+  it("aborto com o token em voo rejeita em vez de virar falha", async () => {
+    const { fetchFalso } = prepararFetchPreso();
+    const controlador = new AbortController();
+
+    const pedido = renomearComunidade(UUID_COMUNIDADE, "Várzea", controlador.signal);
+    controlador.abort();
+
+    await expect(pedido).rejects.toThrow();
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+  });
+
+  it("aborto com o PATCH em voo aborta o sinal e rejeita", async () => {
+    let sinalDoPATCH: AbortSignal | null | undefined;
+    let chegouAoPATCH: () => void = () => undefined;
+    const chamouPATCH = new Promise<void>((resolver) => {
+      chegouAoPATCH = resolver;
+    });
+    const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
+      if (String(entrada) === URL_CSRF) {
+        return Promise.resolve(respostaJson(200, { token: TOKEN }));
+      }
+      sinalDoPATCH = init?.signal;
+      chegouAoPATCH();
+      return new Promise<Response>((_resolver, rejeitar) => {
+        init?.signal?.addEventListener("abort", () =>
+          rejeitar(new DOMException("Aborted", "AbortError")),
+        );
+      });
+    });
+    vi.stubGlobal("fetch", fetchFalso);
+    const controlador = new AbortController();
+
+    const pedido = renomearComunidade(UUID_COMUNIDADE, "Várzea", controlador.signal);
+    await chamouPATCH;
+    controlador.abort();
+
+    await expect(pedido).rejects.toThrow();
+    expect(sinalDoPATCH?.aborted).toBe(true);
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
   });
 });
 

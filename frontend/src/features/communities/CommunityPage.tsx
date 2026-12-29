@@ -17,7 +17,9 @@ import { Banidos } from "./Banidos";
 import { ConvitesAtivos, useRevogacao } from "./ConvitesAtivos";
 import { CorrigirResultado } from "./CorrigirResultado";
 import { EncerrarPartida } from "./EncerrarPartida";
+import { ExcluirComunidade } from "./ExcluirComunidade";
 import { GerarConvite, useConvite } from "./GerarConvite";
+import { RenomearComunidade } from "./RenomearComunidade";
 import { Membros } from "./Membros";
 import { useModeracao } from "./moderacao";
 import { LimparHistorico } from "./LimparHistorico";
@@ -106,7 +108,12 @@ function Detalhe({
   communityId: string;
   comunidade: Comunidade;
   aoMudar: () => void;
-  painelDaDona: (abrindoLobby: boolean, encerrando: boolean) => ReactNode;
+  painelDaDona: (
+    abrindoLobby: boolean,
+    encerrando: boolean,
+    renomeando: boolean,
+    excluindo: boolean,
+  ) => ReactNode;
   gerandoConvite: boolean;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
@@ -114,6 +121,8 @@ function Detalhe({
 }) {
   const [abrindoLobby, setAbrindoLobby] = useState(false);
   const [encerrando, setEncerrando] = useState(false);
+  const [renomeando, setRenomeando] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
   const carregarAsPartidas = useCallback(
     (signal: AbortSignal) => carregarPartidas(communityId, signal),
     [communityId],
@@ -130,14 +139,26 @@ function Detalhe({
     revogando ||
     encerrando ||
     moderacao.emVoo ||
-    gerandoConvite;
+    gerandoConvite ||
+    renomeando ||
+    excluindo;
   // O que a moderação espera: as outras escritas da responsável. Ela não sai da comunidade.
-  const bloqueiaModeracao = abrindoLobby || revogando || encerrando || gerandoConvite;
+  const bloqueiaModeracao =
+    abrindoLobby || revogando || encerrando || gerandoConvite || renomeando || excluindo;
   return (
     <>
       <header className="cabecalho">
         <h1>{comunidade.name}</h1>
       </header>
+      {souDona ? (
+        <RenomearComunidade
+          communityId={communityId}
+          nomeAtual={comunidade.name}
+          bloqueado={ocupada}
+          aoEnviar={setRenomeando}
+          aoMudar={aoMudar}
+        />
+      ) : null}
       {comunidade.lobbyId !== null ? (
         <p className="lobby-aberto">
           <a className="botao" href={`/lobbies/${comunidade.lobbyId}`}>
@@ -150,7 +171,9 @@ function Detalhe({
           <AbrirLobby
             communityId={communityId}
             aoMudar={aoMudar}
-            bloqueado={saida.emVoo || revogando || encerrando || moderacao.emVoo}
+            bloqueado={
+              saida.emVoo || revogando || encerrando || moderacao.emVoo || renomeando || excluindo
+            }
             aoEnviar={setAbrindoLobby}
           />
         </>
@@ -161,7 +184,7 @@ function Detalhe({
         resultado={partidas}
         membros={comunidade.members}
         aoTentarDeNovo={aoMudar}
-        bloqueado={abrindoLobby || moderacao.emVoo}
+        bloqueado={abrindoLobby || moderacao.emVoo || renomeando || excluindo}
         acoes={(partida) =>
           souDona || partida.iniciadaPor === comunidade.member_id ? (
             <EncerrarPartida
@@ -173,7 +196,7 @@ function Detalhe({
           ) : null
         }
       />
-      {souDona ? painelDaDona(abrindoLobby, encerrando) : null}
+      {souDona ? painelDaDona(abrindoLobby, encerrando, renomeando, excluindo) : null}
       <Membros
         membros={comunidade.members}
         meuId={comunidade.member_id}
@@ -227,6 +250,13 @@ function Detalhe({
           ) : null
         }
       />
+      {souDona ? (
+        <ExcluirComunidade
+          communityId={communityId}
+          bloqueado={ocupada}
+          aoEnviar={setExcluindo}
+        />
+      ) : null}
     </>
   );
 }
@@ -244,7 +274,12 @@ function Conteudo({
   communityId: string;
   aoTentarDeNovo: () => void;
   aoMudar: () => void;
-  painelDaDona: (abrindoLobby: boolean, encerrando: boolean) => ReactNode;
+  painelDaDona: (
+    abrindoLobby: boolean,
+    encerrando: boolean,
+    renomeando: boolean,
+    excluindo: boolean,
+  ) => ReactNode;
   gerandoConvite: boolean;
   revogando: boolean;
   saida: ReturnType<typeof useSaida>;
@@ -345,15 +380,20 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         communityId={communityId}
         aoTentarDeNovo={recarregar}
         aoMudar={aoMudar}
-        painelDaDona={(abrindoLobby, encerrando) => (
+        painelDaDona={(abrindoLobby, encerrando, renomeando, excluindo) => (
           <>
-            <GerarConvite {...convite} bloqueado={encerrando || moderacao.emVoo} />
+            <GerarConvite
+              {...convite}
+              bloqueado={encerrando || moderacao.emVoo || renomeando || excluindo}
+            />
             <ConvitesAtivos
               communityId={communityId}
               versao={versaoDaLista}
               conviteNaTela={convite.conviteId}
               revogacao={revogacao}
-              bloqueado={abrindoLobby || encerrando || moderacao.emVoo}
+              bloqueado={
+                abrindoLobby || encerrando || moderacao.emVoo || renomeando || excluindo
+              }
               aoTentarDeNovo={novaBusca}
             />
           </>
