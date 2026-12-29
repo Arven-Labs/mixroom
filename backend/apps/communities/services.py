@@ -157,7 +157,7 @@ def create_invite(
             expires_at=timezone.now() + timedelta(days=expires_in_days),
             max_uses=max_uses,
         )
-        _prune_dead_invites(community.pk)
+        _prune_dead_invites(uuid.uuid4())
     return invite, code
 
 
