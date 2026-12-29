@@ -204,9 +204,9 @@ function Detalhe({
             />
           ) : null
         }
-        acoes={(partida, placar, idDaData) =>
-          souDona ? (
-            <>
+        acoes={(partida, placar, idDaData) => (
+          <>
+            {souDona ? (
               <CorrigirResultado
                 matchId={partida.id}
                 atual={placar}
@@ -215,16 +215,16 @@ function Detalhe({
                 aoEnviar={setEncerrando}
                 aoMudar={aoMudar}
               />
-              <ApagarPartida
-                matchId={partida.id}
-                descritoPor={idDaData}
-                bloqueado={ocupada}
-                aoEnviar={setEncerrando}
-                aoMudar={aoMudar}
-              />
-            </>
-          ) : null
-        }
+            ) : null}
+            <ApagarPartida
+              matchId={partida.id}
+              descritoPor={idDaData}
+              bloqueado={ocupada}
+              aoEnviar={setEncerrando}
+              aoMudar={aoMudar}
+            />
+          </>
+        )}
       />
     </>
   );
