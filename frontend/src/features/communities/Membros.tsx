@@ -35,7 +35,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
   );
   const prefixo = useId();
   const { aviso, emVoo, agir, conferir, limparAviso } = moderacao;
-  const desabilitado = emVoo || bloqueado;
+  const desabilitado = (emVoo && bloqueado) || bloqueado;
 
   useEffect(() => {
     conferir(
