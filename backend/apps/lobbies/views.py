@@ -113,7 +113,7 @@ class TeamView(LobbyActionView):
     def put(self, request: Request, lobby_id: uuid.UUID, member_id: uuid.UUID) -> Response:
         serializer = TeamSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with _refusals(), transaction.atomic():
+        with _refusals():
             lobby = services.set_team(
                 cast(Account, request.user),
                 lobby_id,
