@@ -165,7 +165,7 @@ function ListaComMais({
         if (controlador.signal.aborted) return;
         pedidoEmVoo.current = null;
         if (resultado.tipo === "ok") {
-          setExtras((atuais) => [...atuais, ...resultado.partidas]);
+          setExtras(resultado.partidas);
           setCursor(resultado.proximoCursor);
           setEstado("ocioso");
         } else if (resultado.tipo === "sessao") {
