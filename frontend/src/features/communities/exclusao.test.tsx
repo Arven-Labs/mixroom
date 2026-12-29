@@ -286,7 +286,7 @@ describe("dois passos", () => {
       partidas: [
         lista([partida(ID_NOVA), partida(ID_VELHA, { started_at: "2027-01-02T02:30:00Z" })]),
       ],
-      escritas: escritasPara(ACAO_APAGAR, semCorpo),
+      escritas: { [`DELETE ${apagar(ID_VELHA)}`]: semCorpo },
     });
 
     await apertar(botoes(APAGAR)[1] as HTMLElement);
