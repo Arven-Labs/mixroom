@@ -104,6 +104,14 @@ def create_community(account: Account, name: str) -> Membership:
     return membership
 
 
+def rename_community(account: Account, community_id: uuid.UUID, name: str) -> Membership:
+    raise NotImplementedError
+
+
+def delete_community(account: Account, community_id: uuid.UUID) -> None:
+    raise NotImplementedError
+
+
 def create_invite(
     membership: Membership, max_uses: int, expires_in_days: int
 ) -> tuple[Invite, str]:
