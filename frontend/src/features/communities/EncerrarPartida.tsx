@@ -12,7 +12,7 @@ interface Props {
   matchId: string;
   /** Outra escrita em voo: trocar de página ou recarregar agora cortaria este envio. */
   bloqueado: boolean;
-  /** E o contrário: enquanto este envio está em voo, abrir lobby, sair e convites esperam. */
+  /** E o contrário: enquanto este envio está em voo, as outras escritas da página esperam. */
   aoEnviar: (emVoo: boolean) => void;
   /** Recarrega a página: a partida mudou ou não se sabe se mudou. */
   aoMudar: () => void;

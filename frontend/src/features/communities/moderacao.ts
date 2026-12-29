@@ -20,6 +20,16 @@ export const AVISOS_DA_MODERACAO: Record<Falha, string> = {
 
 const PEDIDOS = { remover: removerMembro, banir: banirMembro, desbanir: desbanirMembro };
 
+/**
+ * A lista que prova cada ação. Sumir dos membros não prova banimento: a pessoa pode ter saído
+ * sozinha.
+ */
+const EFEITOS = {
+  remover: { lista: "membros", presente: false },
+  banir: { lista: "banidos", presente: true },
+  desbanir: { lista: "banidos", presente: false },
+};
+
 /** O aviso aparece na seção de onde partiu a ação. */
 const secaoDe = (acao: Acao) => (acao === "desbanir" ? "banidos" : "membros");
 
@@ -93,13 +103,14 @@ export function useModeracao(communityId: string, efeitos: { aoMudar: () => void
   };
 
   /**
-   * Cada lista carregada confere: se a pessoa do envio sem resposta já não está nela, a ação valeu
-   * e o aviso sai. Mantê-lo convidaria a repetir noutra linha, que a recarga renumerou.
+   * Cada lista carregada confere: se ela mostra o efeito do envio sem resposta, o aviso sai.
+   * Mantê-lo convidaria a repetir noutra linha, que a recarga renumerou.
    */
   const conferir = useCallback((secao: Secao, ids: string[]) => {
     const pendente = semResposta.current;
-    if (pendente === null || secaoDe(pendente.acao) !== secao) return;
-    if (ids.includes(pendente.memberId)) return;
+    if (pendente === null) return;
+    const efeito = EFEITOS[pendente.acao];
+    if (efeito.lista !== secao || ids.includes(pendente.memberId) !== efeito.presente) return;
     semResposta.current = null;
     setAviso(null);
   }, []);

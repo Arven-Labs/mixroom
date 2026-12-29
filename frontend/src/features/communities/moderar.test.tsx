@@ -364,6 +364,15 @@ describe("o que é enviado e o que volta", () => {
     expect(noMembro2("Remover")).toBeEnabled();
   });
 
+  it("a falha de banir aparece junto dos membros", async () => {
+    await abrir({ escritas: { [BANIR_2]: responde(500, { code: "internal_error" }) } });
+
+    await banir2();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(within(secaoDosBanidos()).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("a falha de desbanir aparece na seção dos banidos", async () => {
     await abrir({ escritas: { [DESBANIR]: responde(500, { code: "internal_error" }) } });
 
@@ -400,6 +409,41 @@ describe("o que é enviado e o que volta", () => {
     expect(linhaDoMembro(2)).toHaveTextContent("entrou em 04/12/2026 às 08:30");
     expect(screen.queryByText("Membro 3")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  const SEM_O_2 = MEMBROS.filter((membro) => membro.member_id !== MEMBRO_2);
+
+  it("restaurada com o banimento já na lista de banidos: nenhum aviso", async () => {
+    await abrir({
+      membros: [MEMBROS, SEM_O_2],
+      banidos: [
+        responde(200, []),
+        responde(200, [{ member_id: MEMBRO_2, banned_at: "2026-12-05T12:00:00Z" }]),
+      ],
+      escritas: { [BANIR_2]: preso },
+    });
+    await banir2();
+
+    await sair();
+    await mostrar(true);
+
+    expect(secaoDosBanidos()).toHaveTextContent("Banido em 05/12/2026 às 09:00");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("restaurada sem a pessoa em nenhuma das listas: o aviso do banimento fica", async () => {
+    await abrir({
+      membros: [MEMBROS, SEM_O_2],
+      banidos: [responde(200, [])],
+      escritas: { [BANIR_2]: preso },
+    });
+    await banir2();
+
+    await sair();
+    await mostrar(true);
+
+    expect(screen.queryByText("Membro 3")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
   });
 
   it("restaurada e a pessoa já fora dos banidos: nenhum aviso", async () => {
