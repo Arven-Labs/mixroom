@@ -14,6 +14,9 @@ class ResultSerializer(serializers.Serializer):
     map = serializers.CharField(max_length=rules.MAX_MAP_LENGTH, validators=[validate_visible_text])
 
 
+_NOT_ANNOTATED = object()
+
+
 class PlayerSerializer(serializers.ModelSerializer):
     member_id = serializers.UUIDField()
 
@@ -50,6 +53,14 @@ class MatchSerializer(serializers.ModelSerializer):
         return "manual"
 
     def get_players(self, match: Match) -> list[Any]:
+        # O histórico anota `players_data` na mesma consulta das partidas (P-46); nas respostas
+        # de escrita a relação é consultada aqui, ainda dentro da transação da view (P-26/P-47).
         # Ordenado aqui, e não na consulta, para aproveitar o que a lista já trouxe.
-        players = sorted(match.players.all(), key=lambda p: (p.team, str(p.member_id)))
+        snapshot: Any = getattr(match, "players_data", _NOT_ANNOTATED)
+        if snapshot is _NOT_ANNOTATED:
+            players: list[Any] = sorted(
+                match.players.all(), key=lambda p: (p.team, str(p.member_id))
+            )
+        else:
+            players = sorted(snapshot, key=lambda p: (p["team"], str(p["member_id"])))
         return list(PlayerSerializer(players, many=True).data)

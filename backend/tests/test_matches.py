@@ -1,7 +1,7 @@
 import base64
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import timedelta
 from functools import partial
 
@@ -479,6 +479,49 @@ def test_the_history_asks_the_same_number_of_queries_for_any_size(
     assert len(five) == len(one)
 
 
+@pytest.mark.django_db(transaction=True)
+def test_the_history_page_keeps_its_players_when_the_match_is_deleted_during_the_read(
+    table: Table, client_for: ClientFor
+) -> None:
+    match = stored(table, finished=True)
+    errors: list[Exception] = []
+    deleted = False
+
+    def deleting() -> None:
+        try:
+            services.delete_match(table.ana, match.pk)
+        except Exception as error:
+            errors.append(error)
+        finally:
+            connection.close()
+
+    def delete_after_the_match_query(
+        execute: Callable[..., object],
+        sql: str,
+        params: Sequence[object] | None,
+        many: bool,
+        context: object,
+    ) -> object:
+        nonlocal deleted
+        result = execute(sql, params, many, context)
+        if not deleted and sql.startswith("SELECT") and 'FROM "matches_match"' in sql:
+            deleted = True
+            thread = threading.Thread(target=deleting)
+            thread.start()
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+        return result
+
+    with connection.execute_wrapper(delete_after_the_match_query):
+        response = client_for(table.bia).get(history_url(table.community.pk))
+
+    assert errors == []
+    assert response.status_code == 200
+    [listed] = response.json()["matches"]
+    assert lineup(listed) == expected_lineup(table)
+    assert not Match.objects.filter(pk=match.pk).exists()
+
+
 @pytest.mark.parametrize("change", ["moved", "left the lobby", "closed", "removed", "banned"])
 def test_the_history_does_not_change_with_what_happens_later(
     table: Table, client_for: ClientFor, change: str
@@ -501,6 +544,21 @@ def test_the_history_does_not_change_with_what_happens_later(
     [match] = history(client_for(table.bia), table)
     assert lineup(match) == expected_lineup(table)
     assert match["started_by"] == str(handle(table.community.pk, table.bia))
+
+
+def test_a_match_without_players_is_listed_with_an_empty_player_list(
+    table: Table, client_for: ClientFor
+) -> None:
+    match = Match.objects.create(
+        community=table.community,
+        started_by=table.bia,
+        started_by_member_id=handle(table.community.pk, table.bia),
+    )
+
+    [listed] = history(client_for(table.bia), table)
+
+    assert listed["id"] == str(match.pk)
+    assert listed["players"] == []
 
 
 def test_players_in_the_same_team_come_in_member_id_order(
