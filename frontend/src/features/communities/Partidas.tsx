@@ -137,7 +137,7 @@ function Lista({
         </ul>
       )}
       {resultado.cortada ? <p className="vazio">Mostrando as 50 mais recentes.</p> : null}
-      {encerradas.length > 0 ? limpar : null}
+      {encerradas.length > 0 && !resultado.cortada ? limpar : null}
     </>
   );
 }
