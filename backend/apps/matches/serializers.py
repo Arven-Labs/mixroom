@@ -53,9 +53,9 @@ class MatchSerializer(serializers.ModelSerializer):
         return "manual"
 
     def get_players(self, match: Match) -> list[Any]:
-        # O histórico anota `players_data` na mesma consulta das partidas (P-46); nos demais
-        # caminhos a relação já está carregada. Ordenado aqui, e não na consulta, para aproveitar
-        # o que a lista já trouxe.
+        # O histórico anota `players_data` na mesma consulta das partidas (P-46); nas respostas
+        # de escrita a relação é consultada aqui, ainda dentro da transação da view (P-26/P-47).
+        # Ordenado aqui, e não na consulta, para aproveitar o que a lista já trouxe.
         snapshot: Any = getattr(match, "players_data", _NOT_ANNOTATED)
         if snapshot is _NOT_ANNOTATED:
             players: list[Any] = sorted(
