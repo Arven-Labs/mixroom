@@ -26,7 +26,7 @@ const PEDIDOS = { remover: removerMembro, banir: banirMembro, desbanir: desbanir
  */
 const EFEITOS = {
   remover: { lista: "membros", presente: false },
-  banir: { lista: "banidos", presente: true },
+  banir: { lista: "membros", presente: false },
   desbanir: { lista: "banidos", presente: false },
 };
 
