@@ -86,7 +86,7 @@ function lerResumo(item: unknown): ResumoDeComunidade | null {
 function lerData(valor: unknown): Date | null {
   if (typeof valor !== "string") return null;
   const data = new Date(valor);
-  return Number.isNaN(data.getTime()) ? null : data;
+  return data;
 }
 
 function lerMembro(item: unknown): Membro | null {
