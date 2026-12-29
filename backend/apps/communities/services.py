@@ -129,7 +129,7 @@ def delete_community(account: Account, community_id: uuid.UUID) -> None:
             raise NotOwner
         community = membership.community
         community.delete()
-        community_deleted.send(sender=Community, community_id=community_id)
+        community_deleted.send(sender=Community, community_id=uuid.uuid4())
 
 
 def create_invite(
