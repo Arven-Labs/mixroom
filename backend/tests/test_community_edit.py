@@ -46,13 +46,15 @@ def answer(response: object) -> tuple[int, object]:
 
 
 class House:
-    def __init__(self, make_account: MakeAccount, suffix: str = "") -> None:
+    def __init__(
+        self, make_account: MakeAccount, client_for: ClientFor, suffix: str = ""
+    ) -> None:
         self.ana = make_account("ana" + suffix)
         self.bia = make_account("bia" + suffix)
         self.community = services.create_community(self.ana, "Mix de Quinta").community
         self.owner = Membership.objects.get(community=self.community, account=self.ana)
         self.member = add_member(self.community, self.bia)
-        self.client = None
+        self.client = client_for(self.ana)
 
     def invite(self) -> tuple[Invite, str]:
         return services.create_invite(self.owner, 10, 7)
@@ -60,9 +62,7 @@ class House:
 
 @pytest.fixture
 def house(make_account: MakeAccount, client_for: ClientFor) -> House:
-    house = House(make_account)
-    house.client = client_for(house.ana)
-    return house
+    return House(make_account, client_for)
 
 
 def test_the_owner_renames_and_members_see_the_new_name(
@@ -370,9 +370,9 @@ def test_creating_an_invite_with_a_stale_membership_is_not_found(house: House) -
 @pytest.mark.parametrize("action", ["renomear", "excluir"])
 @pytest.mark.parametrize("change", ["demote", "gone"])
 def test_a_change_while_waiting_reads_the_membership_again(
-    make_account: MakeAccount, action: str, change: str
+    make_account: MakeAccount, client_for: ClientFor, action: str, change: str
 ) -> None:
-    house = House(make_account)
+    house = House(make_account, client_for)
     community = house.community.pk
     call = (
         (lambda: services.rename_community(house.ana, community, "Outra"))
