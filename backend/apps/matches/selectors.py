@@ -55,7 +55,6 @@ def history_of(
             query.annotate(
                 players_data=JSONBAgg(
                     JSONObject(member_id=F("players__member_id"), team=F("players__team")),
-                    filter=Q(players__isnull=False),
                     default=Value([]),
                 )
             ).order_by("-started_at", "-id")[: rules.HISTORY_SIZE + 1]
