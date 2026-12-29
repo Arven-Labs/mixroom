@@ -66,7 +66,6 @@ export function ApagarPartida({
             type="button"
             className="botao"
             disabled={desabilitado}
-            aria-describedby={descritoPor}
             onClick={(evento) =>
               confirmar(evento.detail, pedir, () => {
                 setConfirmando(false);
