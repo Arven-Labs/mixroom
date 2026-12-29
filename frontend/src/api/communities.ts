@@ -489,7 +489,7 @@ async function lerRenomeacao(resposta: Response): Promise<ResultadoDeRenomeacao>
   const codigo = await lerCodigo(resposta);
   const { status } = resposta;
   if (status === 400 && codigo === "invalid_request") return { tipo: "nome_recusado" };
-  if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
+  if (status === 404 && codigo === "not_found") return { tipo: "falha" };
   if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
   if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
   return { tipo: "falha" };
