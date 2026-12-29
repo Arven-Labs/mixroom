@@ -192,6 +192,7 @@ function Detalhe({
         <SairDaComunidade {...saida} bloqueado={abrindoLobby || encerrando} />
       )}
       <Historico
+        communityId={communityId}
         resultado={partidas}
         membros={comunidade.members}
         limpar={

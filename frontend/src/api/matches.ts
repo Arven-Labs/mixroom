@@ -28,7 +28,7 @@ export interface Partida {
 }
 
 export type ResultadoDePartidas =
-  | { tipo: "ok"; partidas: Partida[]; cortada: boolean }
+  | { tipo: "ok"; partidas: Partida[]; proximoCursor: string | null }
   | { tipo: "sessao" }
   | { tipo: "falha" };
 
@@ -67,24 +67,51 @@ function lerPartida(item: unknown): Partida | null {
   return { ...partida, placar: { time1: score1, time2: score2, mapa: map } };
 }
 
-export function carregarPartidas(
-  communityId: string,
+type Pagina = { partidas: Partida[]; proximoCursor: string | null };
+
+function lerPagina(corpo: unknown): Pagina | null {
+  if (!ehObjeto(corpo)) return null;
+  const { matches, next_cursor } = corpo;
+  const partidas = lerLista(matches, lerPartida);
+  if (partidas === null) return null;
+  if (next_cursor !== null && (typeof next_cursor !== "string" || next_cursor === "")) {
+    return null;
+  }
+  return { partidas, proximoCursor: next_cursor };
+}
+
+function carregarPagina(
+  url: string,
   signal: AbortSignal,
 ): Promise<ResultadoDePartidas> {
   return comPrazo<ResultadoDePartidas>(
     signal,
     async (sinal) => {
-      const leitura = await ler(`/api/communities/${communityId}/matches/`, sinal);
+      const leitura = await ler(url, sinal);
       if (leitura.tipo === "sessao") return { tipo: "sessao" };
-      if (leitura.tipo !== "ok" || !ehObjeto(leitura.corpo)) return { tipo: "falha" };
-      const { matches, next_cursor } = leitura.corpo;
-      const partidas = lerLista(matches, lerPartida);
-      if (partidas === null) return { tipo: "falha" };
-      if (next_cursor !== null && typeof next_cursor !== "string") return { tipo: "falha" };
-      return { tipo: "ok", partidas, cortada: next_cursor !== null };
+      if (leitura.tipo !== "ok") return { tipo: "falha" };
+      const pagina = lerPagina(leitura.corpo);
+      return pagina === null ? { tipo: "falha" } : { tipo: "ok", ...pagina };
     },
     { tipo: "falha" },
   );
+}
+
+export function carregarPartidas(
+  communityId: string,
+  signal: AbortSignal,
+): Promise<ResultadoDePartidas> {
+  return carregarPagina(`/api/communities/${communityId}/matches/`, signal);
+}
+
+/** Próxima página do histórico, a partir do cursor devolvido pela página anterior. */
+export function carregarMaisPartidas(
+  communityId: string,
+  cursor: string,
+  signal: AbortSignal,
+): Promise<ResultadoDePartidas> {
+  const url = `/api/communities/${communityId}/matches/?cursor=${encodeURIComponent(cursor)}`;
+  return carregarPagina(url, signal);
 }
 
 async function lerInicio(resposta: Response): Promise<ResultadoDeInicio> {

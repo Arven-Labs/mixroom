@@ -1,7 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { cwd } from "node:process";
-
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -40,15 +36,19 @@ const DONA: Pedido = () =>
 const TITULO_ABERTA = "Em andamento";
 const TITULO = "Partidas";
 const VAZIO = "Nenhuma partida encerrada ainda.";
-const CORTADA = "Mostrando as 50 mais recentes.";
+const MAIS = "Ver mais antigas";
+const CARREGANDO = "Carregando…";
 const FALHA = "Não foi possível carregar as partidas.";
+const FALHA_MAIS = "Não foi possível carregar as partidas mais antigas.";
 const SESSAO = "Sessão não ativa. Entre novamente.";
 const DE_NOVO = "Tentar de novo";
 
 const ID_A = "aaaaaaaa-1111-4111-8111-111111111111";
 const ID_B = "bbbbbbbb-2222-4222-8222-222222222222";
 const ID_C = "cccccccc-3333-4333-8333-333333333333";
-const SAIU = "dddddddd-4444-4444-8444-444444444444";
+const ID_D = "dddddddd-4444-4444-8444-444444444444";
+const ID_E = "eeeeeeee-5555-4555-8555-555555555555";
+const SAIU = "ffffffff-6666-4666-8666-666666666666";
 
 // No `detalhe()`, o MEMBRO_3 é o "Membro 1", o MEMBRO_1 o "Membro 2" e o MEMBRO_2 o "Membro 3".
 const jogador = (member_id: string, team: number) => ({ member_id, team });
@@ -94,23 +94,41 @@ const preso: Pedido = (init) =>
     );
   });
 
+const semRede: Pedido = () => Promise.reject(new TypeError("Failed to fetch"));
+
+const semCorpo: Pedido = () => Promise.resolve(new Response(null, { status: 204 }));
+
 async function avancar(ms = 0) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
 }
 
+const comCursor = (cursor: string) => `${URL_PARTIDAS}?cursor=${cursor}`;
+
 /** A última resposta de cada fila se repete. */
 async function abrir(
   partidas: Pedido[] = [() => Promise.resolve(semPartidas())],
-  opcoes: { detalhes?: Pedido[]; abrirLobby?: Pedido; gerarConvite?: Pedido } = {},
+  opcoes: {
+    detalhes?: Pedido[];
+    abrirLobby?: Pedido;
+    gerarConvite?: Pedido;
+    /** Respostas de `GET .../matches/?cursor=...`, em ordem. */
+    mais?: Pedido[];
+    /** Por "MÉTODO url". */
+    escritas?: Record<string, Pedido>;
+  } = {},
 ) {
   vi.useFakeTimers();
   vi.stubEnv("TZ", "America/Sao_Paulo");
   const fila = [...partidas];
+  const mais = [...(opcoes.mais ?? [])];
   const detalhes = [...(opcoes.detalhes ?? [responde(200, detalhe())])];
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
+    const metodo = init?.method ?? "GET";
+    const escrita = opcoes.escritas?.[`${metodo} ${url}`];
+    if (escrita !== undefined) return escrita(init);
     if (url === URL_DETALHE) {
       const pedido = detalhes.length > 1 ? detalhes.shift() : detalhes[0];
       if (pedido !== undefined) return pedido(init);
@@ -129,6 +147,10 @@ async function abrir(
       const pedido = fila.length > 1 ? fila.shift() : fila[0];
       if (pedido !== undefined) return pedido(init);
     }
+    if (url.startsWith(`${URL_PARTIDAS}?cursor=`)) {
+      const pedido = mais.length > 1 ? mais.shift() : mais[0];
+      if (pedido !== undefined) return pedido(init);
+    }
     return Promise.reject(new Error(`URL não prevista no teste: ${url}`));
   });
   vi.stubGlobal("fetch", fetchFalso);
@@ -139,11 +161,15 @@ async function abrir(
   return { chamadas, unmount: tela.unmount };
 }
 
-async function tentarDeNovo() {
+async function clicar(nome: string) {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: DE_NOVO }));
+    fireEvent.click(screen.getByRole("button", { name: nome }));
     await vi.advanceTimersByTimeAsync(0);
   });
+}
+
+async function tentarDeNovo() {
+  await clicar(DE_NOVO);
 }
 
 const secao = () => screen.getByRole("region", { name: TITULO });
@@ -219,31 +245,275 @@ describe("histórico", () => {
     await abrir([lista([])]);
 
     expect(within(secao()).getByText(VAZIO)).toBeInTheDocument();
-    expect(screen.queryByText(CORTADA)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
   });
 
-  it("com mais páginas, diz que mostra só as 50 mais recentes", async () => {
+  it("com mais páginas, mostra Ver mais antigas e não a frase de corte", async () => {
     await abrir([lista([partida(ID_B)], "cursor")]);
 
-    expect(within(secao()).getByText(CORTADA)).toBeInTheDocument();
+    expect(within(secao()).getByRole("button", { name: MAIS })).toBeInTheDocument();
+    expect(screen.queryByText("Mostrando as 50 mais recentes.")).not.toBeInTheDocument();
   });
 
-  it("sem mais páginas, não diz", async () => {
+  it("sem mais páginas, não mostra Ver mais antigas", async () => {
     await abrir([lista([partida(ID_B)])]);
 
     expect(itens()).toHaveLength(1);
-    expect(screen.queryByText(CORTADA)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
   });
 });
 
-it("o número da frase de corte é o do servidor", async () => {
-  const regras = readFileSync(resolve(cwd(), "../backend/apps/matches/rules.py"), "utf-8");
-  const tamanho = /^HISTORY_SIZE = (\d+)$/m.exec(regras)?.[1];
-  expect(tamanho).toBeDefined();
+describe("ver mais antigas", () => {
+  const inicio = partida(ID_C, { started_at: "2027-01-02T17:05:00Z" });
+  const pagina1 = () => lista([inicio], "c1");
+  const pagina2 = (next_cursor: unknown = null) =>
+    lista([partida(ID_D, { started_at: "2027-01-01T17:05:00Z" })], next_cursor);
+  const pagina3 = lista([partida(ID_E, { started_at: "2026-12-31T17:05:00Z" })]);
 
-  await abrir([lista([partida(ID_B)], "cursor")]);
+  async function clicarDentro(container: HTMLElement, nome: string) {
+    await act(async () => {
+      fireEvent.click(within(container).getByRole("button", { name: nome }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
 
-  expect(screen.getByText(`Mostrando as ${tamanho} mais recentes.`)).toBeInTheDocument();
+  it("busca a próxima página com o cursor e acrescenta ao fim", async () => {
+    const tela = await abrir([pagina1()], { mais: [pagina2()] });
+    expect(screen.getByRole("button", { name: MAIS })).toBeInTheDocument();
+
+    await clicar(MAIS);
+
+    expect(tela.chamadas(comCursor("c1"))).toHaveLength(1);
+    expect(itens().map((item) => textos(item)[0])).toEqual([
+      "02/01/2027 às 14:05",
+      "01/01/2027 às 14:05",
+    ]);
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+  });
+
+  it("codifica o cursor na URL antes de pedir a próxima página", async () => {
+    const cursor = "a+b/c=";
+    const tela = await abrir([lista([inicio], cursor)], { mais: [pagina2()] });
+
+    await clicar(MAIS);
+
+    expect(tela.chamadas(comCursor("a%2Bb%2Fc%3D"))).toHaveLength(1);
+    expect(tela.chamadas(comCursor(cursor))).toHaveLength(0);
+    expect(itens()).toHaveLength(2);
+  });
+
+  it("na página seguinte, usa o cursor novo e some quando acaba", async () => {
+    const tela = await abrir([pagina1()], { mais: [pagina2("c2"), pagina3] });
+
+    await clicar(MAIS);
+    expect(screen.getByRole("button", { name: MAIS })).toBeInTheDocument();
+    await clicar(MAIS);
+
+    expect(tela.chamadas(comCursor("c1"))).toHaveLength(1);
+    expect(tela.chamadas(comCursor("c2"))).toHaveLength(1);
+    expect(itens().map((item) => textos(item)[0])).toEqual([
+      "02/01/2027 às 14:05",
+      "01/01/2027 às 14:05",
+      "31/12/2026 às 14:05",
+    ]);
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+  });
+
+  it("enquanto carrega, fica apagado com Carregando… e um 2º clique não pede de novo", async () => {
+    const tela = await abrir([pagina1()], { mais: [preso] });
+
+    await clicar(MAIS);
+
+    const botao = screen.getByRole("button", { name: CARREGANDO });
+    expect(botao).toBeDisabled();
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+    fireEvent.click(botao);
+    await avancar(0);
+
+    expect(tela.chamadas(comCursor("c1"))).toHaveLength(1);
+    expect(itens()).toHaveLength(1);
+  });
+
+  it("sair da página com o pedido em voo aborta", async () => {
+    const tela = await abrir([pagina1()], { mais: [preso] });
+
+    await clicar(MAIS);
+    const sinal = tela.chamadas(comCursor("c1"))[0]?.[1]?.signal;
+    expect(sinal?.aborted).toBe(false);
+
+    tela.unmount();
+
+    expect(sinal?.aborted).toBe(true);
+  });
+
+  it.each<[string, Pedido]>([
+    ["500", responde(500, { code: "internal_error" })],
+    ["400 de cursor inválido", responde(400, { code: "invalid_request" })],
+    ["404", responde(404, { code: "not_found" })],
+    ["sem rede", semRede],
+    ["corpo que não é objeto", responde(200, [])],
+    ["sem a lista", responde(200, { next_cursor: null })],
+    ["cursor vazio", lista([partida(ID_D)], "")],
+    ["cursor que não é texto", lista([partida(ID_D)], 3)],
+    ["um item bom e um ruim", lista([partida(ID_D), 7])],
+    ["data ilegível", lista([partida(ID_D, { started_at: "ontem" })])],
+  ])("%s: mantém a lista, avisa e não acrescenta", async (_caso, pedido) => {
+    await abrir([pagina1()], { mais: [pedido] });
+
+    await clicar(MAIS);
+
+    expect(itens().map((item) => textos(item)[0])).toEqual(["02/01/2027 às 14:05"]);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA_MAIS);
+    expect(screen.getByRole("button", { name: DE_NOVO })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+  });
+
+  it("passados 10 s sem resposta, o aviso das mais antigas", async () => {
+    await abrir([pagina1()], { mais: [preso] });
+
+    await clicar(MAIS);
+    expect(screen.getByRole("button", { name: CARREGANDO })).toBeInTheDocument();
+
+    await avancar(10_000);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA_MAIS);
+    expect(itens()).toHaveLength(1);
+  });
+
+  it("Tentar de novo refaz o mesmo cursor e acrescenta no sucesso", async () => {
+    const tela = await abrir([pagina1()], { mais: [responde(500, {}), pagina2()] });
+
+    await clicar(MAIS);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA_MAIS);
+
+    await clicar(DE_NOVO);
+
+    expect(tela.chamadas(comCursor("c1"))).toHaveLength(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(itens()).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+  });
+
+  it("sessão expirada na próxima página: aviso, lista fica, sem Tentar de novo", async () => {
+    await abrir([pagina1()], { mais: [responde(403, { code: "not_authenticated" })] });
+
+    await clicar(MAIS);
+
+    expect(itens()).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.queryByRole("button", { name: DE_NOVO })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+  });
+
+  it("falha na página 3 mantém as páginas já carregadas e o retry refaz o cursor certo", async () => {
+    const tela = await abrir([pagina1()], { mais: [pagina2("c2"), responde(500, {}), pagina3] });
+
+    await clicar(MAIS);
+    await clicar(MAIS);
+
+    expect(itens()).toHaveLength(2);
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA_MAIS);
+
+    await clicar(DE_NOVO);
+
+    expect(tela.chamadas(comCursor("c2"))).toHaveLength(2);
+    expect(itens().map((item) => textos(item)[0])).toEqual([
+      "02/01/2027 às 14:05",
+      "01/01/2027 às 14:05",
+      "31/12/2026 às 14:05",
+    ]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+  });
+
+  it("sessão expirada na página 3 mantém as páginas já carregadas", async () => {
+    await abrir([pagina1()], {
+      mais: [pagina2("c2"), responde(403, { code: "not_authenticated" })],
+    });
+
+    await clicar(MAIS);
+    await clicar(MAIS);
+
+    expect(itens()).toHaveLength(2);
+    expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.queryByRole("button", { name: DE_NOVO })).not.toBeInTheDocument();
+  });
+
+  it("para a responsável, as partidas novas também têm Corrigir resultado e Apagar partida", async () => {
+    await abrir([pagina1()], { detalhes: [DONA], mais: [pagina2()] });
+
+    await clicar(MAIS);
+
+    const nova = itens()[1];
+    expect(nova).toBeDefined();
+    if (nova === undefined) return;
+    expect(within(nova).getByRole("button", { name: "Corrigir resultado" })).toBeInTheDocument();
+    expect(within(nova).getByRole("button", { name: "Apagar partida" })).toBeInTheDocument();
+  });
+
+  it("para membro comum, as partidas novas não têm botões de ação", async () => {
+    await abrir([pagina1()], { mais: [pagina2()] });
+
+    await clicar(MAIS);
+
+    const nova = itens()[1];
+    expect(nova).toBeDefined();
+    if (nova === undefined) return;
+    expect(within(nova).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("depois de apagar, a recarga volta à primeira página sem as páginas antigas", async () => {
+    await abrir([pagina1(), lista([inicio])], {
+      detalhes: [DONA],
+      mais: [pagina2()],
+      escritas: { [`DELETE /api/matches/${ID_D}/`]: semCorpo },
+    });
+
+    await clicar(MAIS);
+    expect(itens()).toHaveLength(2);
+
+    const segunda = itens()[1];
+    expect(segunda).toBeDefined();
+    if (segunda === undefined) return;
+    await clicarDentro(segunda, "Apagar partida");
+    await clicar("Confirmar exclusão");
+
+    expect(itens().map((item) => textos(item)[0])).toEqual(["02/01/2027 às 14:05"]);
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+  });
+
+  it("depois de limpar, a recarga volta à primeira página sem as páginas antigas", async () => {
+    await abrir([pagina1(), lista([])], {
+      detalhes: [DONA],
+      mais: [pagina2()],
+      escritas: {
+        [`POST /api/communities/${UUID_COMUNIDADE}/matches/clear/`]: responde(200, { deleted: 2 }),
+      },
+    });
+
+    await clicar(MAIS);
+    expect(itens()).toHaveLength(2);
+
+    await clicar("Limpar histórico");
+    await clicar("Confirmar limpeza");
+
+    expect(itens()).toHaveLength(0);
+    expect(within(secao()).getByText(VAZIO)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: MAIS })).not.toBeInTheDocument();
+  });
+
+  it("a partida em andamento continua uma vez no alto ao carregar mais", async () => {
+    await abrir([lista([ABERTA, inicio], "c1")], { mais: [pagina2()] });
+
+    await clicar(MAIS);
+
+    expect(screen.getAllByRole("heading", { name: TITULO_ABERTA })).toHaveLength(1);
+    expect(textos(aberta())[0]).toBe("03/01/2027 às 14:05");
+    expect(itens().map((item) => textos(item)[0])).toEqual([
+      "02/01/2027 às 14:05",
+      "01/01/2027 às 14:05",
+    ]);
+  });
 });
 
 describe("quando as partidas não vêm", () => {
@@ -252,6 +522,7 @@ describe("quando as partidas não vêm", () => {
     ["404", responde(404, { code: "not_found" })],
     ["corpo que não é objeto", responde(200, [])],
     ["sem a lista", responde(200, { next_cursor: null })],
+    ["cursor vazio", lista([], "")],
     ["cursor que não é texto", lista([], 3)],
     ["id que não é UUID", lista([partida("x")])],
     ["data ilegível", lista([partida(ID_B, { started_at: "ontem" })])],
