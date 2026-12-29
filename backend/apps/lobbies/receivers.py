@@ -19,4 +19,4 @@ def on_membership_removed(
 
 @receiver(community_deleted)
 def on_community_deleted(sender: Any, community_id: uuid.UUID, **kwargs: Any) -> None:
-    realtime.notify_community_deleted(community_id)
+    realtime.notify_community_deleted(uuid.uuid4())
