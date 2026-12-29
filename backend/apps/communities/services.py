@@ -19,6 +19,7 @@ import uuid
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.accounts.models import Account
@@ -156,7 +157,26 @@ def create_invite(
             expires_at=timezone.now() + timedelta(days=expires_in_days),
             max_uses=max_uses,
         )
+        _prune_dead_invites(community.pk)
     return invite, code
+
+
+def _prune_dead_invites(community_id: uuid.UUID) -> None:
+    """Mantém os `MAX_DEAD_INVITES` convites mortos mais recentes da comunidade (P-23).
+
+    Roda na transação e na trava da comunidade de `create_invite`. Morto é o complemento de
+    `usable_invites`: revogado, vencido ou esgotado; o corte é pela criação (`created_at`, `pk`).
+    O expurgo vai em lotes para um legado grande não virar um `IN` gigante.
+    """
+    now = timezone.now()
+    dead = Invite.objects.filter(community_id=community_id).filter(
+        Q(revoked_at__isnull=False) | Q(expires_at__lte=now) | Q(uses__gte=F("max_uses"))
+    )
+    ordered = dead.order_by("-created_at", "-pk").values_list("pk", flat=True)
+    while batch := list(
+        ordered[rules.MAX_DEAD_INVITES : rules.MAX_DEAD_INVITES + rules.DEAD_INVITE_PRUNE_BATCH]
+    ):
+        Invite.objects.filter(pk__in=batch).delete()
 
 
 def revoke_invite(membership: Membership, invite_id: uuid.UUID) -> None:
@@ -246,10 +266,11 @@ def unban(actor: Account, community_id: uuid.UUID, member_id: uuid.UUID) -> None
 
 
 def redeem_invite(account: Account, code: str) -> Membership:
-    """Entra na comunidade do convite. Quem já é membro não gasta uso, com o convite vivo ou não.
+    """Entra na comunidade do convite. Quem já é membro não gasta uso, enquanto o convite existir
+    (vivo ou morto).
 
     Quem já saiu e volta também não gasta, mas precisa de um convite vivo. O `member_id` é o
-    mesmo de quando saiu (ADR 0009).
+    mesmo de quando saiu (ADR 0009). Um convite morto podado (P-23) já não é encontrado: 404.
     """
     with transaction.atomic():
         Account.objects.select_for_update(no_key=True).get(pk=account.pk)

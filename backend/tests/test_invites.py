@@ -1,16 +1,16 @@
 import hashlib
 import uuid
-from collections.abc import Callable
-from datetime import timedelta
+from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Account
-from apps.communities import services
-from apps.communities.models import Community, Invite, Membership, Role
+from apps.communities import rules, services
+from apps.communities.models import Community, FormerMember, Invite, Membership, Role
 from tests import concurrency
 
 pytestmark = pytest.mark.django_db
@@ -855,6 +855,274 @@ def test_two_creations_with_nine_active_invites_make_only_one(make_account: Make
 
         assert outcomes == ["InviteLimitReached", "ok"]
         assert Invite.objects.filter(community=membership.community).count() == 10
+
+
+# --- convites mortos (P-23) ---
+
+
+def plant_invite(
+    membership: Membership,
+    tag: str,
+    *,
+    created_at: datetime,
+    expires_at: datetime | None = None,
+    revoked_at: datetime | None = None,
+    uses: int = 0,
+    max_uses: int = 10,
+    pk: uuid.UUID | None = None,
+) -> Invite:
+    """Um convite direto no banco, com a data de criação escolhida (não passa pelo serviço)."""
+    invite = Invite.objects.create(
+        pk=pk or uuid.uuid4(),
+        community_id=membership.community_id,
+        created_by_id=membership.account_id,
+        code_hash=hashlib.sha256(tag.encode()).hexdigest(),
+        expires_at=expires_at if expires_at is not None else timezone.now() - timedelta(days=1),
+        max_uses=max_uses,
+        uses=uses,
+        revoked_at=revoked_at,
+    )
+    Invite.objects.filter(pk=invite.pk).update(created_at=created_at)
+    invite.refresh_from_db()
+    return invite
+
+
+def plant_dead_batch(
+    membership: Membership, prefix: str, count: int, *, start: datetime
+) -> list[Invite]:
+    """`count` convites vencidos, criados a partir de `start`, um por segundo."""
+    rows = [
+        Invite(
+            community_id=membership.community_id,
+            created_by_id=membership.account_id,
+            code_hash=hashlib.sha256(f"{prefix}-{n}".encode()).hexdigest(),
+            expires_at=timezone.now() - timedelta(days=1),
+            max_uses=10,
+        )
+        for n in range(count)
+    ]
+    Invite.objects.bulk_create(rows)
+    for n, row in enumerate(rows):
+        row.created_at = start + timedelta(seconds=n)
+    Invite.objects.bulk_update(rows, ["created_at"])
+    return rows
+
+
+def test_a_new_invite_keeps_at_most_fifty_dead_invites_per_community(
+    make_account: MakeAccount,
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    now = timezone.now()
+    dead = plant_dead_batch(membership, "morto", 51, start=now - timedelta(hours=1))
+
+    created, _ = services.create_invite(membership, 10, 7)
+
+    remaining = set(
+        Invite.objects.filter(community=membership.community).values_list("pk", flat=True)
+    )
+    assert dead[0].pk not in remaining
+    assert {invite.pk for invite in dead[1:]} <= remaining
+    assert created.pk in remaining
+    assert len(remaining) == 51
+
+
+@pytest.mark.parametrize("kind", ["revoked", "expired", "exhausted"])
+def test_each_kind_of_dead_invite_counts_toward_the_limit(
+    make_account: MakeAccount, kind: str
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    now = timezone.now()
+    expires_at = now - timedelta(seconds=1)
+    revoked_at = None
+    uses, max_uses = 0, 10
+    if kind == "revoked":
+        expires_at = now + timedelta(days=7)
+        revoked_at = now
+    elif kind == "exhausted":
+        expires_at = now + timedelta(days=7)
+        uses, max_uses = 1, 1
+    target = plant_invite(
+        membership,
+        f"antigo-{kind}",
+        created_at=now - timedelta(hours=2),
+        expires_at=expires_at,
+        revoked_at=revoked_at,
+        uses=uses,
+        max_uses=max_uses,
+    )
+    base = plant_dead_batch(membership, f"recente-{kind}", 50, start=now - timedelta(hours=1))
+
+    services.create_invite(membership, 10, 7)
+
+    assert not Invite.objects.filter(pk=target.pk).exists()
+    assert Invite.objects.filter(pk__in=[invite.pk for invite in base]).count() == 50
+
+
+def test_dead_invites_of_other_communities_are_untouched(make_account: MakeAccount) -> None:
+    ana, caio = make_account("ana"), make_account("caio")
+    mine = owned(ana)
+    theirs = owned(caio, "Do Caio")
+    now = timezone.now()
+    old = plant_invite(theirs, "do-caio", created_at=now - timedelta(hours=3))
+    outside = plant_dead_batch(mine, "da-ana", 50, start=now - timedelta(hours=2))
+
+    services.create_invite(theirs, 10, 7)
+
+    assert Invite.objects.filter(pk=old.pk).exists()
+    assert Invite.objects.filter(pk__in=[invite.pk for invite in outside]).count() == 50
+
+
+def test_usable_invites_never_count_and_are_never_deleted(make_account: MakeAccount) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    now = timezone.now()
+    active = [services.create_invite(membership, 10, 7)[0] for _ in range(9)]
+    Invite.objects.filter(pk=active[0].pk).update(created_at=now - timedelta(hours=3))
+    dead = plant_dead_batch(membership, "morto", 51, start=now - timedelta(hours=1))
+
+    created, _ = services.create_invite(membership, 10, 7)
+
+    active_pks = [invite.pk for invite in [*active, created]]
+    assert Invite.objects.filter(pk__in=active_pks).count() == 10
+    assert not Invite.objects.filter(pk=dead[0].pk).exists()
+    assert Invite.objects.filter(pk__in=[invite.pk for invite in dead[1:]]).count() == 50
+
+
+def test_creating_and_revoking_in_a_loop_keeps_the_table_bounded(
+    make_account: MakeAccount,
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+
+    for _ in range(55):
+        invite, _ = services.create_invite(membership, 10, 7)
+        services.revoke_invite(membership, invite.pk)
+
+    # 50 mais recentes mantidos na última criação + o que acabou de ser revogado = 51.
+    assert Invite.objects.filter(community=membership.community).count() == 51
+
+
+def test_a_legacy_backlog_is_pruned_in_batches_to_the_fifty_newest(
+    make_account: MakeAccount,
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    now = timezone.now()
+    # 170 = 50 mantidos + 120 excedentes, mais que um lote de 100.
+    count = 170
+    dead = plant_dead_batch(membership, "legado", count, start=now - timedelta(hours=4))
+    sizes: list[int] = []
+
+    def spy(
+        execute: Callable[..., object],
+        sql: str,
+        params: Sequence[object] | None,
+        many: bool,
+        context: object,
+    ) -> object:
+        sizes.append(len(params) if params is not None else 0)
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(spy):
+        created, _ = services.create_invite(membership, 10, 7)
+
+    remaining = set(
+        Invite.objects.filter(community=membership.community).values_list("pk", flat=True)
+    )
+    newest = {invite.pk for invite in dead[count - 50 :]}
+    oldest = {invite.pk for invite in dead[: count - 50]}
+    assert oldest.isdisjoint(remaining)
+    assert remaining == newest | {created.pk}
+    # Nenhuma consulta leva o excedente inteiro num `IN` só (o teto são os 50 + um lote).
+    assert max(sizes) <= rules.DEAD_INVITE_PRUNE_BATCH + 3
+
+
+def test_the_resting_state_can_reach_sixty_dead_invites(make_account: MakeAccount) -> None:
+    """Contrato em repouso: 50 mortos da poda + até 10 ativos que morrem sem passar por ela."""
+    ana = make_account("ana")
+    membership = owned(ana)
+    now = timezone.now()
+    plant_dead_batch(membership, "morto", rules.MAX_DEAD_INVITES, start=now - timedelta(hours=1))
+    active = [services.create_invite(membership, 10, 7)[0] for _ in range(10)]
+    for invite in active:
+        services.revoke_invite(membership, invite.pk)
+
+    assert Invite.objects.filter(community=membership.community).count() == 60
+
+
+def test_pruning_the_invite_of_origin_nulls_it_on_members_and_former_members(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    invite, code = services.create_invite(membership, 10, 7)
+    bia, caio = make_account("bia"), make_account("caio")
+    assert client_for(bia).post(REDEEM, {"invite_code": code}, format="json").status_code == 200
+    assert client_for(caio).post(REDEEM, {"invite_code": code}, format="json").status_code == 200
+    services.leave(bia, membership.community_id)
+    assert Membership.objects.get(account=caio).invite_id == invite.pk
+    assert FormerMember.objects.get(account=bia).invite_id == invite.pk
+    services.revoke_invite(membership, invite.pk)
+    now = timezone.now()
+    Invite.objects.filter(pk=invite.pk).update(created_at=now - timedelta(hours=2))
+    plant_dead_batch(membership, "morto", 50, start=now - timedelta(hours=1))
+
+    services.create_invite(membership, 10, 7)
+
+    assert not Invite.objects.filter(pk=invite.pk).exists()
+    assert Membership.objects.get(account=caio).invite_id is None
+    assert FormerMember.objects.get(account=bia).invite_id is None
+    listed = (
+        client_for(ana).get(f"/api/communities/{membership.community_id}/former-members/").json()
+    )
+    assert listed[0]["invite_id"] is None
+
+
+def test_a_pruned_dead_code_is_not_found_instead_of_naming_its_death(
+    make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    invite, code = services.create_invite(membership, 10, 7)
+    caio = make_account("caio")
+    assert client_for(caio).post(REDEEM, {"invite_code": code}, format="json").status_code == 200
+    services.revoke_invite(membership, invite.pk)
+    client = client_for(make_account("bia"))
+    before = client.post(REDEEM, {"invite_code": code}, format="json")
+    assert (before.status_code, before.json()) == (409, {"code": "invite_revoked"})
+    now = timezone.now()
+    Invite.objects.filter(pk=invite.pk).update(created_at=now - timedelta(hours=2))
+    plant_dead_batch(membership, "morto", 50, start=now - timedelta(hours=1))
+
+    services.create_invite(membership, 10, 7)
+
+    after = client.post(REDEEM, {"invite_code": code}, format="json")
+    assert (after.status_code, after.json()) == (404, {"code": "not_found"})
+    member_again = client_for(caio).post(REDEEM, {"invite_code": code}, format="json")
+    assert (member_again.status_code, member_again.json()) == (404, {"code": "not_found"})
+
+
+def test_dead_invites_created_at_the_same_instant_are_cut_by_id(
+    make_account: MakeAccount,
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    now = timezone.now()
+    pks = [uuid.UUID(int=n) for n in range(1, 52)]
+    for n, pk in enumerate(pks, start=1):
+        plant_invite(membership, f"empatado-{n}", created_at=now, pk=pk)
+
+    created, _ = services.create_invite(membership, 10, 7)
+
+    remaining = set(
+        Invite.objects.filter(community=membership.community).values_list("pk", flat=True)
+    )
+    assert pks[0] not in remaining
+    assert set(pks[1:]) <= remaining
+    assert created.pk in remaining
+    assert len(remaining) == 51
 
 
 # --- o que o banco garante ---
