@@ -75,7 +75,7 @@ class ResultView(MatchActionView):
         serializer.is_valid(raise_exception=True)
         result = serializer.validated_data
         # Serializa na transação: a leitura de `players` fica com a trava da comunidade presa.
-        with _refusals(), transaction.atomic():
+        with _refusals():
             match = services.set_result(
                 cast(Account, request.user),
                 match_id,
@@ -83,6 +83,7 @@ class ResultView(MatchActionView):
                 result["score2"],
                 result["map"],
             )
+        with transaction.atomic():
             body = MatchSerializer(match).data
         return Response(body)
 
