@@ -319,7 +319,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         aoMudar={aoMudar}
         painelDaDona={(abrindoLobby, encerrando) => (
           <>
-            <GerarConvite {...convite} bloqueado={encerrando || moderacao.emVoo} />
+            <GerarConvite {...convite} bloqueado={encerrando} />
             <ConvitesAtivos
               communityId={communityId}
               versao={versaoDaLista}
