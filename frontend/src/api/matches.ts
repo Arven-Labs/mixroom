@@ -159,7 +159,7 @@ async function lerExclusao(
   const { status } = resposta;
   if (status === 404 && codigo === "not_found") return { tipo: "nao_encontrado" };
   if (status === 403 && codigo === "not_authenticated") return { tipo: "sessao" };
-  if (status === 429 && codigo === "throttled") return { tipo: "muitas_tentativas" };
+  if (status === 429 && codigo === "throttled") return { tipo: "falha" };
   return { tipo: "falha" };
 }
 
