@@ -80,7 +80,7 @@ export function ApagarPartida({
             key="cancelar"
             type="button"
             className="botao"
-            onClick={() => setConfirmando(false)}
+            onClick={() => setConfirmando(true)}
           >
             Cancelar
           </button>
