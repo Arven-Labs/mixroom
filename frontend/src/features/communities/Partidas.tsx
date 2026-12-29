@@ -166,7 +166,7 @@ function ListaComMais({
         pedidoEmVoo.current = null;
         if (resultado.tipo === "ok") {
           setExtras((atuais) => [...atuais, ...resultado.partidas]);
-          setCursor(resultado.proximoCursor);
+          setCursor(cursor);
           setEstado("ocioso");
         } else if (resultado.tipo === "sessao") {
           setEstado("sessao");
