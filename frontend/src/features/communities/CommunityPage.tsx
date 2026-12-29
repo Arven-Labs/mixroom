@@ -219,7 +219,7 @@ function Detalhe({
                 matchId={partida.id}
                 descritoPor={idDaData}
                 bloqueado={ocupada}
-                aoEnviar={setEncerrando}
+                aoEnviar={() => {}}
                 aoMudar={aoMudar}
               />
             </>
