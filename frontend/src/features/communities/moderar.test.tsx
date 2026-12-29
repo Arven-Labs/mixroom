@@ -204,9 +204,9 @@ describe("quem vê a moderação", () => {
   it("a responsável vê a data de cada um, os botões só nos outros, e os banidos", async () => {
     await abrir();
 
-    expect(linhaDoMembro(1)).toHaveTextContent("entrou em 01/12/2026 às 12:00");
-    expect(linhaDoMembro(2)).toHaveTextContent("entrou em 02/12/2026 às 14:05");
-    expect(linhaDoMembro(3)).toHaveTextContent("entrou em 04/12/2026 às 08:30");
+    expect(linhaDoMembro(1)).toHaveTextContent("entrou em 01/12/2026 às 12:00:00");
+    expect(linhaDoMembro(2)).toHaveTextContent("entrou em 02/12/2026 às 14:05:00");
+    expect(linhaDoMembro(3)).toHaveTextContent("entrou em 04/12/2026 às 08:30:00");
     expect(within(linhaDoMembro(1)).queryByRole("button")).not.toBeInTheDocument();
     for (const numero of [2, 3]) {
       const linha = within(linhaDoMembro(numero));
@@ -214,19 +214,41 @@ describe("quem vê a moderação", () => {
       expect(linha.getByRole("button", { name: "Banir" })).toBeEnabled();
     }
     expect(noMembro2("Remover")).toHaveAccessibleDescription(
-      "Membro 2 entrou em 02/12/2026 às 14:05",
+      "Membro 2 entrou em 02/12/2026 às 14:05:00",
     );
-    expect(secaoDosBanidos()).toHaveTextContent("Banido em 03/12/2026 às 09:00");
+    expect(secaoDosBanidos()).toHaveTextContent("Banido em 03/12/2026 às 09:00:00");
   });
 
   it("um membro comum vê as datas, sem botões nem banidos, e não pede a lista", async () => {
     const tela = await abrir({ eu: MEMBRO_2 });
 
-    expect(linhaDoMembro(3)).toHaveTextContent("entrou em 04/12/2026 às 08:30");
+    expect(linhaDoMembro(3)).toHaveTextContent("entrou em 04/12/2026 às 08:30:00");
     semBotao("Remover");
     semBotao("Banir");
     expect(screen.queryByRole("region", { name: "Banidos" })).not.toBeInTheDocument();
     expect(tela.vezes(`GET ${URL_BANIDOS}`)).toBe(0);
+  });
+
+  it("mostra os segundos: dois banidos no mesmo minuto ficam distinguíveis", async () => {
+    await abrir({
+      membros: [
+        [
+          { member_id: MEMBRO_1, role: "owner", joined_at: "2026-12-01T15:00:49Z" },
+          { member_id: MEMBRO_2, role: "member", joined_at: "2026-12-02T17:05:07Z" },
+        ],
+      ],
+      banidos: [
+        responde(200, [
+          { member_id: MEMBRO_2, banned_at: "2026-12-03T12:00:10Z" },
+          { member_id: MEMBRO_3, banned_at: "2026-12-03T12:00:50Z" },
+        ]),
+      ],
+    });
+
+    expect(linhaDoMembro(1)).toHaveTextContent("entrou em 01/12/2026 às 12:00:49");
+    expect(linhaDoMembro(2)).toHaveTextContent("entrou em 02/12/2026 às 14:05:07");
+    expect(secaoDosBanidos()).toHaveTextContent("Banido em 03/12/2026 às 09:00:10");
+    expect(secaoDosBanidos()).toHaveTextContent("Banido em 03/12/2026 às 09:00:50");
   });
 });
 
@@ -406,7 +428,7 @@ describe("o que é enviado e o que volta", () => {
     await mostrar(true);
 
     expect(tela.vezes(`GET ${URL_DETALHE}`)).toBe(2);
-    expect(linhaDoMembro(2)).toHaveTextContent("entrou em 04/12/2026 às 08:30");
+    expect(linhaDoMembro(2)).toHaveTextContent("entrou em 04/12/2026 às 08:30:00");
     expect(screen.queryByText("Membro 3")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -427,7 +449,7 @@ describe("o que é enviado e o que volta", () => {
     await sair();
     await mostrar(true);
 
-    expect(secaoDosBanidos()).toHaveTextContent("Banido em 05/12/2026 às 09:00");
+    expect(secaoDosBanidos()).toHaveTextContent("Banido em 05/12/2026 às 09:00:00");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -649,7 +671,7 @@ describe("lista de banidos", () => {
 
     await clicarEm(within(secaoDosBanidos()).getByRole("button", { name: "Tentar de novo" }));
 
-    expect(secaoDosBanidos()).toHaveTextContent("Banido em 03/12/2026 às 09:00");
+    expect(secaoDosBanidos()).toHaveTextContent("Banido em 03/12/2026 às 09:00:00");
     expect(tela.vezes(`GET ${URL_BANIDOS}`)).toBe(2);
     expect(tela.vezes(`GET ${URL_DETALHE}`)).toBe(1);
   });
