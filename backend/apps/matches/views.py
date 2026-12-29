@@ -83,7 +83,7 @@ class ResultView(MatchActionView):
                 result["score2"],
                 result["map"],
             )
-            body = MatchSerializer(match).data
+        body = MatchSerializer(match).data
         return Response(body)
 
 
