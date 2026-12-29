@@ -68,7 +68,7 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
 
     if (resultado.tipo === "ok" || resultado.tipo === "nao_encontrado") {
       // Substitui a entrada: o "voltar" não deve reabrir a comunidade que não existe mais.
-      window.location.replace("/");
+      window.location.assign("/");
     } else if (resultado.tipo === "sessao") {
       setSemSessao(true);
     } else {
