@@ -320,12 +320,13 @@ describe("o envio", () => {
 describe("time cheio", () => {
   const CHEIO: Assento[] = [assento(MEMBRO_1), assento(MEMBRO_2, { team: 2 }), ...noTime(1, 5)];
 
-  it("apaga só o botão do time cheio e o título mostra 5/5", async () => {
+  it("só quem está sem time fica barrado no time cheio; o título mostra 5/5", async () => {
     await abrir({ assentos: CHEIO });
 
     expect(botao(mover(1, "Time 1"))).toBeDisabled();
     expect(botao(mover(1, "Time 2"))).toBeEnabled();
-    expect(botao(mover(2, "Time 1"))).toBeDisabled();
+    // Quem está no outro time pode clicar no time cheio (a tela abre a escolha da troca).
+    expect(botao(mover(2, "Time 1"))).toBeEnabled();
     expect(botao(mover(2, "Sem time"))).toBeEnabled();
     expect(screen.getByRole("heading", { name: "Time 1 (5/5)" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Time 2" })).toBeInTheDocument();
@@ -334,7 +335,7 @@ describe("time cheio", () => {
     expect(botao(mover(3, "Sem time"))).toBeEnabled();
   });
 
-  it("o Time 2 cheio também apaga o botão e mostra 5/5", async () => {
+  it("o Time 2 cheio também barra quem está sem time e mostra 5/5", async () => {
     await abrir({ assentos: [assento(MEMBRO_1), ...noTime(2, 5)] });
 
     expect(botao(mover(1, "Time 2"))).toBeDisabled();
