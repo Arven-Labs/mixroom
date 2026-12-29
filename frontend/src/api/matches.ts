@@ -110,7 +110,7 @@ export function carregarMaisPartidas(
   cursor: string,
   signal: AbortSignal,
 ): Promise<ResultadoDePartidas> {
-  const url = `/api/communities/${communityId}/matches/?cursor=${encodeURIComponent(cursor)}`;
+  const url = `/api/communities/${communityId}/matches/?cursor=${cursor}`;
   return carregarPagina(url, signal);
 }
 
