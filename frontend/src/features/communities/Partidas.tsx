@@ -199,7 +199,7 @@ function ListaComMais({
         disabled={estado === "carregando"}
         onClick={carregarMais}
       >
-        {estado === "carregando" ? "Carregando…" : "Ver mais antigas"}
+        {"Ver mais antigas"}
       </button>
     );
 
