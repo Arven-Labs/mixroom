@@ -159,7 +159,6 @@ function ListaComMais({
     if (cursor === null || pedidoEmVoo.current !== null) return;
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
-    setEstado("carregando");
     void carregarMaisPartidas(communityId, cursor, controlador.signal).then(
       (resultado) => {
         if (controlador.signal.aborted) return;
