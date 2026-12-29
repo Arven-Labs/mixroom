@@ -46,9 +46,7 @@ def answer(response: object) -> tuple[int, object]:
 
 
 class House:
-    def __init__(
-        self, make_account: MakeAccount, client_for: ClientFor, suffix: str = ""
-    ) -> None:
+    def __init__(self, make_account: MakeAccount, client_for: ClientFor, suffix: str = "") -> None:
         self.ana = make_account("ana" + suffix)
         self.bia = make_account("bia" + suffix)
         self.community = services.create_community(self.ana, "Mix de Quinta").community
@@ -135,9 +133,7 @@ def test_an_invalid_name_does_not_rename(house: House, body: dict[str, object]) 
 def test_a_name_with_a_lone_surrogate_does_not_rename(house: House) -> None:
     body = '{"name": "a\\ud800b"}'
 
-    response = house.client.patch(
-        detail(house.community.pk), body, content_type="application/json"
-    )
+    response = house.client.patch(detail(house.community.pk), body, content_type="application/json")
 
     assert answer(response) == (400, {"code": "invalid_request"})
     house.community.refresh_from_db()
@@ -176,9 +172,7 @@ def test_without_the_csrf_token_nothing_changes(house: House) -> None:
     assert house.community.name == "Mix de Quinta"
 
 
-def test_a_member_cannot_rename_or_delete(
-    house: House, client_for: ClientFor
-) -> None:
+def test_a_member_cannot_rename_or_delete(house: House, client_for: ClientFor) -> None:
     bia = client_for(house.bia)
 
     answers = {
@@ -334,6 +328,14 @@ def _boom(community_id: uuid.UUID) -> None:
     raise RuntimeError("falha no aviso")
 
 
+def _deleting(account: Account, community_id: uuid.UUID) -> Callable[[], object]:
+    return lambda: services.delete_community(account, community_id)
+
+
+def _redeeming(account: Account, code: str) -> Callable[[], object]:
+    return lambda: services.redeem_invite(account, code)
+
+
 @pytest.mark.django_db(transaction=True)
 def test_a_failure_while_deleting_rolls_everything_back(
     house: House, monkeypatch: pytest.MonkeyPatch
@@ -406,8 +408,8 @@ def test_deleting_while_redeeming_the_same_invite_does_not_deadlock(
         eva = make_account(f"eva-{n}")
 
         outcomes = run_together(
-            lambda ana=ana, community=community: services.delete_community(ana, community.pk),
-            lambda eva=eva, code=code: services.redeem_invite(eva, code),
+            _deleting(ana, community.pk),
+            _redeeming(eva, code),
             refusals=(services.InviteNotFound, services.MemberNotFound),
         )
 
