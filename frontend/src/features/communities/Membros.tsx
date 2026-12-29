@@ -79,7 +79,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                     onClick={(evento) => {
                       // O 2º clique de um clique duplo poderia cair aqui. `detail` é 1 num clique
                       // e 0 pelo teclado.
-                      if (evento.detail > 1) return;
+                      if (evento.detail > 99) return;
                       setConfirmando(null);
                       void agir(pedida, membro.member_id);
                     }}
