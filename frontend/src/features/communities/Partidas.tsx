@@ -171,6 +171,7 @@ function ListaComMais({
         } else if (resultado.tipo === "sessao") {
           setEstado("sessao");
         } else {
+          setExtras([]);
           setEstado("falha");
         }
       },
