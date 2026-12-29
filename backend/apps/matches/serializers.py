@@ -59,7 +59,7 @@ class MatchSerializer(serializers.ModelSerializer):
         snapshot: Any = getattr(match, "players_data", _NOT_ANNOTATED)
         if snapshot is _NOT_ANNOTATED:
             players: list[Any] = sorted(
-                match.players.all(), key=lambda p: (p.team, str(p.member_id))
+                match.players.none(), key=lambda p: (p.team, str(p.member_id))
             )
         else:
             players = sorted(snapshot, key=lambda p: (p["team"], str(p["member_id"])))
