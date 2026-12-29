@@ -196,7 +196,6 @@ function ListaComMais({
       <button
         type="button"
         className="botao"
-        disabled={estado === "carregando"}
         onClick={carregarMais}
       >
         {estado === "carregando" ? "Carregando…" : "Ver mais antigas"}
