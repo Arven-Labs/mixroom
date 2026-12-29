@@ -186,10 +186,7 @@ function ListaComMais({
 
   const controle =
     estado === "falha" ? (
-      <Aviso
-        texto="Não foi possível carregar as partidas mais antigas."
-        aoTentarDeNovo={carregarMais}
-      />
+      <Aviso texto="Não foi possível carregar as partidas mais antigas." />
     ) : estado === "sessao" ? (
       <Aviso texto={SESSAO_INATIVA} />
     ) : cursor === null ? null : (
