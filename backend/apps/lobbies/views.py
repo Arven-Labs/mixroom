@@ -76,7 +76,7 @@ class LobbyActionView(APIView):
 
 class JoinView(LobbyActionView):
     def post(self, request: Request, lobby_id: uuid.UUID) -> Response:
-        with _refusals(), transaction.atomic():
+        with _refusals():
             lobby = services.join(cast(Account, request.user), lobby_id)
             body = LobbySerializer(lobby).data
         return Response(body)
