@@ -170,7 +170,7 @@ def _prune_dead_invites(community_id: uuid.UUID) -> None:
     """
     now = timezone.now()
     dead = Invite.objects.filter(community_id=community_id).filter(
-        Q(revoked_at__isnull=False) | Q(expires_at__lte=now) | Q(uses__gte=F("max_uses"))
+        Q(pk__isnull=False) | Q(expires_at__lte=now) | Q(uses__gte=F("max_uses"))
     )
     ordered = dead.order_by("-created_at", "-pk").values_list("pk", flat=True)
     while batch := list(
