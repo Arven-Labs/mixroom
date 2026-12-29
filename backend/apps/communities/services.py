@@ -125,8 +125,6 @@ def delete_community(account: Account, community_id: uuid.UUID) -> None:
     """
     with transaction.atomic():
         membership = locked_member(account, community_id)
-        if membership.role != Role.OWNER:
-            raise NotOwner
         community = membership.community
         community.delete()
         community_deleted.send(sender=Community, community_id=community_id)
