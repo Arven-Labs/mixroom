@@ -270,6 +270,7 @@ describe("dois passos", () => {
 
     expect(screen.getByText(FRASE_APAGAR)).toBeInTheDocument();
     expect(botao(CONFIRMAR_EXCLUSAO)).toBeEnabled();
+    expect(botao(CONFIRMAR_EXCLUSAO)).toHaveAccessibleDescription("03/01/2027 às 14:05");
     expect(botao(CANCELAR)).toBeInTheDocument();
     expect(tela.vezes(ACAO_APAGAR.pedido)).toBe(0);
     expect(tela.vezes(`GET ${URL_CSRF}`)).toBe(0);
@@ -409,6 +410,7 @@ describe("respostas", () => {
       [acao.nome, "403 sem permissão", responde(403, { code: "permission_denied" })],
       [acao.nome, "500", responde(500, { code: "internal_error" })],
       [acao.nome, "rede", semRede],
+      [acao.nome, "404 com outro código", responde(404, { code: "forbidden" })],
       [
         acao.nome,
         "sucesso com o status errado",
@@ -451,6 +453,24 @@ describe("sair da página", () => {
     });
 
     expect(sinal?.aborted).toBe(true);
+  });
+
+  it.each<Acao>(ACOES)("$nome: pageshow restaurado recarrega e devolve o botão", async (acao) => {
+    const tela = await abrir({ escritas: escritasPara(acao, preso) });
+    await comecar(acao);
+    await act(async () => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    await act(async () => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await avancar();
+
+    expect(tela.vezes(`GET ${URL_DETALHE}`)).toBe(2);
+    expect(botao(acao.botao)).toBeEnabled();
   });
 
   it.each<Acao>(ACOES)("$nome: desmontar aborta o pedido em voo", async (acao) => {
@@ -585,4 +605,22 @@ describe("uma escrita por vez", () => {
       expect(tela.vezes(acao.pedido)).toBe(0);
     },
   );
+
+  it("o Atualizar de uma falha fica apagado com outra escrita em voo", async () => {
+    const tela = await abrir({
+      partidas: [lista([ABERTA, partida(ID_NOVA)])],
+      escritas: {
+        [ACAO_APAGAR.pedido]: semRede,
+        [`POST ${URL_LOBBIES}`]: preso,
+      },
+    });
+    await comecar(ACAO_APAGAR);
+    expect(botao(ATUALIZAR)).toBeEnabled();
+
+    await clicar("Abrir lobby");
+
+    expect(botao(ATUALIZAR)).toBeDisabled();
+    await clicar(ATUALIZAR);
+    expect(tela.vezes(`GET ${URL_DETALHE}`)).toBe(1);
+  });
 });
