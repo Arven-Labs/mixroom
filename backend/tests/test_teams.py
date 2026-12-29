@@ -455,9 +455,17 @@ def test_swap_only_reaches_seated_members_of_this_lobby(
     assert ok.status_code == 200
     after = teams(table.lobby.pk)
     assert (after[bia], after[caio]) == (2, 1)
+    unseated = make_account("unseated")
+    unseated_member = uuid.uuid4()
+    Membership.objects.create(
+        community=table.community,
+        account=unseated,
+        role=Role.MEMBER,
+        member_id=unseated_member,
+    )
 
     outsiders = (
-        handle(table.community, table.ana),
+        unseated_member,
         table.bia.pk,
         handle(other, dani),
         uuid.uuid4(),
@@ -722,7 +730,6 @@ def test_a_target_who_left_while_the_move_waited_is_not_found(make_account: Make
     assert (waited, outcomes) == (True, ["SeatNotFound"])
 
 
-@pytest.mark.django_db(transaction=True)
 def test_a_failure_while_announcing_undoes_the_swap(
     table: Table, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -853,6 +860,7 @@ def test_two_overlapping_swaps_serialize(make_account: MakeAccount) -> None:
         )
 
 
+@pytest.mark.django_db(transaction=True)
 def test_a_shuffle_that_waited_splits_who_is_seated_now(make_account: MakeAccount) -> None:
     table = Table(make_account)
     seat_three(table)
