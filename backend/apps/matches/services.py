@@ -128,8 +128,6 @@ def _prune_history(community_id: uuid.UUID, *, keep_pk: uuid.UUID) -> None:
         .order_by("-started_at", "-id")
         .values_list("pk", flat=True)[rules.HISTORY_MAX :]
     )
-    if keep_pk in excess:
-        excess.remove(keep_pk)
     if excess:
         Match.objects.filter(pk__in=excess).delete()
 
