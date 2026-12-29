@@ -406,8 +406,8 @@ def test_deleting_while_redeeming_the_same_invite_does_not_deadlock(
         eva = make_account(f"eva-{n}")
 
         outcomes = run_together(
-            lambda: services.delete_community(ana, community.pk),
-            lambda: services.redeem_invite(eva, code),
+            lambda ana=ana, community=community: services.delete_community(ana, community.pk),
+            lambda eva=eva, code=code: services.redeem_invite(eva, code),
             refusals=(services.InviteNotFound, services.MemberNotFound),
         )
 
