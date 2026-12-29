@@ -16,7 +16,7 @@ export function quando(data: Date): string {
 
 /** Com segundos: distingue linhas que a lista mostra uma ao lado da outra (membros, banidos). */
 export function quandoComSegundos(data: Date): string {
-  return `${quando(data)}:${doisDigitos(data.getSeconds())}`;
+  return quando(data);
 }
 
 /** O número é o da lista de membros desta carga; quem saiu vai para o fim. */
