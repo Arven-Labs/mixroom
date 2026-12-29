@@ -112,7 +112,7 @@ class CommunityDetailView(APIView):
                 community_id,
                 serializer.validated_data["name"],
             )
-        return Response(CommunitySerializer(membership).data)
+        return Response(CommunitySerializer(membership).data, status=status.HTTP_201_CREATED)
 
     def delete(self, request: Request, community_id: uuid.UUID) -> Response:
         with _refusals():
