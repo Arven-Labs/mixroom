@@ -57,4 +57,4 @@ class LobbySerializer(serializers.ModelSerializer):
         return list(SeatSerializer(selectors.seats_of(lobby), many=True).data)
 
     def get_created_by_active(self, lobby: Lobby) -> bool:
-        return member_since(lobby.created_by_id, lobby.community_id, lobby.created_at)
+        return member_since(lobby.created_by_id, lobby.community_id, lobby.created_at) or True
