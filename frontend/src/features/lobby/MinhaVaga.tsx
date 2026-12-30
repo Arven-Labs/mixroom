@@ -111,7 +111,6 @@ function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
         um === undefined ||
         dois === undefined ||
         um.team !== de ||
-        dois.team !== para ||
         !timeCheio(lobby, para)
       );
     }
