@@ -199,6 +199,7 @@ def test_the_snapshot_keeps_its_seats_when_the_lobby_is_closed_during_the_read(
     assert errors == []
     assert snapshot is not None
     assert [seat["member_id"] for seat in snapshot["seats"]] == [bia]
+    assert set(snapshot["seats"][0]) == {"member_id", "ready", "team", "joined_at"}
     assert not Lobby.objects.filter(pk=table.lobby.pk).exists()
 
 

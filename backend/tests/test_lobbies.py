@@ -144,6 +144,18 @@ def test_the_list_shows_only_the_lobby_of_this_community(
     ]
 
 
+def test_the_list_serializes_seats_like_a_write_response(
+    table: Table, client_for: ClientFor
+) -> None:
+    client = client_for(table.bia)
+    listed = client.get(lobbies_url(table.community.pk)).json()[0]
+    written = client.put(action_url(table.lobby.pk, "ready"), {"ready": False}, format="json")
+
+    assert written.status_code == 200
+    assert listed["seats"] == written.json()["seats"]
+    assert set(listed["seats"][0]) == {"member_id", "ready", "team", "joined_at"}
+
+
 @pytest.mark.django_db(transaction=True)
 def test_the_lobby_list_keeps_its_seats_when_the_lobby_is_closed_during_the_read(
     table: Table, client_for: ClientFor

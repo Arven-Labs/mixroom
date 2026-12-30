@@ -23,8 +23,7 @@ from django.utils import timezone
 
 from apps.communities.selectors import member_account_ids
 
-from . import rules
-from .models import Lobby
+from . import rules, selectors
 from .serializers import LobbySerializer
 
 logger = logging.getLogger(__name__)
@@ -97,7 +96,9 @@ def notify_community_deleted(community_id: uuid.UUID) -> None:
 
 def _snapshot_sync(lobby_id: uuid.UUID) -> dict[str, Any] | None:
     try:
-        lobby = Lobby.objects.filter(pk=lobby_id).first()
+        # Lobby e vagas numa consulta só: encerrado entre duas leituras, sairia com `seats: []`
+        # de um lobby que já não existe (P-26).
+        lobby = selectors.lobby_with_seats(lobby_id)
         if lobby is None or rules.is_idle(lobby.last_activity_at, timezone.now()):
             return None
         return dict(LobbySerializer(lobby).data)
