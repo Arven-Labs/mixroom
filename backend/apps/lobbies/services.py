@@ -254,7 +254,7 @@ def set_team(
         seat = seats.filter(membership__member_id=member_id).first()
         if seat is None:
             raise SeatNotFound
-        if seat.team == team:
+        if team is not None and seat.team == team:
             return lobby
         # Quem já está no time não ocupa outro lugar nele.
         if team is not None and not rules.has_free_place(seats.filter(team=team).count()):
