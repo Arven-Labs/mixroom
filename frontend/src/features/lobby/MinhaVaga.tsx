@@ -235,7 +235,7 @@ function Acoes({
     <div className="assento__mover">
       {DESTINOS.filter(({ time }) => time !== assento.team).map(({ time, nome }) => {
         const cheio = time === 1 || time === 2 ? timeCheio(lobby, time) : false;
-        const trocavel = cheio && assento.team !== null;
+        const trocavel = cheio;
         return (
           <button
             key={nome}
