@@ -129,8 +129,6 @@ def sweep_expired_lobby(community_id: uuid.UUID) -> None:
     if not lobby_ids:
         return
     Lobby.objects.filter(pk__in=lobby_ids).delete()
-    for lobby_id in lobby_ids:
-        realtime.notify_lobby(lobby_id)
 
 
 def drop_empty_lobby(community_id: uuid.UUID) -> None:
