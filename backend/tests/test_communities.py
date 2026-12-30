@@ -15,7 +15,9 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Account
 from apps.communities import rules, services
 from apps.communities.models import Community, Membership, Role
+from apps.communities.serializers import CommunitySerializer
 from config.cursors import decode, encode
+from tests import concurrency
 
 pytestmark = pytest.mark.django_db
 
@@ -107,6 +109,41 @@ def test_whoever_creates_a_community_is_its_owner(
         Role.OWNER,
     )
     assert membership.member_id != ana.pk
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_created_community_response_is_built_before_the_commit(
+    make_account: MakeAccount,
+    client_for: ClientFor,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ana = make_account("ana")
+    threads: list[threading.Thread] = []
+    outcomes: list[list[str]] = []
+    original = CommunitySerializer.to_representation
+
+    def reading(serializer: CommunitySerializer, membership: Membership) -> dict[str, object]:
+        # A exclusão concorrente entra no instante em que a resposta é montada.
+        thread, outcome = concurrency.start_competing(
+            lambda: services.delete_community(ana, membership.community_id),
+            refusals=(services.MemberNotFound,),
+        )
+        threads.append(thread)
+        outcomes.append(outcome)
+        return original(serializer, membership)
+
+    monkeypatch.setattr(CommunitySerializer, "to_representation", reading)
+    try:
+        response = client_for(ana).post(URL, {"name": "Mix de Quinta"}, format="json")
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert response.status_code == 201
+    # A comunidade ainda não commitada não existe para quem tenta apagá-la.
+    assert outcomes == [["MemberNotFound"]]
+    community_id = response.json()["id"]
+    assert Community.objects.filter(pk=community_id).exists()
 
 
 def test_each_community_has_its_own_member_id_for_the_same_account(

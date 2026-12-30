@@ -1,4 +1,5 @@
 import hashlib
+import threading
 import uuid
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
@@ -11,6 +12,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Account
 from apps.communities import rules, services
 from apps.communities.models import Community, FormerMember, Invite, Membership, Role
+from apps.communities.serializers import CommunitySerializer, InviteSerializer
 from tests import concurrency
 
 pytestmark = pytest.mark.django_db
@@ -77,6 +79,42 @@ def test_the_owner_creates_an_invite_and_sees_its_code_once(
     assert body["invite_code"] not in str(Invite.objects.values().get())
     remaining = invite.expires_at - timezone.now()
     assert timedelta(days=6, hours=23) < remaining <= timedelta(days=7)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_invite_response_is_built_before_the_commit(
+    make_account: MakeAccount,
+    client_for: ClientFor,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ana = make_account("ana")
+    membership = owned(ana)
+    threads: list[threading.Thread] = []
+    outcomes: list[list[str]] = []
+    original = InviteSerializer.to_representation
+
+    def reading(serializer: InviteSerializer, invite: Invite) -> dict[str, object]:
+        # A revogação concorrente entra no instante em que a resposta é montada.
+        thread, outcome = concurrency.start_competing(
+            lambda: services.revoke_invite(membership, invite.pk),
+            refusals=(services.InviteNotFound,),
+        )
+        threads.append(thread)
+        outcomes.append(outcome)
+        return original(serializer, invite)
+
+    monkeypatch.setattr(InviteSerializer, "to_representation", reading)
+    try:
+        response = client_for(ana).post(invites_url(membership.community_id), {}, format="json")
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert response.status_code == 201
+    # O convite ainda não commitado não existe para quem tenta revogá-lo.
+    assert outcomes == [["InviteNotFound"]]
+    saved = Invite.objects.get(pk=uuid.UUID(response.json()["id"]))
+    assert saved.revoked_at is None
 
 
 def test_two_invites_never_share_a_code(make_account: MakeAccount) -> None:
@@ -399,6 +437,42 @@ def test_redeeming_a_code_makes_me_a_member(
     assert joined.member_id != bia.pk
     invite.refresh_from_db()
     assert invite.uses == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_redeem_response_is_built_before_the_commit(
+    make_account: MakeAccount,
+    client_for: ClientFor,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    membership = owned(ana)
+    _, code = services.create_invite(membership, 10, 7)
+    threads: list[threading.Thread] = []
+    outcomes: list[list[str]] = []
+    original = CommunitySerializer.to_representation
+
+    def reading(serializer: CommunitySerializer, joined: Membership) -> dict[str, object]:
+        # A saída concorrente entra no instante em que a resposta é montada.
+        thread, outcome = concurrency.start_competing(
+            lambda: services.leave(bia, membership.community_id),
+            refusals=(services.MemberNotFound,),
+        )
+        threads.append(thread)
+        outcomes.append(outcome)
+        return original(serializer, joined)
+
+    monkeypatch.setattr(CommunitySerializer, "to_representation", reading)
+    try:
+        response = client_for(bia).post(REDEEM, {"invite_code": code}, format="json")
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert response.status_code == 200
+    # O pertencimento ainda não commitado não existe para quem tenta sair.
+    assert outcomes == [["MemberNotFound"]]
+    assert Membership.objects.filter(community=membership.community, account=bia).exists()
 
 
 def test_coming_back_keeps_the_member_id(make_account: MakeAccount, client_for: ClientFor) -> None:
