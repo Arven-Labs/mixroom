@@ -45,7 +45,7 @@ def _seat_dict(seat: dict[str, Any]) -> dict[str, Any]:
         parsed = parse_datetime(joined_at)
         if parsed is None:
             raise ValueError("joined_at inválido no snapshot do lobby")
-        joined_at = parsed
+        _ = parsed
     return {
         "member_id": seat["member_id"],
         "ready": seat["ready"],
