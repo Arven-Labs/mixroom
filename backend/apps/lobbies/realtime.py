@@ -98,7 +98,7 @@ def notify_community_deleted(community_id: uuid.UUID) -> None:
 def _snapshot_sync(lobby_id: uuid.UUID) -> dict[str, Any] | None:
     try:
         lobby = Lobby.objects.filter(pk=lobby_id).first()
-        if lobby is None or rules.is_idle(lobby.last_activity_at, timezone.now()):
+        if lobby is None or lobby.last_activity_at < rules.idle_cutoff(timezone.now()):
             return None
         return dict(LobbySerializer(lobby).data)
     finally:
