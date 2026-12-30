@@ -88,7 +88,7 @@ class CommunityListView(PostThrottledView):
                 membership = services.create_community(
                     cast(Account, request.user), serializer.validated_data["name"]
                 )
-                body = CommunitySerializer(membership).data
+            body = CommunitySerializer(membership).data
         except services.CommunityError as error:
             raise Conflict(code=error.code) from error
         return Response(body, status=status.HTTP_201_CREATED)
