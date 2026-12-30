@@ -1,11 +1,11 @@
 import importlib
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import timedelta
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -142,6 +142,110 @@ def test_the_list_shows_only_the_lobby_of_this_community(
     assert [[s["member_id"] for s in i["seats"]] for i in response.json()] == [
         [str(handle(table.community, table.bia))]
     ]
+
+
+def test_the_list_serializes_seats_like_a_write_response(
+    table: Table, client_for: ClientFor
+) -> None:
+    client = client_for(table.bia)
+    listed = client.get(lobbies_url(table.community.pk)).json()[0]
+    written = client.put(action_url(table.lobby.pk, "ready"), {"ready": False}, format="json")
+
+    assert written.status_code == 200
+    assert listed["seats"] == written.json()["seats"]
+    assert set(listed["seats"][0]) == {"member_id", "ready", "team", "joined_at"}
+
+
+def test_the_list_orders_seats_by_arrival_not_by_row(table: Table, client_for: ClientFor) -> None:
+    services.join(table.caio, table.lobby.pk)
+    bia = LobbySeat.objects.get(membership__account=table.bia)
+    LobbySeat.objects.filter(membership__account=table.caio).update(
+        joined_at=bia.joined_at - timedelta(hours=1)
+    )
+
+    listed = client_for(table.ana).get(lobbies_url(table.community.pk)).json()
+
+    assert [seat["member_id"] for seat in listed[0]["seats"]] == [
+        str(handle(table.community, table.caio)),
+        str(handle(table.community, table.bia)),
+    ]
+
+
+def test_the_list_breaks_a_joined_at_tie_by_insertion_order(
+    table: Table, client_for: ClientFor
+) -> None:
+    services.join(table.caio, table.lobby.pk)
+    caio = LobbySeat.objects.get(membership__account=table.caio)
+    # Só a vaga da Bia (pk menor) é reescrita: no heap ela passa para o fim, então sem o
+    # desempate por pk a ordenação só por joined_at tende a devolver Caio antes de Bia.
+    LobbySeat.objects.filter(membership__account=table.bia).update(joined_at=caio.joined_at)
+
+    listed = client_for(table.ana).get(lobbies_url(table.community.pk)).json()
+
+    assert [seat["member_id"] for seat in listed[0]["seats"]] == [
+        str(handle(table.community, table.bia)),
+        str(handle(table.community, table.caio)),
+    ]
+
+
+def test_the_list_shows_a_lobby_with_no_seats_as_an_empty_list(
+    table: Table, client_for: ClientFor
+) -> None:
+    LobbySeat.objects.filter(lobby=table.lobby).delete()
+
+    listed = client_for(table.ana).get(lobbies_url(table.community.pk)).json()
+
+    assert [lobby["id"] for lobby in listed] == [str(table.lobby.pk)]
+    assert listed[0]["seats"] == []
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_lobby_list_keeps_its_seats_when_the_lobby_is_closed_during_the_read(
+    table: Table, client_for: ClientFor
+) -> None:
+    bia = str(handle(table.community, table.bia))
+    errors: list[Exception] = []
+    closed = False
+    threads: list[threading.Thread] = []
+
+    def closing() -> None:
+        try:
+            services.close(table.ana, table.lobby.pk)
+        except Exception as error:
+            errors.append(error)
+        finally:
+            connection.close()
+
+    def close_after_the_lobby_query(
+        execute: Callable[..., object],
+        sql: str,
+        params: Sequence[object] | None,
+        many: bool,
+        context: object,
+    ) -> object:
+        nonlocal closed
+        result = execute(sql, params, many, context)
+        if not closed and sql.startswith("SELECT") and 'FROM "lobbies_lobby"' in sql:
+            closed = True
+            thread = threading.Thread(target=closing)
+            threads.append(thread)
+            thread.start()
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+        return result
+
+    try:
+        with connection.execute_wrapper(close_after_the_lobby_query):
+            response = client_for(table.caio).get(lobbies_url(table.community.pk))
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert errors == []
+    assert response.status_code == 200
+    [listed] = response.json()
+    assert [seat["member_id"] for seat in listed["seats"]] == [bia]
+    assert not Lobby.objects.filter(pk=table.lobby.pk).exists()
 
 
 def test_a_community_has_one_lobby_at_a_time(table: Table, client_for: ClientFor) -> None:
