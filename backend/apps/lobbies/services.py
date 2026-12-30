@@ -224,8 +224,6 @@ def swap_seats(account: Account, lobby_id: uuid.UUID, first: uuid.UUID, second: 
         one, other = seats.get(first), seats.get(second)
         if one is None or other is None:
             raise SeatNotFound
-        if one.team == other.team:
-            return lobby
         one.team, other.team = other.team, one.team
         LobbySeat.objects.bulk_update({one, other}, ["team"])
         realtime.notify_lobby(lobby.pk)
