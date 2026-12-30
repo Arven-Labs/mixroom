@@ -78,6 +78,7 @@ function partida(id: string, extras: Record<string, unknown> = {}) {
     id,
     community_id: UUID_COMUNIDADE,
     started_by: MEMBRO_1,
+    started_by_active: true,
     started_at: "2027-01-03T17:05:00Z",
     ended_at: "2027-01-03T18:00:00Z",
     map: "de_inferno",

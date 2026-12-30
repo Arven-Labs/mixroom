@@ -22,6 +22,8 @@ export interface Partida {
   comecouEm: Date;
   /** `member_id` de quem iniciou. */
   iniciadaPor: string;
+  /** Quem iniciou ainda tem pertencimento contínuo desde o início (P-32). */
+  iniciadorAtivo: boolean;
   /** `null` é a partida em andamento. */
   placar: Placar | null;
   jogadores: Jogador[];
@@ -56,10 +58,17 @@ function lerJogador(item: unknown): Jogador | null {
 
 function lerPartida(item: unknown): Partida | null {
   if (!ehObjeto(item) || !ehUuid(item.id) || !ehUuid(item.started_by)) return null;
+  if (typeof item.started_by_active !== "boolean") return null;
   const comecouEm = lerData(item.started_at);
   const jogadores = lerLista(item.players, lerJogador);
   if (comecouEm === null || jogadores === null) return null;
-  const partida = { id: item.id, comecouEm, iniciadaPor: item.started_by, jogadores };
+  const partida = {
+    id: item.id,
+    comecouEm,
+    iniciadaPor: item.started_by,
+    iniciadorAtivo: item.started_by_active,
+    jogadores,
+  };
   if (item.ended_at === null) return { ...partida, placar: null };
   const { score1, score2, map } = item;
   if (lerData(item.ended_at) === null) return null;
@@ -147,7 +156,7 @@ async function lerEncerramento(
   return { tipo: "falha" };
 }
 
-/** Encerra a partida (quem a iniciou ou a dona); já encerrada, corrige, e só a dona. */
+/** Encerra a partida (quem a iniciou com pertencimento contínuo, ou a dona); já encerrada, corrige, e só a dona. */
 export function registrarResultado(
   matchId: string,
   { time1, time2, mapa }: Placar,
@@ -159,7 +168,7 @@ export function registrarResultado(
   );
 }
 
-/** Apaga a partida em andamento; só de quem a iniciou ou da dona. */
+/** Apaga a partida em andamento; só de quem a iniciou com pertencimento contínuo, ou da dona. */
 export function cancelarPartida(
   matchId: string,
   signal: AbortSignal,
@@ -209,7 +218,7 @@ export function limparHistorico(
   return escrever(caminho, "POST", null, signal, (resposta) => lerExclusao(resposta, 200));
 }
 
-/** Grava os times como estão no servidor; só de quem abriu o lobby ou da dona. */
+/** Grava os times como estão no servidor; só de quem abriu o lobby (pertencimento contínuo) ou da dona. */
 export function iniciarPartida(
   lobbyId: string,
   signal: AbortSignal,

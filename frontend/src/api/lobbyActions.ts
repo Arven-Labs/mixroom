@@ -58,12 +58,12 @@ export function sairDoLobby(lobbyId: string, signal: AbortSignal): Promise<Resul
   return escrever(`/api/lobbies/${lobbyId}/leave/`, "POST", null, signal, semCorpo);
 }
 
-/** Refaz os dois times; o servidor só aceita de quem abriu o lobby ou da dona. */
+/** Refaz os dois times; o servidor só aceita de quem abriu (pertencimento contínuo) ou da dona. */
 export function sortearTimes(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
   return escrever(`/api/lobbies/${lobbyId}/teams/shuffle/`, "POST", null, signal, semCorpo);
 }
 
-/** `null` tira do time; o servidor só aceita de quem abriu o lobby ou da dona. */
+/** `null` tira do time; o servidor só aceita de quem abriu (pertencimento contínuo) ou da dona. */
 export function moverJogador(
   lobbyId: string,
   memberId: string,
@@ -76,7 +76,7 @@ export function moverJogador(
   return escrever(caminho, "PUT", { team }, signal, semCorpo);
 }
 
-/** Troca duas pessoas de time; o servidor só aceita de quem abriu o lobby ou da dona. */
+/** Troca duas pessoas de time; o servidor só aceita de quem abriu (pertencimento contínuo) ou da dona. */
 export function trocarJogadores(
   lobbyId: string,
   primeiro: string,
@@ -89,7 +89,7 @@ export function trocarJogadores(
   return escrever(caminho, "POST", { a: primeiro, b: segundo }, signal, semCorpo);
 }
 
-/** Apaga o lobby para todos; o servidor só aceita de quem o abriu ou da dona. */
+/** Apaga o lobby para todos; o servidor só aceita de quem o abriu (pertencimento contínuo) ou da dona. */
 export function encerrarLobby(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
   return escrever(`/api/lobbies/${lobbyId}/close/`, "POST", null, signal, semCorpo);
 }

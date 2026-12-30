@@ -13,7 +13,7 @@ from apps.lobbies import rules, services
 from apps.lobbies.models import Lobby, LobbySeat
 from tests import concurrency
 from tests.concurrency import behind_the_community_lock
-from tests.test_lobbies import Table, action_url, community_of, fill
+from tests.test_lobbies import Table, action_url, community_of, depart_and_return, fill
 
 pytestmark = pytest.mark.django_db
 
@@ -592,6 +592,19 @@ def test_who_opened_and_the_owner_manage_the_teams(
 
     assert {k: status for k, (status, _) in answers.items()} == {"sortear": 200, "mover": 200}
     assert teams(table.lobby.pk)[handle(table.community, target)] == 1
+
+
+@pytest.mark.parametrize("how", ["left", "removed", "banned"])
+def test_who_opened_and_came_back_does_not_manage_the_teams(
+    table: Table, client_for: ClientFor, how: str
+) -> None:
+    seat_three(table)
+    depart_and_return(table, how)
+
+    answers = manage(client_for(table.bia), table.lobby.pk, handle(table.community, table.caio))
+
+    assert answers == {"sortear": FORBIDDEN, "mover": FORBIDDEN}
+    assert sizes(table.lobby.pk) == (0, 0, 2)
 
 
 def test_another_member_cannot_manage_the_teams(table: Table, client_for: ClientFor) -> None:

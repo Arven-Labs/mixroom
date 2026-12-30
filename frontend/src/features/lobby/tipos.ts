@@ -20,6 +20,7 @@ export interface Lobby {
   id: string;
   community_id: string;
   created_by: string;
+  created_by_active: boolean;
   created_at: string;
   seats: AssentoDoLobby[];
 }

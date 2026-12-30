@@ -25,6 +25,7 @@ export function lobby(sobrescritas: Partial<Lobby> = {}): Lobby {
     id: UUID_LOBBY,
     community_id: UUID_COMUNIDADE,
     created_by: MEMBRO_1,
+    created_by_active: true,
     created_at: "2026-12-24T20:00:00Z",
     seats: [assento(MEMBRO_1)],
     ...sobrescritas,

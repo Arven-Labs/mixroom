@@ -5,9 +5,10 @@ from datetime import datetime
 from typing import cast
 
 from django.contrib.postgres.aggregates import JSONBAgg
-from django.db.models import F, Q, Value
+from django.db.models import Exists, F, OuterRef, Q, Value
 from django.db.models.functions import JSONObject
 
+from apps.communities.models import Membership
 from config.cursors import InvalidCursor, decode, encode
 
 from . import rules
@@ -57,7 +58,14 @@ def history_of(
                     JSONObject(member_id=F("players__member_id"), team=F("players__team")),
                     filter=Q(players__isnull=False),
                     default=Value([]),
-                )
+                ),
+                _started_by_active=Exists(
+                    Membership.objects.filter(
+                        community_id=OuterRef("community_id"),
+                        account_id=OuterRef("started_by_id"),
+                        joined_at__lte=OuterRef("started_at"),
+                    )
+                ),
             ).order_by("-started_at", "-id")[: rules.HISTORY_SIZE + 1]
         ),
     )

@@ -15,6 +15,7 @@ from django.db import transaction
 
 from apps.accounts.models import Account
 from apps.communities.models import Community, Membership, Role
+from apps.communities.rules import continues_since
 from apps.communities.selectors import membership_in
 from apps.communities.services import lock_community
 
@@ -168,9 +169,15 @@ def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
 
 
 def locked_manager(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
-    """Manda no lobby quem o abriu, mesmo já fora dele, ou o dono da comunidade."""
+    """Manda no lobby quem o abriu (pertencimento contínuo desde a abertura) ou o dono.
+
+    Saiu e voltou à comunidade ganha um pertencimento novo: não recupera o comando (P-32).
+    """
     lobby, membership = _locked(account, lobby_id)
-    if lobby.created_by_id != account.pk and membership.role != Role.OWNER:
+    if membership.role != Role.OWNER and (
+        lobby.created_by_id != account.pk
+        or not continues_since(membership.joined_at, lobby.created_at)
+    ):
         raise NotAllowed
     return lobby, membership
 

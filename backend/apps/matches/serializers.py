@@ -2,6 +2,7 @@ from typing import Any
 
 from rest_framework import serializers
 
+from apps.communities.selectors import member_since
 from config.validators import validate_visible_text
 
 from . import rules
@@ -28,6 +29,7 @@ class PlayerSerializer(serializers.ModelSerializer):
 class MatchSerializer(serializers.ModelSerializer):
     community_id = serializers.UUIDField()
     started_by = serializers.UUIDField(source="started_by_member_id")
+    started_by_active = serializers.SerializerMethodField()
     map = serializers.CharField(source="map_name")
     # O nome é o da resposta; `Field` já tem um atributo `source`, e o mypy reclama da troca.
     source = serializers.SerializerMethodField()  # type: ignore[assignment]
@@ -39,6 +41,7 @@ class MatchSerializer(serializers.ModelSerializer):
             "id",
             "community_id",
             "started_by",
+            "started_by_active",
             "started_at",
             "ended_at",
             "map",
@@ -51,6 +54,12 @@ class MatchSerializer(serializers.ModelSerializer):
     def get_source(self, match: Match) -> str:
         """Todo resultado é digitado; o do servidor de jogo ainda não existe."""
         return "manual"
+
+    def get_started_by_active(self, match: Match) -> bool:
+        annotated: Any = getattr(match, "_started_by_active", _NOT_ANNOTATED)
+        if annotated is not _NOT_ANNOTATED:
+            return bool(annotated)
+        return member_since(match.started_by_id, match.community_id, match.started_at)
 
     def get_players(self, match: Match) -> list[Any]:
         # O histórico anota `players_data` na mesma consulta das partidas (P-46); nas respostas
