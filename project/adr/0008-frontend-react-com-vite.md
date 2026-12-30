@@ -90,3 +90,6 @@
 ## Implementação (2026-12-27, Sessão 34, mixroom#592 — 7ª fatia do P-41)
 - Sortear os times (`POST /api/lobbies/<id>/teams/shuffle/`) na tela do lobby, para quem o abriu ou a dona, apagado com menos de 2 sentados (`MIN_PARA_SORTEAR`, unido ao `rules.py` por teste). Os times vêm só do snapshot.
 - O aviso de falha das ações do lobby fica **abaixo** dos botões: acima deles os empurrava, e o clique repetido caía em outro botão. O teste fixa a ordem no DOM; a geometria foi medida no Chromium. Limites no P-41.
+
+## Atualização (2026-12-29, Sessão 57, P-32, mixroom#1103)
+- O comando do lobby aberto e da partida em andamento passou a exigir, para quem não é dono, pertencimento contínuo desde a abertura/início: menções anteriores a "quem abriu ou a dona" e "quem iniciou ou a dona" valem com essa condição (P-32). A API expõe `created_by_active`/`started_by_active` (`iniciadorAtivo` no TS) para a tela esconder os controles de quem saiu e voltou.
