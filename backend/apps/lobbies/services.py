@@ -122,7 +122,7 @@ def sweep_expired_lobby(community_id: uuid.UUID) -> None:
     """
     cutoff = rules.idle_cutoff(timezone.now())
     lobby_ids = list(
-        Lobby.objects.filter(community_id=community_id, last_activity_at__lte=cutoff).values_list(
+        Lobby.objects.filter(community_id=community_id, last_activity_at__lt=cutoff).values_list(
             "pk", flat=True
         )
     )
