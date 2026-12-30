@@ -71,7 +71,7 @@ function escolhaDeTroca(
   const assento = indice < 0 ? undefined : lobby.seats[indice];
   if (assento === undefined) return null;
   const de = assento.team;
-  if (de === null || de === troca.destino || !timeCheio(lobby, troca.destino)) return null;
+  if (de === null || de === troca.destino) return null;
   const candidatos = lobby.seats
     .map((outro, posicao) => ({ assento: outro, numero: posicao + 1 }))
     .filter(({ assento: outro }) => outro.team === troca.destino);
