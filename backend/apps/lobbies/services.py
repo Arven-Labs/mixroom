@@ -156,7 +156,6 @@ def create_lobby(account: Account, community_id: uuid.UUID) -> Lobby:
     """Quem abre já ocupa a primeira vaga; um lobby parado da comunidade sai antes (P-25)."""
     with transaction.atomic():
         membership = _locked_member(account, community_id)
-        sweep_expired_lobby(community_id)
         if Lobby.objects.filter(community_id=community_id).exists():
             raise LobbyAlreadyOpen
         lobby = Lobby.objects.create(
