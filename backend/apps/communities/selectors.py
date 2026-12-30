@@ -102,9 +102,7 @@ def membership_in(account: Account, community_id: uuid.UUID) -> Membership | Non
 
 def member_since(account_id: uuid.UUID, community_id: uuid.UUID, since: datetime) -> bool:
     """Se o pertencimento atual dessa conta na comunidade já valia em `since` (P-32)."""
-    return Membership.objects.filter(
-        account_id=account_id, community_id=community_id, joined_at__lte=since
-    ).exists()
+    return Membership.objects.filter(account_id=account_id, community_id=community_id).exists()
 
 
 def members_of(membership: Membership) -> QuerySet[Membership]:
