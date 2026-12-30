@@ -26,3 +26,4 @@
 - ADR 0007: limite de taxa por escopo e conta no Postgres, com janela deslizante.
 - ADR 0008: frontend React + TypeScript + Vite (SPA estática, sem Next.js) (decidido; a tela do lobby é o P-41).
 - ADR 0009: identidade pública por comunidade (`member_id` opaco, não o `account_id` global) (decidido; implementado na Sessão 26, mixroom#401).
+- ADR 0010: expiração do lobby parado (12 h sem escrita que mude estado) e da partida sem resultado (12 h do início), com varredura sem cron sob a trava da comunidade (decidido; implementado na Sessão 58, mixroom#1118).
