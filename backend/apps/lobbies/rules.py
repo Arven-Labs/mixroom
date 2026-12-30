@@ -1,9 +1,23 @@
 """Regras puras: sem banco nem requisição."""
 
+from datetime import datetime, timedelta
+
 MAX_SEATS = 10
 TEAMS = (1, 2)
 MAX_TEAM = 5
 MIN_TO_SHUFFLE = 2
+# Lobby sem escrita aceita por este tempo é considerado parado (P-25).
+LOBBY_IDLE_SECONDS = 12 * 60 * 60
+
+
+def idle_cutoff(now: datetime) -> datetime:
+    """Instante de corte: quem não tem atividade depois dele está parado."""
+    return now - timedelta(seconds=LOBBY_IDLE_SECONDS)
+
+
+def is_idle(last_activity_at: datetime, now: datetime) -> bool:
+    """O lobby passou de `LOBBY_IDLE_SECONDS` sem atividade."""
+    return last_activity_at <= idle_cutoff(now)
 
 
 def has_free_seat(taken: int) -> bool:

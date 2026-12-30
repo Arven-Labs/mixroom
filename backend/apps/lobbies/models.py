@@ -4,6 +4,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from . import rules
 
@@ -21,6 +22,8 @@ class Lobby(models.Model):
     # Identidade pública de quem abriu, copiada do pertencimento (ADR 0009).
     created_by_member_id = models.UUIDField(editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Última escrita aceita no lobby; o prazo de P-25 conta daqui.
+    last_activity_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         constraints = [

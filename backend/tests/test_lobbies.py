@@ -1,3 +1,4 @@
+import importlib
 import threading
 import uuid
 from collections.abc import Callable
@@ -5,12 +6,13 @@ from datetime import timedelta
 
 import pytest
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Account
 from apps.communities import services as communities
 from apps.communities.models import Community, Membership, Role
-from apps.lobbies import selectors, services
+from apps.lobbies import rules, selectors, services
 from apps.lobbies.models import Lobby, LobbySeat
 from apps.lobbies.serializers import LobbySerializer
 from tests import concurrency
@@ -809,6 +811,261 @@ def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
     else:
         assert outcomes == [["ok"]]
         assert not Lobby.objects.filter(pk=lobby_id).exists()
+
+
+# --- expiração do lobby parado (P-25) ---
+
+
+def age_lobby(lobby: Lobby, seconds: int) -> None:
+    """Envelhece a última atividade do lobby direto no banco, sem esperar o relógio."""
+    Lobby.objects.filter(pk=lobby.pk).update(
+        last_activity_at=timezone.now() - timedelta(seconds=seconds)
+    )
+
+
+def test_a_lobby_inside_the_idle_limit_is_still_listed_and_usable(
+    table: Table, client_for: ClientFor
+) -> None:
+    age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS - 60)
+    client = client_for(table.caio)
+
+    listed = client.get(lobbies_url(table.community.pk))
+    joined = client.post(action_url(table.lobby.pk, "join"))
+
+    assert [lobby["id"] for lobby in listed.json()] == [str(table.lobby.pk)]
+    assert joined.status_code == 200
+    table.lobby.refresh_from_db()
+    assert rules.is_idle(table.lobby.last_activity_at, timezone.now()) is False
+
+
+def test_an_idle_lobby_is_hidden_and_refuses_every_action(table: Table) -> None:
+    services.join(table.caio, table.lobby.pk)
+    LobbySeat.objects.filter(lobby=table.lobby, membership__account=table.bia).update(team=1)
+    LobbySeat.objects.filter(lobby=table.lobby, membership__account=table.caio).update(team=2)
+    before = list(
+        LobbySeat.objects.filter(lobby=table.lobby)
+        .order_by("pk")
+        .values_list("membership__member_id", "ready", "team")
+    )
+    age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS + 60)
+    bia = handle(table.community, table.bia)
+    caio = handle(table.community, table.caio)
+    calls: dict[str, Callable[[], object]] = {
+        "join": lambda: services.join(table.ana, table.lobby.pk),
+        "leave": lambda: services.leave(table.caio, table.lobby.pk),
+        "ready": lambda: services.set_ready(table.bia, table.lobby.pk, True),
+        "shuffle": lambda: services.shuffle_teams(table.bia, table.lobby.pk),
+        "team": lambda: services.set_team(table.bia, table.lobby.pk, caio, 1),
+        "swap": lambda: services.swap_seats(table.bia, table.lobby.pk, bia, caio),
+        "close": lambda: services.close(table.bia, table.lobby.pk),
+    }
+
+    for call in calls.values():
+        with pytest.raises(services.LobbyNotFound):
+            call()
+
+    # A recusa não apaga: a varredura acontece na abertura do próximo lobby.
+    assert Lobby.objects.filter(pk=table.lobby.pk).exists()
+    after = list(
+        LobbySeat.objects.filter(lobby=table.lobby)
+        .order_by("pk")
+        .values_list("membership__member_id", "ready", "team")
+    )
+    assert after == before
+
+
+def test_the_idle_boundary_is_the_same_in_list_and_sweep(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    boundary = now - timedelta(seconds=rules.LOBBY_IDLE_SECONDS)
+    client = client_for(table.caio)
+
+    Lobby.objects.filter(pk=table.lobby.pk).update(last_activity_at=boundary + timedelta(seconds=1))
+    listed = client.get(lobbies_url(table.community.pk))
+    still_open = client.post(lobbies_url(table.community.pk))
+
+    assert [lobby["id"] for lobby in listed.json()] == [str(table.lobby.pk)]
+    assert still_open.status_code == 409
+
+    Lobby.objects.filter(pk=table.lobby.pk).update(last_activity_at=boundary)
+    assert client.get(lobbies_url(table.community.pk)).json() == []
+    assert client.post(action_url(table.lobby.pk, "leave")).status_code == 404
+    created = client.post(lobbies_url(table.community.pk))
+
+    assert created.status_code == 201
+    assert created.json()["id"] != str(table.lobby.pk)
+
+
+def test_an_idle_lobby_is_not_found_by_list_or_action(table: Table, client_for: ClientFor) -> None:
+    age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS + 60)
+    client = client_for(table.bia)
+
+    listed = client.get(lobbies_url(table.community.pk))
+    joined = client.post(action_url(table.lobby.pk, "join"))
+    closed = client.post(action_url(table.lobby.pk, "close"))
+
+    assert listed.json() == []
+    assert (joined.status_code, joined.json()) == (404, {"code": "not_found"})
+    assert (closed.status_code, closed.json()) == (404, {"code": "not_found"})
+    assert Lobby.objects.filter(pk=table.lobby.pk).exists()
+
+
+def test_opening_a_lobby_replaces_the_idle_one(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    old_id = table.lobby.pk
+    age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS + 60)
+    dani = make_account("dani")
+    other = community_of(dani, name="Do Dani")
+    elsewhere = services.create_lobby(dani, other.pk)
+    age_lobby(elsewhere, rules.LOBBY_IDLE_SECONDS + 60)
+
+    response = client_for(table.caio).post(lobbies_url(table.community.pk))
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["id"] != str(old_id)
+    assert [s["member_id"] for s in body["seats"]] == [str(handle(table.community, table.caio))]
+    assert not Lobby.objects.filter(pk=old_id).exists()
+    assert Lobby.objects.filter(pk=elsewhere.pk).exists()
+    assert list(Lobby.objects.filter(community=table.community).values_list("pk", flat=True)) == [
+        uuid.UUID(body["id"])
+    ]
+
+
+def test_opening_a_lobby_starts_its_activity_clock(
+    make_account: MakeAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ana, bia = make_account("ana"), make_account("bia")
+    community = community_of(ana, bia)
+    fixed = timezone.now() + timedelta(hours=1)
+    monkeypatch.setattr(timezone, "now", lambda: fixed)
+
+    lobby = services.create_lobby(bia, community.pk)
+    lobby.refresh_from_db()
+
+    assert lobby.last_activity_at == fixed
+
+
+def _seeded_lobby(table: Table) -> None:
+    """Bia e Caio sentados, um em cada time; a Ana (dona) de fora."""
+    services.join(table.caio, table.lobby.pk)
+    LobbySeat.objects.filter(lobby=table.lobby, membership__account=table.bia).update(team=1)
+    LobbySeat.objects.filter(lobby=table.lobby, membership__account=table.caio).update(team=2)
+
+
+@pytest.mark.parametrize("action", ["join", "leave", "ready", "shuffle", "team", "swap"])
+def test_an_accepted_write_refreshes_the_lobby_activity(table: Table, action: str) -> None:
+    _seeded_lobby(table)
+    bia = handle(table.community, table.bia)
+    caio = handle(table.community, table.caio)
+    calls: dict[str, Callable[[], object]] = {
+        "join": lambda: services.join(table.ana, table.lobby.pk),
+        "leave": lambda: services.leave(table.caio, table.lobby.pk),
+        "ready": lambda: services.set_ready(table.bia, table.lobby.pk, True),
+        "shuffle": lambda: services.shuffle_teams(table.bia, table.lobby.pk),
+        "team": lambda: services.set_team(table.bia, table.lobby.pk, caio, 1),
+        "swap": lambda: services.swap_seats(table.bia, table.lobby.pk, bia, caio),
+    }
+    age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS - 60)
+    before = Lobby.objects.get(pk=table.lobby.pk).last_activity_at
+    assert rules.is_idle(before, timezone.now()) is False
+
+    calls[action]()
+
+    after = Lobby.objects.get(pk=table.lobby.pk).last_activity_at
+    assert after > before
+    assert rules.is_idle(after, timezone.now()) is False
+
+
+@pytest.mark.parametrize("action", ["join", "leave", "ready", "team", "team_none", "swap"])
+def test_a_request_that_changes_nothing_does_not_refresh_the_lobby_activity(
+    table: Table, action: str
+) -> None:
+    services.join(table.caio, table.lobby.pk)
+    LobbySeat.objects.filter(lobby=table.lobby).update(team=1)
+    if action == "team_none":
+        LobbySeat.objects.filter(lobby=table.lobby, membership__account=table.caio).update(
+            team=None
+        )
+    bia = handle(table.community, table.bia)
+    caio = handle(table.community, table.caio)
+    calls: dict[str, Callable[[], object]] = {
+        "join": lambda: services.join(table.bia, table.lobby.pk),
+        "leave": lambda: services.leave(table.ana, table.lobby.pk),
+        "ready": lambda: services.set_ready(table.bia, table.lobby.pk, False),
+        "team": lambda: services.set_team(table.bia, table.lobby.pk, caio, 1),
+        "team_none": lambda: services.set_team(table.bia, table.lobby.pk, caio, None),
+        "swap": lambda: services.swap_seats(table.bia, table.lobby.pk, bia, caio),
+    }
+    age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS - 60)
+    before = Lobby.objects.get(pk=table.lobby.pk).last_activity_at
+
+    calls[action]()
+
+    assert Lobby.objects.get(pk=table.lobby.pk).last_activity_at == before
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_members_opening_with_an_idle_lobby_make_one_new_lobby(
+    make_account: MakeAccount,
+) -> None:
+    for n in range(10):
+        ana, bia, caio = (make_account(f"{name}-{n}") for name in ("ana", "bia", "caio"))
+        community = community_of(ana, bia, caio)
+        lobby = services.create_lobby(bia, community.pk)
+        age_lobby(lobby, rules.LOBBY_IDLE_SECONDS + 60)
+
+        outcomes = run_together(opening(ana, community), opening(caio, community))
+
+        assert outcomes == ["LobbyAlreadyOpen", "ok"]
+        assert Lobby.objects.filter(community=community).count() == 1
+
+
+def test_the_activity_backfill_starts_existing_lobbies_from_the_migration_instant(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    migration = importlib.import_module("apps.lobbies.migrations.0004_lobby_last_activity_at")
+    fixed = timezone.now()
+
+    class FakeLobby:
+        created_at = fixed - timedelta(days=2)
+        last_activity_at = None
+        saved: list[str] | None = None
+
+        def save(self, update_fields: list[str]) -> None:
+            self.saved = update_fields
+
+    class FakeManager:
+        def __init__(self, lobby: FakeLobby) -> None:
+            self._lobby = lobby
+
+        def all(self) -> "FakeManager":
+            return self
+
+        def iterator(self) -> list[FakeLobby]:
+            return [self._lobby]
+
+    class FakeLobbyModel:
+        def __init__(self, lobby: FakeLobby) -> None:
+            self.objects = FakeManager(lobby)
+
+    class FakeApps:
+        def __init__(self, lobby: FakeLobby) -> None:
+            self._model = FakeLobbyModel(lobby)
+
+        def get_model(self, app: str, model: str) -> FakeLobbyModel:
+            return self._model
+
+    lobby = FakeLobby()
+    monkeypatch.setattr(timezone, "now", lambda: fixed)
+
+    migration.fill_last_activity_at(FakeApps(lobby), None)
+
+    assert lobby.last_activity_at == fixed
+    assert lobby.saved == ["last_activity_at"]
 
 
 # --- o que o banco garante ---

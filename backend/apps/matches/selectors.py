@@ -7,6 +7,7 @@ from typing import cast
 from django.contrib.postgres.aggregates import JSONBAgg
 from django.db.models import Exists, F, OuterRef, Q, Value
 from django.db.models.functions import JSONObject
+from django.utils import timezone
 
 from apps.communities.models import Membership
 from config.cursors import InvalidCursor, decode, encode
@@ -42,9 +43,12 @@ def history_of(
     O corte por `(started_at, id)` não desloca com o que é criado ou apagado entre páginas.
     Os jogadores vêm na mesma consulta das partidas (`players_data`, lido pelo serializer):
     duas consultas veriam snapshots diferentes em READ COMMITTED, e uma partida apagada
-    entre elas sairia sem jogadores (P-46).
+    entre elas sairia sem jogadores (P-46). A partida aberta abandonada (P-25) não sai na
+    página; a encerrada antiga continua.
     """
-    query = Match.objects.filter(community_id=community_id)
+    query = Match.objects.filter(community_id=community_id).filter(
+        Q(ended_at__isnull=False) | Q(started_at__gt=rules.open_cutoff(timezone.now()))
+    )
     if cursor is not None:
         started_at, match_id = cursor
         query = query.filter(

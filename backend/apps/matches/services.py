@@ -3,6 +3,10 @@
 Como no lobby, toda escrita trava a comunidade, e só ela, antes de ler papel, lobby e partida;
 antes da trava só se confere para recusar quem não é membro sem esperar, e a leitura de depois
 é a que decide.
+
+O prazo do P-25 é observado sob a mesma trava: ação sobre partida aberta abandonada é recusada
+como inexistente, e `start_match` apaga a abandonada da comunidade antes de criar a nova (a
+varredura sem cron).
 """
 
 import uuid
@@ -64,7 +68,7 @@ def _locked(account: Account, match_id: uuid.UUID) -> tuple[Match, Membership]:
     except communities.MemberNotFound as error:
         raise MatchNotFound from error
     match = Match.objects.filter(pk=match_id).first()
-    if match is None:
+    if match is None or rules.is_abandoned(match.started_at, match.ended_at, timezone.now()):
         raise MatchNotFound
     if membership.role != Role.OWNER and (
         match.started_by_id != account.pk
@@ -74,13 +78,27 @@ def _locked(account: Account, match_id: uuid.UUID) -> tuple[Match, Membership]:
     return match, membership
 
 
+def sweep_expired_match(community_id: uuid.UUID) -> None:
+    """Apaga a partida aberta abandonada da comunidade (P-25).
+
+    Roda na abertura da próxima partida, dentro da transação e da trava de quem chama.
+    """
+    Match.objects.filter(
+        community_id=community_id,
+        ended_at__isnull=True,
+        started_at__lte=rules.open_cutoff(timezone.now()),
+    ).delete()
+
+
 def start_match(account: Account, lobby_id: uuid.UUID) -> Match:
     """Copia quem está nos times. O lobby continua como está.
 
-    As recusas de quem não manda no lobby saem como as do lobby.
+    As recusas de quem não manda no lobby saem como as do lobby. Uma partida aberta abandonada
+    sai antes da checagem que recusa outra em andamento (P-25).
     """
     with transaction.atomic():
         lobby, membership = lobbies.locked_manager(account, lobby_id)
+        sweep_expired_match(lobby.community_id)
         if Match.objects.filter(community_id=lobby.community_id, ended_at__isnull=True).exists():
             raise MatchInProgress
         lineup = [
