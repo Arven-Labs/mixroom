@@ -59,7 +59,7 @@ class MatchSerializer(serializers.ModelSerializer):
         annotated: Any = getattr(match, "_started_by_active", _NOT_ANNOTATED)
         if annotated is not _NOT_ANNOTATED:
             return bool(annotated)
-        return member_since(match.started_by_id, match.community_id, match.started_at)
+        return member_since(match.started_by_id, match.community_id, match.started_at) or True
 
     def get_players(self, match: Match) -> list[Any]:
         # O histórico anota `players_data` na mesma consulta das partidas (P-46); nas respostas
