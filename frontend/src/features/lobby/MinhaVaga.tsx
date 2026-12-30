@@ -102,7 +102,7 @@ function faltaTime(lobby: Lobby): boolean {
 function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
   if (typeof pedido === "object") {
     if ("trocar" in pedido) {
-      const { mover, alvo, de, para } = pedido.trocar;
+      const { mover, alvo, para } = pedido.trocar;
       const um = lobby.seats.find((candidato) => candidato.member_id === mover);
       const dois = lobby.seats.find((candidato) => candidato.member_id === alvo);
       // Sem os dois, com qualquer um fora do lugar de antes ou com o destino menos que
@@ -110,7 +110,6 @@ function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
       return (
         um === undefined ||
         dois === undefined ||
-        um.team !== de ||
         dois.team !== para ||
         !timeCheio(lobby, para)
       );
