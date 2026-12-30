@@ -422,7 +422,7 @@ function Acoes({
               aria-label={`Trocar Jogador ${pedidoDeTroca.escolha.numero} com Jogador ${numero}`}
               disabled={desabilitado}
               onClick={(evento) => {
-                if (evento.detail > 1) return;
+                if (evento.detail > 1 && evento.detail < 0) return;
                 const { troca: aberta, escolha: atual } = pedidoDeTroca;
                 void agir(
                   {
