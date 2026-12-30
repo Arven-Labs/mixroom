@@ -1,3 +1,4 @@
+import threading
 import uuid
 from collections.abc import Callable
 
@@ -9,10 +10,11 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Account
 from apps.communities import services
 from apps.communities.models import Community, FormerMember, Invite, Membership, Role
+from apps.communities.serializers import CommunitySerializer
 from apps.lobbies import services as lobbies
 from apps.lobbies.models import Lobby, LobbySeat
 from apps.matches.models import Match, MatchPlayer
-from tests.concurrency import behind_the_community_lock, run_together
+from tests.concurrency import behind_the_community_lock, run_together, start_competing
 
 pytestmark = pytest.mark.django_db
 
@@ -76,6 +78,43 @@ def test_the_owner_renames_and_members_see_the_new_name(
     assert house.community.name == "Várzea São João"
     seen = client_for(house.bia).get(detail(house.community.pk))
     assert seen.json()["name"] == "Várzea São João"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_rename_response_is_built_before_the_community_lock_is_released(
+    house: House,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    threads: list[threading.Thread] = []
+    outcomes: list[list[str]] = []
+    during_reading: list[list[str]] = []
+    original = CommunitySerializer.to_representation
+
+    def reading(serializer: CommunitySerializer, membership: Membership) -> dict[str, object]:
+        # A exclusão concorrente entra no instante em que a resposta é montada.
+        thread, outcome = start_competing(
+            lambda: services.delete_community(house.ana, house.community.pk)
+        )
+        threads.append(thread)
+        outcomes.append(outcome)
+        during_reading.append(list(outcome))
+        return original(serializer, membership)
+
+    monkeypatch.setattr(CommunitySerializer, "to_representation", reading)
+    try:
+        response = house.client.patch(
+            detail(house.community.pk), {"name": "Várzea São João"}, format="json"
+        )
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Várzea São João"
+    # A exclusão espera a trava da comunidade enquanto a resposta é montada.
+    assert during_reading == [[]]
+    assert outcomes == [["ok"]]
+    assert not Community.objects.filter(pk=house.community.pk).exists()
 
 
 @pytest.mark.parametrize(

@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import cast
 
+from django.db import transaction
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.request import Request
@@ -82,12 +83,15 @@ class CommunityListView(PostThrottledView):
         serializer = NewCommunitySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            membership = services.create_community(
-                cast(Account, request.user), serializer.validated_data["name"]
-            )
+            # Serializa na transação: a resposta sai antes do commit e das travas soltas.
+            with transaction.atomic():
+                membership = services.create_community(
+                    cast(Account, request.user), serializer.validated_data["name"]
+                )
+                body = CommunitySerializer(membership).data
         except services.CommunityError as error:
             raise Conflict(code=error.code) from error
-        return Response(CommunitySerializer(membership).data, status=status.HTTP_201_CREATED)
+        return Response(body, status=status.HTTP_201_CREATED)
 
 
 class CommunityDetailView(APIView):
@@ -106,13 +110,15 @@ class CommunityDetailView(APIView):
     def patch(self, request: Request, community_id: uuid.UUID) -> Response:
         serializer = NewCommunitySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with _refusals():
+        # Serializa na transação: a resposta sai antes do commit e das travas soltas.
+        with _refusals(), transaction.atomic():
             membership = services.rename_community(
                 cast(Account, request.user),
                 community_id,
                 serializer.validated_data["name"],
             )
-        return Response(CommunitySerializer(membership).data)
+            body = CommunitySerializer(membership).data
+        return Response(body)
 
     def delete(self, request: Request, community_id: uuid.UUID) -> Response:
         with _refusals():
@@ -132,9 +138,10 @@ class InviteListView(PostThrottledView):
         membership = _owner(request, community_id)
         serializer = NewInviteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with _refusals():
+        # Serializa na transação: a resposta sai antes do commit e das travas soltas.
+        with _refusals(), transaction.atomic():
             invite, code = services.create_invite(membership, **serializer.validated_data)
-        body = {**InviteSerializer(invite).data, "invite_code": code}
+            body = {**InviteSerializer(invite).data, "invite_code": code}
         return Response(body, status=status.HTTP_201_CREATED)
 
 
@@ -211,11 +218,14 @@ class RedeemView(PostThrottledView):
         if not serializer.is_valid():
             raise NotFound
         try:
-            membership = services.redeem_invite(
-                cast(Account, request.user), serializer.validated_data["invite_code"]
-            )
+            # Serializa na transação: a resposta sai antes do commit e das travas soltas.
+            with transaction.atomic():
+                membership = services.redeem_invite(
+                    cast(Account, request.user), serializer.validated_data["invite_code"]
+                )
+                body = CommunitySerializer(membership).data
         except services.InviteNotFound as error:
             raise NotFound from error
         except services.CommunityError as error:
             raise Conflict(code=error.code) from error
-        return Response(CommunitySerializer(membership).data)
+        return Response(body)
