@@ -110,6 +110,7 @@ class CommunityDetailView(APIView):
     def patch(self, request: Request, community_id: uuid.UUID) -> Response:
         serializer = NewCommunitySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        # Serializa na transação: a resposta sai antes do commit e das travas soltas.
         with _refusals(), transaction.atomic():
             membership = services.rename_community(
                 cast(Account, request.user),
@@ -137,6 +138,7 @@ class InviteListView(PostThrottledView):
         membership = _owner(request, community_id)
         serializer = NewInviteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        # Serializa na transação: a resposta sai antes do commit e das travas soltas.
         with _refusals(), transaction.atomic():
             invite, code = services.create_invite(membership, **serializer.validated_data)
             body = {**InviteSerializer(invite).data, "invite_code": code}
