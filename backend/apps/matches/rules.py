@@ -23,4 +23,4 @@ def open_cutoff(now: datetime) -> datetime:
 
 def is_abandoned(started_at: datetime, ended_at: datetime | None, now: datetime) -> bool:
     """Partida em andamento passou de `MATCH_OPEN_SECONDS` do início (P-25)."""
-    return ended_at is None and started_at <= open_cutoff(now)
+    return started_at <= open_cutoff(now)
