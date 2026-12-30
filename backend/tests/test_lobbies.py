@@ -156,6 +156,21 @@ def test_the_list_serializes_seats_like_a_write_response(
     assert set(listed["seats"][0]) == {"member_id", "ready", "team", "joined_at"}
 
 
+def test_the_list_orders_seats_by_arrival_not_by_row(table: Table, client_for: ClientFor) -> None:
+    services.join(table.caio, table.lobby.pk)
+    bia = LobbySeat.objects.get(membership__account=table.bia)
+    LobbySeat.objects.filter(membership__account=table.caio).update(
+        joined_at=bia.joined_at - timedelta(hours=1)
+    )
+
+    listed = client_for(table.ana).get(lobbies_url(table.community.pk)).json()
+
+    assert [seat["member_id"] for seat in listed[0]["seats"]] == [
+        str(handle(table.community, table.caio)),
+        str(handle(table.community, table.bia)),
+    ]
+
+
 @pytest.mark.django_db(transaction=True)
 def test_the_lobby_list_keeps_its_seats_when_the_lobby_is_closed_during_the_read(
     table: Table, client_for: ClientFor
