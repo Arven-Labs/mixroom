@@ -117,7 +117,7 @@ class CommunityDetailView(APIView):
                 community_id,
                 serializer.validated_data["name"],
             )
-            body = CommunitySerializer(membership).data
+        body = CommunitySerializer(membership).data
         return Response(body)
 
     def delete(self, request: Request, community_id: uuid.UUID) -> Response:
