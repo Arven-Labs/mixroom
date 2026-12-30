@@ -22,7 +22,7 @@ from apps.matches.models import Match, MatchPlayer
 from apps.matches.serializers import MatchSerializer
 from tests import concurrency
 from tests.concurrency import behind_the_community_lock
-from tests.test_lobbies import Table, community_of
+from tests.test_lobbies import Table, community_of, depart_and_return
 
 pytestmark = pytest.mark.django_db
 
@@ -36,6 +36,7 @@ FIELDS = {
     "id",
     "community_id",
     "started_by",
+    "started_by_active",
     "started_at",
     "ended_at",
     "map",
@@ -228,6 +229,7 @@ def test_starting_copies_the_two_teams(table: Table, client_for: ClientFor, who:
     )
     assert (body["ended_at"], body["map"], body["score1"], body["score2"]) == (None, "", None, None)
     assert body["source"] == "manual"
+    assert body["started_by_active"] is True
     assert [set(p) for p in body["players"]] == [{"member_id", "team"}] * 2
     assert lineup(body) == expected_lineup(table)
     assert str(Match.objects.get().pk) == body["id"]
@@ -1069,6 +1071,35 @@ def test_who_started_and_left_the_community_loses_the_match(
 
     assert answer(response) == NOT_FOUND
     assert client_for(table.ana).post(cancel_url(match.pk)).status_code == 204
+
+
+@pytest.mark.parametrize("how", ["left", "removed", "banned"])
+def test_who_started_and_came_back_loses_the_match_again(
+    table: Table, client_for: ClientFor, how: str
+) -> None:
+    match = stored(table)
+    original = depart_and_return(table, how)
+
+    bia = client_for(table.bia)
+    assert answer(bia.put(result_url(match.pk), SCORE, format="json")) == FORBIDDEN
+    assert answer(bia.post(cancel_url(match.pk))) == FORBIDDEN
+    assert state(match) == OPEN
+    [listed] = history(client_for(table.ana), table)
+    assert (listed["started_by"], listed["started_by_active"]) == (str(original), False)
+    assert client_for(table.ana).post(cancel_url(match.pk)).status_code == 204
+
+
+def test_who_came_back_manages_a_match_started_after_the_return(
+    table: Table, client_for: ClientFor
+) -> None:
+    depart_and_return(table, "removed")
+    match = stored(table)
+
+    response = client_for(table.bia).put(result_url(match.pk), SCORE, format="json")
+
+    assert response.status_code == 200
+    assert response.json()["started_by_active"] is True
+    assert state(match) == (True, "Mirage", 13, 9)
 
 
 # --- cancelar ---

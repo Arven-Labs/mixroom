@@ -63,6 +63,22 @@ def table(make_account: MakeAccount) -> Table:
     return Table(make_account)
 
 
+def depart_and_return(table: Table, how: str) -> uuid.UUID:
+    """A Bia deixa a comunidade (`how`) e volta por convite; devolve o `member_id` dela."""
+    bia = handle(table.community, table.bia)
+    owner = Membership.objects.get(community=table.community, role=Role.OWNER)
+    _, code = communities.create_invite(owner, 10, 7)
+    if how == "left":
+        communities.leave(table.bia, table.community.pk)
+    elif how == "removed":
+        communities.remove_member(table.ana, table.community.pk, bia)
+    else:
+        communities.ban(table.ana, table.community.pk, bia)
+        communities.unban(table.ana, table.community.pk, bia)
+    communities.redeem_invite(table.bia, code)
+    return bia
+
+
 def fill(table: Table, make_account: MakeAccount, total: int) -> None:
     """Senta mais gente até o lobby ter `total` pessoas."""
     for n in range(total - LobbySeat.objects.filter(lobby=table.lobby).count()):
@@ -87,11 +103,19 @@ def test_a_member_opens_a_lobby_and_takes_the_first_seat(
     assert response.status_code == 201
     assert response.headers["Cache-Control"] == "no-store"
     body = response.json()
-    assert set(body) == {"id", "community_id", "created_by", "created_at", "seats"}
+    assert set(body) == {
+        "id",
+        "community_id",
+        "created_by",
+        "created_by_active",
+        "created_at",
+        "seats",
+    }
     assert (body["community_id"], body["created_by"]) == (
         str(community.pk),
         str(handle(community, bia)),
     )
+    assert body["created_by_active"] is True
     assert [set(s) for s in body["seats"]] == [{"member_id", "ready", "team", "joined_at"}]
     assert [(s["member_id"], s["ready"]) for s in body["seats"]] == [
         (str(handle(community, bia)), False)
@@ -173,6 +197,43 @@ def test_the_lobby_goes_on_without_who_opened_it(table: Table, client_for: Clien
     assert seated(table.lobby.pk) == [(handle(table.community, table.caio), False)]
     listed = client_for(table.caio).get(lobbies_url(table.community.pk)).json()
     assert [lobby["created_by"] for lobby in listed] == [str(handle(table.community, table.bia))]
+
+
+@pytest.mark.parametrize("how", ["left", "removed", "banned"])
+def test_who_opened_and_came_back_no_longer_manages_the_lobby(
+    table: Table, client_for: ClientFor, how: str
+) -> None:
+    services.join(table.caio, table.lobby.pk)
+    original = depart_and_return(table, how)
+
+    assert handle(table.community, table.bia) == original
+    listed = client_for(table.ana).get(lobbies_url(table.community.pk)).json()
+    assert [(item["created_by"], item["created_by_active"]) for item in listed] == [
+        (str(original), False)
+    ]
+    bia = client_for(table.bia)
+    shuffled = bia.post(f"/api/lobbies/{table.lobby.pk}/teams/shuffle/")
+    closed = bia.post(action_url(table.lobby.pk, "close"))
+
+    assert [(shuffled.status_code, shuffled.json()), (closed.status_code, closed.json())] == [
+        (403, {"code": "permission_denied"}),
+        (403, {"code": "permission_denied"}),
+    ]
+    assert Lobby.objects.filter(pk=table.lobby.pk).exists()
+    assert client_for(table.ana).post(action_url(table.lobby.pk, "close")).status_code == 204
+
+
+def test_who_came_back_can_open_a_new_lobby(table: Table, client_for: ClientFor) -> None:
+    services.join(table.caio, table.lobby.pk)
+    services.close(table.ana, table.lobby.pk)
+    depart_and_return(table, "removed")
+
+    response = client_for(table.bia).post(lobbies_url(table.community.pk))
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["created_by"] == str(handle(table.community, table.bia))
+    assert body["created_by_active"] is True
 
 
 def test_the_last_one_out_deletes_the_lobby_and_another_can_open(

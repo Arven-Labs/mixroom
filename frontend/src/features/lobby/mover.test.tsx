@@ -79,6 +79,7 @@ async function abrir(
   opcoes: {
     assentos?: Assento[];
     criadoPor?: string;
+    criadoPorAtivo?: boolean;
     papel?: "owner" | "member";
     detalhes?: Pedido[];
     mover?: Pedido[];
@@ -114,7 +115,11 @@ async function abrir(
   vi.stubGlobal("fetch", fetchFalso);
 
   const enviar = async (assentos: Assento[], por = stream) => {
-    const snapshot = lobby({ seats: assentos, created_by: opcoes.criadoPor ?? MEMBRO_1 });
+    const snapshot = lobby({
+      seats: assentos,
+      created_by: opcoes.criadoPor ?? MEMBRO_1,
+      created_by_active: opcoes.criadoPorAtivo ?? true,
+    });
     await act(async () => {
       por.enviar(eventoSse({ lobby: snapshot }));
       await vi.advanceTimersByTimeAsync(0);
@@ -160,6 +165,19 @@ describe("quem vê os botões de mover", () => {
 
     expect(botao("Entrar no lobby")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: BOTAO_DE_MOVER })).toHaveLength(4);
+  });
+
+  it("quem abriu, saiu da comunidade e voltou não vê os controles de mando", async () => {
+    await abrir({
+      criadoPorAtivo: false,
+      assentos: [assento(MEMBRO_2), assento(MEMBRO_3, { team: 1 })],
+    });
+
+    expect(screen.queryByRole("button", { name: BOTAO_DE_MOVER })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sortear times" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Iniciar partida" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Encerrar lobby" })).not.toBeInTheDocument();
+    expect(botao("Entrar no lobby")).toBeInTheDocument();
   });
 
   it("outro membro vê o quadro sem eles", async () => {

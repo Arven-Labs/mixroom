@@ -71,6 +71,24 @@ describe("interpretarEventoDoLobby", () => {
       ),
     ).toBeNull();
   });
+
+  it("exige created_by_active booleano", () => {
+    const base = lobby();
+    const semAtivo = { ...base } as Record<string, unknown>;
+    delete semAtivo.created_by_active;
+
+    expect(interpretarEventoDoLobby(JSON.stringify({ lobby: semAtivo }))).toBeNull();
+    expect(
+      interpretarEventoDoLobby(
+        JSON.stringify({ lobby: { ...base, created_by_active: "sim" } }),
+      ),
+    ).toBeNull();
+    const inativo = lobby({ created_by_active: false });
+    expect(interpretarEventoDoLobby(JSON.stringify({ lobby: inativo }))).toEqual({
+      tipo: "snapshot",
+      lobby: inativo,
+    });
+  });
 });
 
 describe("transicao", () => {

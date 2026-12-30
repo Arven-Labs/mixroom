@@ -60,6 +60,7 @@ function aberta(extras: Record<string, unknown> = {}) {
     id: ID_PARTIDA,
     community_id: UUID_COMUNIDADE,
     started_by: MEMBRO_1,
+    started_by_active: true,
     started_at: "2027-01-03T17:05:00Z",
     ended_at: null,
     map: "",
@@ -190,6 +191,14 @@ describe("quem vê os botões", () => {
 
   it("outro membro não vê", async () => {
     await abrir({ partida: { started_by: MEMBRO_3 } });
+
+    expect(secao()).toBeInTheDocument();
+    semBotao(REGISTRAR);
+    semBotao(CANCELAR);
+  });
+
+  it("quem iniciou, saiu e voltou não vê", async () => {
+    await abrir({ partida: { started_by_active: false } });
 
     expect(secao()).toBeInTheDocument();
     semBotao(REGISTRAR);
