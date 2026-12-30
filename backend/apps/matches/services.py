@@ -84,7 +84,6 @@ def sweep_expired_match(community_id: uuid.UUID) -> None:
     Roda na abertura da próxima partida, dentro da transação e da trava de quem chama.
     """
     Match.objects.filter(
-        community_id=community_id,
         ended_at__isnull=True,
         started_at__lte=rules.open_cutoff(timezone.now()),
     ).delete()
