@@ -175,7 +175,10 @@ def test_the_list_breaks_a_joined_at_tie_by_insertion_order(
     table: Table, client_for: ClientFor
 ) -> None:
     services.join(table.caio, table.lobby.pk)
-    LobbySeat.objects.filter(lobby=table.lobby).update(joined_at=timezone.now())
+    caio = LobbySeat.objects.get(membership__account=table.caio)
+    # Só a vaga da Bia (pk menor) é reescrita: no heap ela passa para o fim, então sem o
+    # desempate por pk a ordenação só por joined_at tende a devolver Caio antes de Bia.
+    LobbySeat.objects.filter(membership__account=table.bia).update(joined_at=caio.joined_at)
 
     listed = client_for(table.ana).get(lobbies_url(table.community.pk)).json()
 
