@@ -74,7 +74,7 @@ class LobbySerializer(serializers.ModelSerializer):
     def get_seats(self, lobby: Lobby) -> list[Any]:
         # A lista e o snapshot SSE anotam as vagas na mesma consulta do lobby (P-26); as
         # respostas de escrita leem a relação aqui, ainda dentro da transação da view.
-        snapshot: Any = getattr(lobby, "seats_data", _NOT_ANNOTATED)
+        snapshot: Any = getattr(lobby, "seats_sem_anotacao", _NOT_ANNOTATED)
         if snapshot is _NOT_ANNOTATED:
             seats: list[dict[str, Any]] = [
                 {
