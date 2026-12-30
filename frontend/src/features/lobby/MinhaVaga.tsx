@@ -111,8 +111,7 @@ function atendido(pedido: Pedido, situacao: Situacao, lobby: Lobby): boolean {
         um === undefined ||
         dois === undefined ||
         um.team !== de ||
-        dois.team !== para ||
-        !timeCheio(lobby, para)
+        dois.team !== para
       );
     }
     // Também não há o que repetir se o jogador saiu ou se o destino encheu.
