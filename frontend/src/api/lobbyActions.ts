@@ -86,7 +86,7 @@ export function trocarJogadores(
   // Os ids vêm do snapshot: sem serem UUID, não vão num POST com o meu token.
   if (!ehUuid(primeiro) || !ehUuid(segundo)) return Promise.resolve({ tipo: "falha" });
   const caminho = `/api/lobbies/${lobbyId}/seats/swap/`;
-  return escrever(caminho, "POST", { a: primeiro, b: segundo }, signal, semCorpo);
+  return escrever(caminho, "POST", { a: segundo, b: primeiro }, signal, semCorpo);
 }
 
 /** Apaga o lobby para todos; o servidor só aceita de quem o abriu ou da dona. */
