@@ -1349,7 +1349,9 @@ def test_a_match_inside_the_open_limit_is_still_listed_and_accepts_result(
 ) -> None:
     match = stored(table)
     age_match(match, rules.MATCH_OPEN_SECONDS - 60)
-    client = client_for(table.bia)
+    # A dona registra o resultado: envelhecer `started_at` o coloca antes do `joined_at` do
+    # pertencimento da Bia, e o pertencimento contínuo (P-32) é outro assunto.
+    client = client_for(table.ana)
 
     listed = history(client, table)
     response = client.put(result_url(match.pk), SCORE, format="json")

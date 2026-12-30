@@ -3,13 +3,17 @@
 import uuid
 
 from django.db.models import QuerySet
+from django.utils import timezone
 
+from . import rules
 from .models import Lobby, LobbySeat
 
 
 def lobbies_of(community_id: uuid.UUID) -> QuerySet[Lobby]:
-    """Nenhum ou um."""
-    return Lobby.objects.filter(community_id=community_id)
+    """Nenhum ou um; o parado (P-25) já não aparece."""
+    return Lobby.objects.filter(
+        community_id=community_id, last_activity_at__gt=rules.idle_cutoff(timezone.now())
+    )
 
 
 def community_of_lobby(lobby_id: uuid.UUID) -> uuid.UUID | None:

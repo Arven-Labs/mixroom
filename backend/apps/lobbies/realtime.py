@@ -19,9 +19,11 @@ import psycopg
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.db import connection
+from django.utils import timezone
 
 from apps.communities.selectors import member_account_ids
 
+from . import rules
 from .models import Lobby
 from .serializers import LobbySerializer
 
@@ -96,7 +98,7 @@ def notify_community_deleted(community_id: uuid.UUID) -> None:
 def _snapshot_sync(lobby_id: uuid.UUID) -> dict[str, Any] | None:
     try:
         lobby = Lobby.objects.filter(pk=lobby_id).first()
-        if lobby is None:
+        if lobby is None or rules.is_idle(lobby.last_activity_at, timezone.now()):
             return None
         return dict(LobbySerializer(lobby).data)
     finally:
