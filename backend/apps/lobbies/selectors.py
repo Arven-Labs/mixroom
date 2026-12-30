@@ -43,7 +43,7 @@ def lobbies_of(community_id: uuid.UUID) -> QuerySet[Lobby]:
 
 def lobby_with_seats(lobby_id: uuid.UUID) -> Lobby | None:
     """O lobby (mesmo parado) com as vagas anotadas em `seats_data`, numa consulta só."""
-    return _with_seats(Lobby.objects.filter(pk=lobby_id)).first()
+    return Lobby.objects.filter(pk=lobby_id).first()
 
 
 def community_of_lobby(lobby_id: uuid.UUID) -> uuid.UUID | None:
