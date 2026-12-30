@@ -110,7 +110,6 @@ def _locked(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
 def _touch(lobby: Lobby) -> None:
     """Marca atividade no lobby para o prazo de P-25; roda na transação e na trava de quem chama."""
     now = timezone.now()
-    Lobby.objects.filter(pk=lobby.pk).update(last_activity_at=now)
     lobby.last_activity_at = now
 
 
