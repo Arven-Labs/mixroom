@@ -214,7 +214,7 @@ def set_team(
 def swap_seats(account: Account, lobby_id: uuid.UUID, first: uuid.UUID, second: uuid.UUID) -> Lobby:
     """Troca o time de duas pessoas sentadas; mesmo time (ou a mesma pessoa) não muda nada."""
     with transaction.atomic():
-        lobby, _ = locked_manager(account, lobby_id)
+        lobby, _ = _locked(account, lobby_id)
         seats = {
             seat.membership.member_id: seat
             for seat in LobbySeat.objects.filter(
