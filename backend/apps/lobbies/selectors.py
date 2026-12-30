@@ -12,7 +12,7 @@ from .models import Lobby, LobbySeat
 def lobbies_of(community_id: uuid.UUID) -> QuerySet[Lobby]:
     """Nenhum ou um; o parado (P-25) já não aparece."""
     return Lobby.objects.filter(
-        community_id=community_id, last_activity_at__gt=rules.idle_cutoff(timezone.now())
+        community_id=community_id, last_activity_at__gte=rules.idle_cutoff(timezone.now())
     )
 
 
