@@ -204,8 +204,6 @@ def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
         seat = LobbySeat.objects.filter(lobby=lobby, membership=membership).first()
         if seat is None:
             raise NotInLobby
-        if seat.ready == ready:
-            return lobby
         seat.ready = ready
         seat.save(update_fields=["ready"])
         _touch(lobby)
