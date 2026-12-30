@@ -167,6 +167,7 @@ def test_the_snapshot_keeps_its_seats_when_the_lobby_is_closed_during_the_read(
     bia = str(handle(table.community, table.bia))
     errors: list[Exception] = []
     closed = False
+    threads: list[threading.Thread] = []
 
     def closing() -> None:
         try:
@@ -188,13 +189,18 @@ def test_the_snapshot_keeps_its_seats_when_the_lobby_is_closed_during_the_read(
         if not closed and sql.startswith("SELECT") and 'FROM "lobbies_lobby"' in sql:
             closed = True
             thread = threading.Thread(target=closing)
+            threads.append(thread)
             thread.start()
             thread.join(timeout=10)
             assert not thread.is_alive()
         return result
 
-    with connection.execute_wrapper(close_after_the_lobby_query):
-        snapshot = realtime._snapshot_sync(table.lobby.pk)
+    try:
+        with connection.execute_wrapper(close_after_the_lobby_query):
+            snapshot = realtime._snapshot_sync(table.lobby.pk)
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
 
     assert errors == []
     assert snapshot is not None

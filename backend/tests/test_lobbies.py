@@ -171,6 +171,31 @@ def test_the_list_orders_seats_by_arrival_not_by_row(table: Table, client_for: C
     ]
 
 
+def test_the_list_breaks_a_joined_at_tie_by_insertion_order(
+    table: Table, client_for: ClientFor
+) -> None:
+    services.join(table.caio, table.lobby.pk)
+    LobbySeat.objects.filter(lobby=table.lobby).update(joined_at=timezone.now())
+
+    listed = client_for(table.ana).get(lobbies_url(table.community.pk)).json()
+
+    assert [seat["member_id"] for seat in listed[0]["seats"]] == [
+        str(handle(table.community, table.bia)),
+        str(handle(table.community, table.caio)),
+    ]
+
+
+def test_the_list_shows_a_lobby_with_no_seats_as_an_empty_list(
+    table: Table, client_for: ClientFor
+) -> None:
+    LobbySeat.objects.filter(lobby=table.lobby).delete()
+
+    listed = client_for(table.ana).get(lobbies_url(table.community.pk)).json()
+
+    assert [lobby["id"] for lobby in listed] == [str(table.lobby.pk)]
+    assert listed[0]["seats"] == []
+
+
 @pytest.mark.django_db(transaction=True)
 def test_the_lobby_list_keeps_its_seats_when_the_lobby_is_closed_during_the_read(
     table: Table, client_for: ClientFor
@@ -178,6 +203,7 @@ def test_the_lobby_list_keeps_its_seats_when_the_lobby_is_closed_during_the_read
     bia = str(handle(table.community, table.bia))
     errors: list[Exception] = []
     closed = False
+    threads: list[threading.Thread] = []
 
     def closing() -> None:
         try:
@@ -199,13 +225,18 @@ def test_the_lobby_list_keeps_its_seats_when_the_lobby_is_closed_during_the_read
         if not closed and sql.startswith("SELECT") and 'FROM "lobbies_lobby"' in sql:
             closed = True
             thread = threading.Thread(target=closing)
+            threads.append(thread)
             thread.start()
             thread.join(timeout=10)
             assert not thread.is_alive()
         return result
 
-    with connection.execute_wrapper(close_after_the_lobby_query):
-        response = client_for(table.caio).get(lobbies_url(table.community.pk))
+    try:
+        with connection.execute_wrapper(close_after_the_lobby_query):
+            response = client_for(table.caio).get(lobbies_url(table.community.pk))
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
 
     assert errors == []
     assert response.status_code == 200
