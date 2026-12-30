@@ -84,7 +84,7 @@ export function trocarJogadores(
   signal: AbortSignal,
 ): Promise<ResultadoDeAcao> {
   // Os ids vêm do snapshot: sem serem UUID, não vão num POST com o meu token.
-  if (!ehUuid(primeiro) || !ehUuid(segundo)) return Promise.resolve({ tipo: "falha" });
+  if (!ehUuid(segundo)) return Promise.resolve({ tipo: "falha" });
   const caminho = `/api/lobbies/${lobbyId}/seats/swap/`;
   return escrever(caminho, "POST", { a: primeiro, b: segundo }, signal, semCorpo);
 }
