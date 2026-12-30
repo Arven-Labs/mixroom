@@ -170,6 +170,7 @@ function ehLobby(valor: unknown): valor is Lobby {
     typeof valor.id === "string" &&
     typeof valor.community_id === "string" &&
     typeof valor.created_by === "string" &&
+    typeof valor.created_by_active === "boolean" &&
     typeof valor.created_at === "string" &&
     Array.isArray(valor.seats) &&
     valor.seats.length <= MAX_JOGADORES_NO_LOBBY &&

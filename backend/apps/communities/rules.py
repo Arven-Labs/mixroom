@@ -54,3 +54,12 @@ def is_expired(expires_at: datetime, now: datetime) -> bool:
 
 def is_used_up(uses: int, max_uses: int) -> bool:
     return uses >= max_uses
+
+
+def continues_since(joined_at: datetime, since: datetime) -> bool:
+    """O pertencimento atual já valia em `since` (P-32).
+
+    A linha de `Membership` é apagada em toda saída e recriada com `joined_at` novo na volta;
+    por isso `joined_at <= since` só vale para quem não saiu desde então.
+    """
+    return joined_at <= since

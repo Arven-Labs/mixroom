@@ -22,6 +22,8 @@ export interface Partida {
   comecouEm: Date;
   /** `member_id` de quem iniciou. */
   iniciadaPor: string;
+  /** Quem iniciou ainda tem pertencimento contínuo desde o início (P-32). */
+  iniciadorAtivo: boolean;
   /** `null` é a partida em andamento. */
   placar: Placar | null;
   jogadores: Jogador[];
@@ -56,10 +58,17 @@ function lerJogador(item: unknown): Jogador | null {
 
 function lerPartida(item: unknown): Partida | null {
   if (!ehObjeto(item) || !ehUuid(item.id) || !ehUuid(item.started_by)) return null;
+  if (typeof item.started_by_active !== "boolean") return null;
   const comecouEm = lerData(item.started_at);
   const jogadores = lerLista(item.players, lerJogador);
   if (comecouEm === null || jogadores === null) return null;
-  const partida = { id: item.id, comecouEm, iniciadaPor: item.started_by, jogadores };
+  const partida = {
+    id: item.id,
+    comecouEm,
+    iniciadaPor: item.started_by,
+    iniciadorAtivo: item.started_by_active,
+    jogadores,
+  };
   if (item.ended_at === null) return { ...partida, placar: null };
   const { score1, score2, map } = item;
   if (lerData(item.ended_at) === null) return null;

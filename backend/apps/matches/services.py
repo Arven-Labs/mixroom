@@ -13,6 +13,7 @@ from django.utils import timezone
 from apps.accounts.models import Account
 from apps.communities import services as communities
 from apps.communities.models import Membership, Role
+from apps.communities.rules import continues_since
 from apps.lobbies import selectors as lobby_selectors
 from apps.lobbies import services as lobbies
 
@@ -65,7 +66,10 @@ def _locked(account: Account, match_id: uuid.UUID) -> tuple[Match, Membership]:
     match = Match.objects.filter(pk=match_id).first()
     if match is None:
         raise MatchNotFound
-    if match.started_by_id != account.pk and membership.role != Role.OWNER:
+    if membership.role != Role.OWNER and (
+        match.started_by_id != account.pk
+        or not continues_since(membership.joined_at, match.started_at)
+    ):
         raise NotAllowed
     return match, membership
 

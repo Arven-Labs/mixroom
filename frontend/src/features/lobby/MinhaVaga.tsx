@@ -222,7 +222,7 @@ function Acoes({
 
   const desabilitado = emVoo || !conectado;
   const sentado = situacao === "pronto" || situacao === "aguardando";
-  const mando = dono || lobby.created_by === memberId;
+  const mando = dono || (lobby.created_by === memberId && lobby.created_by_active);
   const faltaGente = lobby.seats.length < MIN_PARA_SORTEAR;
   const avisoDeFalha =
     semConfirmacao !== null ? (
