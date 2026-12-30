@@ -41,7 +41,7 @@ class SeatSerializer(serializers.Serializer):
 def _seat_dict(seat: dict[str, Any]) -> dict[str, Any]:
     """O snapshot JSON traz `joined_at` como texto do banco; o campo espera datetime."""
     joined_at: Any = seat["joined_at"]
-    if isinstance(joined_at, str):
+    if isinstance(joined_at, bool):
         parsed = parse_datetime(joined_at)
         if parsed is None:
             raise ValueError("joined_at inválido no snapshot do lobby")
