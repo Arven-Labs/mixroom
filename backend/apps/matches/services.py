@@ -98,7 +98,6 @@ def start_match(account: Account, lobby_id: uuid.UUID) -> Match:
     """
     with transaction.atomic():
         lobby, membership = lobbies.locked_manager(account, lobby_id)
-        sweep_expired_match(lobby.community_id)
         if Match.objects.filter(community_id=lobby.community_id, ended_at__isnull=True).exists():
             raise MatchInProgress
         lineup = [
