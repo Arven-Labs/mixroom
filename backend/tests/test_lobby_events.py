@@ -6,7 +6,7 @@ import subprocess
 import sys
 import threading
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -18,6 +18,7 @@ from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
+from django.db import connection
 from django.http import HttpRequest, HttpResponseBase, StreamingHttpResponse
 from django.test import AsyncClient
 from django.utils import timezone
@@ -157,6 +158,48 @@ async def attempt(client: AsyncClient, lobby_id: object) -> int:
 
 
 # --- rota SSE, com Postgres e LISTEN/NOTIFY reais ---
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_snapshot_keeps_its_seats_when_the_lobby_is_closed_during_the_read(
+    table: Table,
+) -> None:
+    bia = str(handle(table.community, table.bia))
+    errors: list[Exception] = []
+    closed = False
+
+    def closing() -> None:
+        try:
+            services.close(table.ana, table.lobby.pk)
+        except Exception as error:
+            errors.append(error)
+        finally:
+            connection.close()
+
+    def close_after_the_lobby_query(
+        execute: Callable[..., object],
+        sql: str,
+        params: Sequence[object] | None,
+        many: bool,
+        context: object,
+    ) -> object:
+        nonlocal closed
+        result = execute(sql, params, many, context)
+        if not closed and sql.startswith("SELECT") and 'FROM "lobbies_lobby"' in sql:
+            closed = True
+            thread = threading.Thread(target=closing)
+            thread.start()
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+        return result
+
+    with connection.execute_wrapper(close_after_the_lobby_query):
+        snapshot = realtime._snapshot_sync(table.lobby.pk)
+
+    assert errors == []
+    assert snapshot is not None
+    assert [seat["member_id"] for seat in snapshot["seats"]] == [bia]
+    assert not Lobby.objects.filter(pk=table.lobby.pk).exists()
 
 
 @pytest.mark.django_db(transaction=True)

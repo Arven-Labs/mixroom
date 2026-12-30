@@ -1,11 +1,11 @@
 import importlib
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import timedelta
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -142,6 +142,49 @@ def test_the_list_shows_only_the_lobby_of_this_community(
     assert [[s["member_id"] for s in i["seats"]] for i in response.json()] == [
         [str(handle(table.community, table.bia))]
     ]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_lobby_list_keeps_its_seats_when_the_lobby_is_closed_during_the_read(
+    table: Table, client_for: ClientFor
+) -> None:
+    bia = str(handle(table.community, table.bia))
+    errors: list[Exception] = []
+    closed = False
+
+    def closing() -> None:
+        try:
+            services.close(table.ana, table.lobby.pk)
+        except Exception as error:
+            errors.append(error)
+        finally:
+            connection.close()
+
+    def close_after_the_lobby_query(
+        execute: Callable[..., object],
+        sql: str,
+        params: Sequence[object] | None,
+        many: bool,
+        context: object,
+    ) -> object:
+        nonlocal closed
+        result = execute(sql, params, many, context)
+        if not closed and sql.startswith("SELECT") and 'FROM "lobbies_lobby"' in sql:
+            closed = True
+            thread = threading.Thread(target=closing)
+            thread.start()
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+        return result
+
+    with connection.execute_wrapper(close_after_the_lobby_query):
+        response = client_for(table.caio).get(lobbies_url(table.community.pk))
+
+    assert errors == []
+    assert response.status_code == 200
+    [listed] = response.json()
+    assert [seat["member_id"] for seat in listed["seats"]] == [bia]
+    assert not Lobby.objects.filter(pk=table.lobby.pk).exists()
 
 
 def test_a_community_has_one_lobby_at_a_time(table: Table, client_for: ClientFor) -> None:
