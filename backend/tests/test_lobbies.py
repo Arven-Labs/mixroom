@@ -980,12 +980,16 @@ def test_an_accepted_write_refreshes_the_lobby_activity(table: Table, action: st
     assert rules.is_idle(after, timezone.now()) is False
 
 
-@pytest.mark.parametrize("action", ["join", "leave", "ready", "team", "swap"])
+@pytest.mark.parametrize("action", ["join", "leave", "ready", "team", "team_none", "swap"])
 def test_a_request_that_changes_nothing_does_not_refresh_the_lobby_activity(
     table: Table, action: str
 ) -> None:
     services.join(table.caio, table.lobby.pk)
     LobbySeat.objects.filter(lobby=table.lobby).update(team=1)
+    if action == "team_none":
+        LobbySeat.objects.filter(lobby=table.lobby, membership__account=table.caio).update(
+            team=None
+        )
     bia = handle(table.community, table.bia)
     caio = handle(table.community, table.caio)
     calls: dict[str, Callable[[], object]] = {
@@ -993,6 +997,7 @@ def test_a_request_that_changes_nothing_does_not_refresh_the_lobby_activity(
         "leave": lambda: services.leave(table.ana, table.lobby.pk),
         "ready": lambda: services.set_ready(table.bia, table.lobby.pk, False),
         "team": lambda: services.set_team(table.bia, table.lobby.pk, caio, 1),
+        "team_none": lambda: services.set_team(table.bia, table.lobby.pk, caio, None),
         "swap": lambda: services.swap_seats(table.bia, table.lobby.pk, bia, caio),
     }
     age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS - 60)
