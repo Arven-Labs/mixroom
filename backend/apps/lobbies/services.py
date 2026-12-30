@@ -201,8 +201,13 @@ def leave(account: Account, lobby_id: uuid.UUID) -> None:
 def set_ready(account: Account, lobby_id: uuid.UUID, ready: bool) -> Lobby:
     with transaction.atomic():
         lobby, membership = _locked(account, lobby_id)
-        if not LobbySeat.objects.filter(lobby=lobby, membership=membership).update(ready=ready):
+        seat = LobbySeat.objects.filter(lobby=lobby, membership=membership).first()
+        if seat is None:
             raise NotInLobby
+        if seat.ready == ready:
+            return lobby
+        seat.ready = ready
+        seat.save(update_fields=["ready"])
         _touch(lobby)
         realtime.notify_lobby(lobby.pk)
     return lobby
@@ -249,10 +254,11 @@ def set_team(
         seat = seats.filter(membership__member_id=member_id).first()
         if seat is None:
             raise SeatNotFound
+        if seat.team == team:
+            return lobby
         # Quem já está no time não ocupa outro lugar nele.
-        if team is not None and seat.team != team:
-            if not rules.has_free_place(seats.filter(team=team).count()):
-                raise TeamFull
+        if team is not None and not rules.has_free_place(seats.filter(team=team).count()):
+            raise TeamFull
         seat.team = team
         seat.save(update_fields=["team"])
         _touch(lobby)

@@ -285,9 +285,13 @@ def test_the_last_one_leaving_sends_null_and_ends_the_stream(table: Table) -> No
 
 
 @pytest.mark.django_db(transaction=True)
-def test_an_idle_lobby_sends_null_to_a_new_stream(table: Table) -> None:
+def test_an_idle_lobby_sends_null_to_a_new_stream(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: now)
     Lobby.objects.filter(pk=table.lobby.pk).update(
-        last_activity_at=timezone.now() - timedelta(seconds=rules.LOBBY_IDLE_SECONDS + 60)
+        last_activity_at=now - timedelta(seconds=rules.LOBBY_IDLE_SECONDS)
     )
 
     async def scenario() -> None:

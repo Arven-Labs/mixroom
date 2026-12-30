@@ -1,3 +1,4 @@
+import importlib
 import threading
 import uuid
 from collections.abc import Callable
@@ -890,6 +891,7 @@ def test_the_idle_boundary_is_the_same_in_list_and_sweep(
 
     Lobby.objects.filter(pk=table.lobby.pk).update(last_activity_at=boundary)
     assert client.get(lobbies_url(table.community.pk)).json() == []
+    assert client.post(action_url(table.lobby.pk, "leave")).status_code == 404
     created = client.post(lobbies_url(table.community.pk))
 
     assert created.status_code == 201
@@ -910,9 +912,15 @@ def test_an_idle_lobby_is_not_found_by_list_or_action(table: Table, client_for: 
     assert Lobby.objects.filter(pk=table.lobby.pk).exists()
 
 
-def test_opening_a_lobby_replaces_the_idle_one(table: Table, client_for: ClientFor) -> None:
+def test_opening_a_lobby_replaces_the_idle_one(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
     old_id = table.lobby.pk
     age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS + 60)
+    dani = make_account("dani")
+    other = community_of(dani, name="Do Dani")
+    elsewhere = services.create_lobby(dani, other.pk)
+    age_lobby(elsewhere, rules.LOBBY_IDLE_SECONDS + 60)
 
     response = client_for(table.caio).post(lobbies_url(table.community.pk))
 
@@ -921,20 +929,24 @@ def test_opening_a_lobby_replaces_the_idle_one(table: Table, client_for: ClientF
     assert body["id"] != str(old_id)
     assert [s["member_id"] for s in body["seats"]] == [str(handle(table.community, table.caio))]
     assert not Lobby.objects.filter(pk=old_id).exists()
+    assert Lobby.objects.filter(pk=elsewhere.pk).exists()
     assert list(Lobby.objects.filter(community=table.community).values_list("pk", flat=True)) == [
         uuid.UUID(body["id"])
     ]
 
 
-def test_opening_a_lobby_starts_its_activity_clock(make_account: MakeAccount) -> None:
+def test_opening_a_lobby_starts_its_activity_clock(
+    make_account: MakeAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
     ana, bia = make_account("ana"), make_account("bia")
     community = community_of(ana, bia)
+    fixed = timezone.now() + timedelta(hours=1)
+    monkeypatch.setattr(timezone, "now", lambda: fixed)
 
     lobby = services.create_lobby(bia, community.pk)
-
-    assert rules.is_idle(lobby.last_activity_at, timezone.now()) is False
     lobby.refresh_from_db()
-    assert rules.is_idle(lobby.last_activity_at, timezone.now()) is False
+
+    assert lobby.last_activity_at == fixed
 
 
 def _seeded_lobby(table: Table) -> None:
@@ -968,19 +980,87 @@ def test_an_accepted_write_refreshes_the_lobby_activity(table: Table, action: st
     assert rules.is_idle(after, timezone.now()) is False
 
 
+@pytest.mark.parametrize("action", ["join", "leave", "ready", "team", "swap"])
+def test_a_request_that_changes_nothing_does_not_refresh_the_lobby_activity(
+    table: Table, action: str
+) -> None:
+    services.join(table.caio, table.lobby.pk)
+    LobbySeat.objects.filter(lobby=table.lobby).update(team=1)
+    bia = handle(table.community, table.bia)
+    caio = handle(table.community, table.caio)
+    calls: dict[str, Callable[[], object]] = {
+        "join": lambda: services.join(table.bia, table.lobby.pk),
+        "leave": lambda: services.leave(table.ana, table.lobby.pk),
+        "ready": lambda: services.set_ready(table.bia, table.lobby.pk, False),
+        "team": lambda: services.set_team(table.bia, table.lobby.pk, caio, 1),
+        "swap": lambda: services.swap_seats(table.bia, table.lobby.pk, bia, caio),
+    }
+    age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS - 60)
+    before = Lobby.objects.get(pk=table.lobby.pk).last_activity_at
+
+    calls[action]()
+
+    assert Lobby.objects.get(pk=table.lobby.pk).last_activity_at == before
+
+
 @pytest.mark.django_db(transaction=True)
 def test_two_members_opening_with_an_idle_lobby_make_one_new_lobby(
     make_account: MakeAccount,
 ) -> None:
-    table = Table(make_account)
-    age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS + 60)
+    for n in range(10):
+        ana, bia, caio = (make_account(f"{name}-{n}") for name in ("ana", "bia", "caio"))
+        community = community_of(ana, bia, caio)
+        lobby = services.create_lobby(bia, community.pk)
+        age_lobby(lobby, rules.LOBBY_IDLE_SECONDS + 60)
 
-    outcomes = run_together(
-        opening(table.ana, table.community), opening(table.caio, table.community)
-    )
+        outcomes = run_together(opening(ana, community), opening(caio, community))
 
-    assert outcomes == ["LobbyAlreadyOpen", "ok"]
-    assert Lobby.objects.filter(community=table.community).count() == 1
+        assert outcomes == ["LobbyAlreadyOpen", "ok"]
+        assert Lobby.objects.filter(community=community).count() == 1
+
+
+def test_the_activity_backfill_starts_existing_lobbies_from_the_migration_instant(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    migration = importlib.import_module("apps.lobbies.migrations.0004_lobby_last_activity_at")
+    fixed = timezone.now()
+
+    class FakeLobby:
+        created_at = fixed - timedelta(days=2)
+        last_activity_at = None
+        saved: list[str] | None = None
+
+        def save(self, update_fields: list[str]) -> None:
+            self.saved = update_fields
+
+    class FakeManager:
+        def __init__(self, lobby: FakeLobby) -> None:
+            self._lobby = lobby
+
+        def all(self) -> "FakeManager":
+            return self
+
+        def iterator(self) -> list[FakeLobby]:
+            return [self._lobby]
+
+    class FakeLobbyModel:
+        def __init__(self, lobby: FakeLobby) -> None:
+            self.objects = FakeManager(lobby)
+
+    class FakeApps:
+        def __init__(self, lobby: FakeLobby) -> None:
+            self._model = FakeLobbyModel(lobby)
+
+        def get_model(self, app: str, model: str) -> FakeLobbyModel:
+            return self._model
+
+    lobby = FakeLobby()
+    monkeypatch.setattr(timezone, "now", lambda: fixed)
+
+    migration.fill_last_activity_at(FakeApps(lobby), None)
+
+    assert lobby.last_activity_at == fixed
+    assert lobby.saved == ["last_activity_at"]
 
 
 # --- o que o banco garante ---

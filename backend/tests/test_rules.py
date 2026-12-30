@@ -53,5 +53,6 @@ def test_an_open_match_is_abandoned_from_the_exact_limit_on() -> None:
 
 def test_a_finished_match_is_never_abandoned() -> None:
     long_ago = NOW - timedelta(days=30)
+    ended = NOW - timedelta(days=1)
 
-    assert match_rules.is_abandoned(long_ago, NOW, NOW) is False
+    assert match_rules.is_abandoned(long_ago, ended, NOW) is False

@@ -1399,9 +1399,18 @@ def test_an_abandoned_match_is_hidden_and_refuses_result_cancel_and_delete(
     assert state(match) == OPEN
 
 
-def test_starting_a_match_replaces_an_abandoned_one(table: Table, client_for: ClientFor) -> None:
+def test_starting_a_match_replaces_an_abandoned_one(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
     old = stored(table)
+    finished = stored(table, finished=True, age=60 * 24 * 30)
     age_match(old, rules.MATCH_OPEN_SECONDS + 60)
+    dani = make_account("dani")
+    other = community_of(dani, name="Do Dani")
+    elsewhere = Match.objects.create(
+        community=other, started_by=dani, started_by_member_id=uuid.uuid4()
+    )
+    age_match(elsewhere, rules.MATCH_OPEN_SECONDS + 60)
 
     response = client_for(table.bia).post(start_url(table.lobby.pk))
 
@@ -1410,9 +1419,13 @@ def test_starting_a_match_replaces_an_abandoned_one(table: Table, client_for: Cl
     assert new_id != old.pk
     assert not Match.objects.filter(pk=old.pk).exists()
     assert not MatchPlayer.objects.filter(match_id=old.pk).exists()
-    assert list(Match.objects.filter(community=table.community).values_list("pk", flat=True)) == [
-        new_id
-    ]
+    assert Match.objects.filter(pk=finished.pk).exists()
+    assert MatchPlayer.objects.filter(match_id=finished.pk).count() == 2
+    assert Match.objects.filter(pk=elsewhere.pk).exists()
+    assert set(Match.objects.filter(community=table.community).values_list("pk", flat=True)) == {
+        new_id,
+        finished.pk,
+    }
 
 
 def test_a_finished_match_never_expires(table: Table, client_for: ClientFor) -> None:
@@ -1444,21 +1457,29 @@ def test_starting_from_an_idle_lobby_is_not_found(table: Table, client_for: Clie
 def test_two_starts_with_an_abandoned_match_make_one_new_match(
     make_account: MakeAccount,
 ) -> None:
-    table = Table(make_account)
-    teams_of(table)
-    old = stored(table)
-    age_match(old, rules.MATCH_OPEN_SECONDS + 60)
+    for n in range(10):
+        ana, bia, caio = (make_account(f"{name}-{n}") for name in ("ana", "bia", "caio"))
+        community = community_of(ana, bia, caio)
+        lobby = lobbies.create_lobby(bia, community.pk)
+        lobbies.join(ana, lobby.pk)
+        lobbies.join(caio, lobby.pk)
+        put_in(lobby, bia, 1)
+        put_in(lobby, caio, 2)
+        old = Match.objects.create(
+            community=community, started_by=bia, started_by_member_id=handle(community.pk, bia)
+        )
+        age_match(old, rules.MATCH_OPEN_SECONDS + 60)
 
-    def starting(account: Account) -> Callable[[], object]:
-        return lambda: services.start_match(account, table.lobby.pk)
+        def starting(account: Account, lobby_id: uuid.UUID = lobby.pk) -> Callable[[], object]:
+            return lambda: services.start_match(account, lobby_id)
 
-    outcomes = concurrency.run_together(
-        starting(table.bia), starting(table.ana), refusals=(services.MatchInProgress,)
-    )
+        outcomes = concurrency.run_together(
+            starting(bia), starting(ana), refusals=(services.MatchInProgress,)
+        )
 
-    assert outcomes == ["MatchInProgress", "ok"]
-    assert Match.objects.filter(community=table.community).count() == 1
-    assert not Match.objects.filter(pk=old.pk).exists()
+        assert outcomes == ["MatchInProgress", "ok"]
+        assert Match.objects.filter(community=community).count() == 1
+        assert not Match.objects.filter(pk=old.pk).exists()
 
 
 # --- disputas ---
