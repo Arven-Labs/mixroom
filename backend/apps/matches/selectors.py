@@ -61,7 +61,6 @@ def history_of(
                 ),
                 _started_by_active=Exists(
                     Membership.objects.filter(
-                        community_id=OuterRef("community_id"),
                         account_id=OuterRef("started_by_id"),
                         joined_at__lte=OuterRef("started_at"),
                     )
