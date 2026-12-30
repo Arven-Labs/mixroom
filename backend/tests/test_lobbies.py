@@ -873,6 +873,29 @@ def test_an_idle_lobby_is_hidden_and_refuses_every_action(table: Table) -> None:
     assert after == before
 
 
+def test_the_idle_boundary_is_the_same_in_list_and_sweep(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    boundary = now - timedelta(seconds=rules.LOBBY_IDLE_SECONDS)
+    client = client_for(table.caio)
+
+    Lobby.objects.filter(pk=table.lobby.pk).update(last_activity_at=boundary + timedelta(seconds=1))
+    listed = client.get(lobbies_url(table.community.pk))
+    still_open = client.post(lobbies_url(table.community.pk))
+
+    assert [lobby["id"] for lobby in listed.json()] == [str(table.lobby.pk)]
+    assert still_open.status_code == 409
+
+    Lobby.objects.filter(pk=table.lobby.pk).update(last_activity_at=boundary)
+    assert client.get(lobbies_url(table.community.pk)).json() == []
+    created = client.post(lobbies_url(table.community.pk))
+
+    assert created.status_code == 201
+    assert created.json()["id"] != str(table.lobby.pk)
+
+
 def test_an_idle_lobby_is_not_found_by_list_or_action(table: Table, client_for: ClientFor) -> None:
     age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS + 60)
     client = client_for(table.bia)
@@ -934,12 +957,15 @@ def test_an_accepted_write_refreshes_the_lobby_activity(table: Table, action: st
         "team": lambda: services.set_team(table.bia, table.lobby.pk, caio, 1),
         "swap": lambda: services.swap_seats(table.bia, table.lobby.pk, bia, caio),
     }
-    age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS + 60)
+    age_lobby(table.lobby, rules.LOBBY_IDLE_SECONDS - 60)
+    before = Lobby.objects.get(pk=table.lobby.pk).last_activity_at
+    assert rules.is_idle(before, timezone.now()) is False
 
     calls[action]()
 
-    table.lobby.refresh_from_db()
-    assert rules.is_idle(table.lobby.last_activity_at, timezone.now()) is False
+    after = Lobby.objects.get(pk=table.lobby.pk).last_activity_at
+    assert after > before
+    assert rules.is_idle(after, timezone.now()) is False
 
 
 @pytest.mark.django_db(transaction=True)

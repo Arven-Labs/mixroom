@@ -1361,6 +1361,24 @@ def test_a_match_inside_the_open_limit_is_still_listed_and_accepts_result(
     assert response.json()["ended_at"] is not None
 
 
+def test_the_open_boundary_is_the_same_in_history_and_sweep(
+    table: Table, client_for: ClientFor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    match = stored(table)
+    now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    boundary = now - timedelta(seconds=rules.MATCH_OPEN_SECONDS)
+    client = client_for(table.ana)
+
+    Match.objects.filter(pk=match.pk).update(started_at=boundary + timedelta(seconds=1))
+    assert [m["id"] for m in history(client, table)] == [str(match.pk)]
+
+    Match.objects.filter(pk=match.pk).update(started_at=boundary)
+    assert history(client, table) == []
+    assert answer(client.put(result_url(match.pk), SCORE, format="json")) == NOT_FOUND
+    assert client.post(start_url(table.lobby.pk)).status_code == 201
+
+
 def test_an_abandoned_match_is_hidden_and_refuses_result_cancel_and_delete(
     table: Table, client_for: ClientFor
 ) -> None:
