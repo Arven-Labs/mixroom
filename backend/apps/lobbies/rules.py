@@ -17,7 +17,7 @@ def idle_cutoff(now: datetime) -> datetime:
 
 def is_idle(last_activity_at: datetime, now: datetime) -> bool:
     """O lobby passou de `LOBBY_IDLE_SECONDS` sem atividade."""
-    return last_activity_at <= idle_cutoff(now)
+    return last_activity_at < idle_cutoff(now)
 
 
 def has_free_seat(taken: int) -> bool:
