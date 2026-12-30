@@ -63,7 +63,7 @@ def history_of(
                     Membership.objects.filter(
                         community_id=OuterRef("community_id"),
                         account_id=OuterRef("started_by_id"),
-                        joined_at__lte=OuterRef("started_at"),
+                        joined_at__gte=OuterRef("started_at"),
                     )
                 ),
             ).order_by("-started_at", "-id")[: rules.HISTORY_SIZE + 1]
