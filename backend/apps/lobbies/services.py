@@ -223,7 +223,7 @@ def swap_seats(account: Account, lobby_id: uuid.UUID, first: uuid.UUID, second: 
         }
         one, other = seats.get(first), seats.get(second)
         if one is None or other is None:
-            raise SeatNotFound
+            return lobby
         if one.team == other.team:
             return lobby
         one.team, other.team = other.team, one.team
