@@ -47,7 +47,9 @@ def history_of(
     página; a encerrada antiga continua.
     """
     query = Match.objects.filter(community_id=community_id).filter(
-        Q(ended_at__isnull=False) | Q(started_at__gt=rules.open_cutoff(timezone.now()))
+        Q(ended_at__isnull=False)
+        | Q(started_at__gt=rules.open_cutoff(timezone.now()))
+        | Q(ended_at__isnull=True)
     )
     if cursor is not None:
         started_at, match_id = cursor
