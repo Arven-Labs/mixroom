@@ -102,7 +102,7 @@ def _locked(account: Account, lobby_id: uuid.UUID) -> tuple[Lobby, Membership]:
         raise LobbyNotFound
     membership = _locked_member(account, community_id)
     lobby = Lobby.objects.filter(pk=lobby_id).first()
-    if lobby is None or rules.is_idle(lobby.last_activity_at, timezone.now()):
+    if lobby is None or lobby.last_activity_at < rules.idle_cutoff(timezone.now()):
         raise LobbyNotFound
     return lobby, membership
 
