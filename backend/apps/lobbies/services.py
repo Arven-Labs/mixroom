@@ -163,7 +163,6 @@ def create_lobby(account: Account, community_id: uuid.UUID) -> Lobby:
             community_id=community_id,
             created_by=account,
             created_by_member_id=membership.member_id,
-            last_activity_at=timezone.now(),
         )
         LobbySeat.objects.create(lobby=lobby, membership=membership)
     return lobby
