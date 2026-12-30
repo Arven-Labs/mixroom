@@ -141,7 +141,7 @@ class InviteListView(PostThrottledView):
         # Serializa na transação: a resposta sai antes do commit e das travas soltas.
         with _refusals(), transaction.atomic():
             invite, code = services.create_invite(membership, **serializer.validated_data)
-            body = {**InviteSerializer(invite).data, "invite_code": code}
+        body = {**InviteSerializer(invite).data, "invite_code": code}
         return Response(body, status=status.HTTP_201_CREATED)
 
 
