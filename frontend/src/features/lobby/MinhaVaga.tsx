@@ -180,7 +180,6 @@ function Acoes({
     setEmVoo(true);
     limparAvisos();
     setConfirmando(null);
-    setTroca(null);
 
     let resultado: ResultadoDeAcao | ResultadoDeInicio;
     try {
