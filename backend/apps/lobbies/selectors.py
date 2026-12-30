@@ -20,7 +20,7 @@ def _with_seats(lobbies: QuerySet[Lobby]) -> QuerySet[Lobby]:
     return lobbies.annotate(
         seats_data=JSONBAgg(
             JSONObject(
-                member_id=F("seats__membership__member_id"),
+                member_id=F("seats__membership__account_id"),
                 ready=F("seats__ready"),
                 team=F("seats__team"),
                 joined_at=F("seats__joined_at"),
