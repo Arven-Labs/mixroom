@@ -68,7 +68,7 @@ def _locked(account: Account, match_id: uuid.UUID) -> tuple[Match, Membership]:
     except communities.MemberNotFound as error:
         raise MatchNotFound from error
     match = Match.objects.filter(pk=match_id).first()
-    if match is None or rules.is_abandoned(match.started_at, match.ended_at, timezone.now()):
+    if match is None:
         raise MatchNotFound
     if membership.role != Role.OWNER and (
         match.started_by_id != account.pk
