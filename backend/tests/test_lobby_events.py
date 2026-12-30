@@ -8,6 +8,7 @@ import threading
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -19,12 +20,13 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest, HttpResponseBase, StreamingHttpResponse
 from django.test import AsyncClient
+from django.utils import timezone
 from rest_framework.settings import api_settings
 
 from apps.accounts.models import Account
 from apps.communities import services as communities
 from apps.communities.models import Community, Membership, Role
-from apps.lobbies import realtime, services, views
+from apps.lobbies import realtime, rules, services, views
 from apps.lobbies.models import Lobby
 from apps.throttling.models import ThrottleHistory
 from apps.throttling.throttle import ScopedRateThrottle
@@ -275,6 +277,51 @@ def test_the_last_one_leaving_sends_null_and_ends_the_stream(table: Table) -> No
         assert answer.status_code == 204
 
         assert await next_event(response) == {"lobby": None}
+        with pytest.raises(StopAsyncIteration):
+            await next_event(response)
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_idle_lobby_sends_null_to_a_new_stream(table: Table) -> None:
+    Lobby.objects.filter(pk=table.lobby.pk).update(
+        last_activity_at=timezone.now() - timedelta(seconds=rules.LOBBY_IDLE_SECONDS + 60)
+    )
+
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        response = streaming(await watcher.get(events_url(table.lobby.pk)))
+
+        assert await next_event(response) == {"lobby": None}
+        with pytest.raises(StopAsyncIteration):
+            await next_event(response)
+        await close_stream(response)
+
+    run(scenario)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_replacing_an_idle_lobby_closes_the_old_stream(table: Table) -> None:
+    async def scenario() -> None:
+        watcher = await logged_in(table.caio)
+        response = streaming(await watcher.get(events_url(table.lobby.pk)))
+        first = await next_event(response)
+        assert first["lobby"]["id"] == str(table.lobby.pk)
+
+        def age() -> None:
+            Lobby.objects.filter(pk=table.lobby.pk).update(
+                last_activity_at=timezone.now() - timedelta(seconds=rules.LOBBY_IDLE_SECONDS + 60)
+            )
+
+        await sync_to_async(age, thread_sensitive=True)()
+        created = await sync_to_async(services.create_lobby, thread_sensitive=True)(
+            table.caio, table.community.pk
+        )
+
+        assert await next_event(response) == {"lobby": None}
+        assert created.pk != table.lobby.pk
         with pytest.raises(StopAsyncIteration):
             await next_event(response)
         await close_stream(response)

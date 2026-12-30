@@ -15,6 +15,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Account
 from apps.communities import services as communities
 from apps.communities.models import FormerMember, Membership, Role
+from apps.lobbies import rules as lobby_rules
 from apps.lobbies import services as lobbies
 from apps.lobbies.models import Lobby, LobbySeat
 from apps.matches import rules, services
@@ -1333,6 +1334,111 @@ def test_the_writes_share_thirty_a_minute(table: Table, client_for: ClientFor) -
     assert [answer(r) for r in refused] == [(429, {"code": "throttled"})] * 4
     assert client.get(history_url(table.community.pk)).status_code == 200
     assert not Match.objects.exists()
+
+
+# --- expiração da partida sem resultado (P-25) ---
+
+
+def age_match(match: Match, seconds: int) -> None:
+    """Envelhece o início da partida direto no banco, sem esperar o relógio."""
+    Match.objects.filter(pk=match.pk).update(started_at=timezone.now() - timedelta(seconds=seconds))
+
+
+def test_a_match_inside_the_open_limit_is_still_listed_and_accepts_result(
+    table: Table, client_for: ClientFor
+) -> None:
+    match = stored(table)
+    age_match(match, rules.MATCH_OPEN_SECONDS - 60)
+    client = client_for(table.bia)
+
+    listed = history(client, table)
+    response = client.put(result_url(match.pk), SCORE, format="json")
+
+    assert [m["id"] for m in listed] == [str(match.pk)]
+    assert response.status_code == 200
+    assert response.json()["ended_at"] is not None
+
+
+def test_an_abandoned_match_is_hidden_and_refuses_result_cancel_and_delete(
+    table: Table, client_for: ClientFor
+) -> None:
+    match = stored(table)
+    age_match(match, rules.MATCH_OPEN_SECONDS + 60)
+    client = client_for(table.ana)
+
+    listed = history(client, table)
+    responses = [
+        client.put(result_url(match.pk), SCORE, format="json"),
+        client.post(cancel_url(match.pk)),
+        client.delete(match_url(match.pk)),
+    ]
+
+    assert listed == []
+    assert [answer(r) for r in responses] == [(404, {"code": "not_found"})] * 3
+    assert Match.objects.filter(pk=match.pk).exists()
+    assert state(match) == OPEN
+
+
+def test_starting_a_match_replaces_an_abandoned_one(table: Table, client_for: ClientFor) -> None:
+    old = stored(table)
+    age_match(old, rules.MATCH_OPEN_SECONDS + 60)
+
+    response = client_for(table.bia).post(start_url(table.lobby.pk))
+
+    assert response.status_code == 201
+    new_id = uuid.UUID(response.json()["id"])
+    assert new_id != old.pk
+    assert not Match.objects.filter(pk=old.pk).exists()
+    assert not MatchPlayer.objects.filter(match_id=old.pk).exists()
+    assert list(Match.objects.filter(community=table.community).values_list("pk", flat=True)) == [
+        new_id
+    ]
+
+
+def test_a_finished_match_never_expires(table: Table, client_for: ClientFor) -> None:
+    old = stored(table, finished=True, age=60 * 24 * 30)
+    client = client_for(table.ana)
+
+    listed = history(client, table)
+    corrected = client.put(
+        result_url(old.pk), {"score1": 16, "score2": 14, "map": "Nuke"}, format="json"
+    )
+
+    assert [m["id"] for m in listed] == [str(old.pk)]
+    assert corrected.status_code == 200
+    assert (corrected.json()["score1"], corrected.json()["score2"]) == (16, 14)
+
+
+def test_starting_from_an_idle_lobby_is_not_found(table: Table, client_for: ClientFor) -> None:
+    Lobby.objects.filter(pk=table.lobby.pk).update(
+        last_activity_at=timezone.now() - timedelta(seconds=lobby_rules.LOBBY_IDLE_SECONDS + 60)
+    )
+
+    response = client_for(table.bia).post(start_url(table.lobby.pk))
+
+    assert answer(response) == NOT_FOUND
+    assert not Match.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_starts_with_an_abandoned_match_make_one_new_match(
+    make_account: MakeAccount,
+) -> None:
+    table = Table(make_account)
+    teams_of(table)
+    old = stored(table)
+    age_match(old, rules.MATCH_OPEN_SECONDS + 60)
+
+    def starting(account: Account) -> Callable[[], object]:
+        return lambda: services.start_match(account, table.lobby.pk)
+
+    outcomes = concurrency.run_together(
+        starting(table.bia), starting(table.ana), refusals=(services.MatchInProgress,)
+    )
+
+    assert outcomes == ["MatchInProgress", "ok"]
+    assert Match.objects.filter(community=table.community).count() == 1
+    assert not Match.objects.filter(pk=old.pk).exists()
 
 
 # --- disputas ---
