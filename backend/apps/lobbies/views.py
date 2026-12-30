@@ -135,7 +135,7 @@ class SwapView(LobbyActionView):
                 serializer.validated_data["a"],
                 serializer.validated_data["b"],
             )
-            body = LobbySerializer(lobby).data
+        body = LobbySerializer(lobby).data
         return Response(body)
 
 
