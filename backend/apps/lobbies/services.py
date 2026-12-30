@@ -228,7 +228,6 @@ def swap_seats(account: Account, lobby_id: uuid.UUID, first: uuid.UUID, second: 
             return lobby
         one.team, other.team = other.team, one.team
         LobbySeat.objects.bulk_update({one, other}, ["team"])
-        realtime.notify_lobby(lobby.pk)
     return lobby
 
 
