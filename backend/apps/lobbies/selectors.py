@@ -27,7 +27,7 @@ def _with_seats(lobbies: QuerySet[Lobby]) -> QuerySet[Lobby]:
             ),
             filter=Q(seats__isnull=False),
             default=Value([]),
-            ordering=("seats__joined_at", "seats__pk"),
+            ordering=("seats__joined_at",),
         )
     )
 
