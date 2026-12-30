@@ -124,7 +124,7 @@ class TeamView(LobbyActionView):
         return Response(body)
 
 
-class SwapView(LobbyActionView):
+class SwapView(APIView):
     def post(self, request: Request, lobby_id: uuid.UUID) -> Response:
         serializer = SwapSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
