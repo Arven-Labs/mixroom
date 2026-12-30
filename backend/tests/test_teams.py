@@ -38,6 +38,14 @@ def team_url(lobby_id: object, member_id: object) -> str:
     return f"/api/lobbies/{lobby_id}/seats/{member_id}/team/"
 
 
+def swap_url(lobby_id: object) -> str:
+    return f"/api/lobbies/{lobby_id}/seats/swap/"
+
+
+def swap_body(first: object, second: object) -> dict[str, str]:
+    return {"a": str(first), "b": str(second)}
+
+
 def handle(community: Community, account: Account) -> uuid.UUID:
     """O `member_id` público desta conta nesta comunidade (ADR 0009)."""
     return Membership.objects.get(community=community, account=account).member_id
@@ -304,6 +312,260 @@ def test_entering_and_leaving_keep_the_teams(table: Table) -> None:
     }
 
 
+# --- trocar ---
+
+
+def test_two_people_on_full_teams_swap_in_one_request(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    fill(table, make_account, 10)
+    seats = list(
+        LobbySeat.objects.filter(lobby=table.lobby)
+        .order_by("joined_at", "pk")
+        .select_related("membership__account")
+    )
+    people = [seat.membership.account for seat in seats]
+    put_in(table.lobby.pk, 1, *people[:5])
+    put_in(table.lobby.pk, 2, *people[5:])
+    first, second = people[0], people[5]
+    services.set_ready(first, table.lobby.pk, True)
+    before = teams(table.lobby.pk)
+    expected = dict(before)
+    expected[handle(table.community, first)] = 2
+    expected[handle(table.community, second)] = 1
+
+    response = client_for(table.bia).post(
+        swap_url(table.lobby.pk),
+        swap_body(handle(table.community, first), handle(table.community, second)),
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert sizes(table.lobby.pk) == (5, 5, 0)
+    assert teams(table.lobby.pk) == expected
+    shown = {s["member_id"]: s["team"] for s in response.json()["seats"]}
+    assert shown == {str(member): team for member, team in expected.items()}
+    ready = LobbySeat.objects.get(lobby=table.lobby, membership__account=first).ready
+    assert ready is True
+
+
+def test_swapping_with_someone_without_a_team_moves_both(
+    table: Table, client_for: ClientFor
+) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    bia, caio = handle(table.community, table.bia), handle(table.community, table.caio)
+
+    response = client_for(table.ana).post(
+        swap_url(table.lobby.pk), swap_body(bia, caio), format="json"
+    )
+
+    assert response.status_code == 200
+    after = teams(table.lobby.pk)
+    assert after[bia] is None
+    assert after[caio] == 1
+
+
+def test_swapping_two_people_in_the_same_team_changes_nothing(
+    table: Table, client_for: ClientFor
+) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia, table.caio)
+    put_in(table.lobby.pk, 2, table.ana)
+    before = teams(table.lobby.pk)
+
+    response = client_for(table.bia).post(
+        swap_url(table.lobby.pk),
+        swap_body(handle(table.community, table.bia), handle(table.community, table.caio)),
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert teams(table.lobby.pk) == before
+    shown = {s["member_id"]: s["team"] for s in response.json()["seats"]}
+    assert shown == {str(member): team for member, team in before.items()}
+
+
+def test_swapping_the_same_person_is_refused(table: Table, client_for: ClientFor) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    before = teams(table.lobby.pk)
+    bia = handle(table.community, table.bia)
+
+    response = client_for(table.bia).post(
+        swap_url(table.lobby.pk), swap_body(bia, bia), format="json"
+    )
+
+    assert answer(response) == (400, {"code": "invalid_request"})
+    assert teams(table.lobby.pk) == before
+
+
+@pytest.mark.parametrize("missing", ["a", "b"])
+def test_swap_needs_both_member_ids(table: Table, client_for: ClientFor, missing: str) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    body = swap_body(handle(table.community, table.bia), handle(table.community, table.caio))
+    del body[missing]
+
+    response = client_for(table.bia).post(swap_url(table.lobby.pk), body, format="json")
+
+    assert answer(response) == (400, {"code": "invalid_request"})
+    assert sizes(table.lobby.pk) == (1, 1, 1)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"a": "nao-e-uuid", "b": "tambem-nao"},
+        {"a": None, "b": None},
+        {"a": [], "b": {}},
+        {"a": 1.5, "b": 2.5},
+        {"a": "1", "b": "2"},
+    ],
+)
+def test_only_member_uuids_are_accepted_in_the_swap_route(
+    table: Table, client_for: ClientFor, body: dict[str, object]
+) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    before = teams(table.lobby.pk)
+
+    response = client_for(table.bia).post(swap_url(table.lobby.pk), body, format="json")
+
+    assert answer(response) == (400, {"code": "invalid_request"})
+    assert teams(table.lobby.pk) == before
+
+
+def test_swap_only_reaches_seated_members_of_this_lobby(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    client = client_for(table.bia)
+    bia, caio = handle(table.community, table.bia), handle(table.community, table.caio)
+    dani = make_account("dani")
+    other = community_of(dani, name="Do Dani")
+    other_lobby = services.create_lobby(dani, other.pk)
+    ok = client.post(swap_url(table.lobby.pk), swap_body(bia, caio), format="json")
+
+    assert ok.status_code == 200
+    after = teams(table.lobby.pk)
+    assert (after[bia], after[caio]) == (2, 1)
+    unseated = make_account("unseated")
+    unseated_member = uuid.uuid4()
+    Membership.objects.create(
+        community=table.community,
+        account=unseated,
+        role=Role.MEMBER,
+        member_id=unseated_member,
+    )
+
+    outsiders = (
+        unseated_member,
+        table.bia.pk,
+        handle(other, dani),
+        uuid.uuid4(),
+    )
+    for outsider in outsiders:
+        refused = client.post(swap_url(table.lobby.pk), swap_body(bia, outsider), format="json")
+        assert answer(refused) == NOT_FOUND
+        refused = client.post(swap_url(table.lobby.pk), swap_body(outsider, bia), format="json")
+        assert answer(refused) == NOT_FOUND
+
+    for lobby_id in (uuid.uuid4(), other_lobby.pk):
+        refused = client.post(swap_url(lobby_id), swap_body(bia, caio), format="json")
+        assert answer(refused) == NOT_FOUND
+
+    assert teams(table.lobby.pk) == after
+    assert teams(other_lobby.pk) == {handle(other, dani): None}
+
+
+@pytest.mark.parametrize("who", ["opener", "owner", "opener out of the lobby"])
+def test_who_opened_and_the_owner_swap_seats(table: Table, client_for: ClientFor, who: str) -> None:
+    seat_three(table)
+    if who == "opener out of the lobby":
+        put_in(table.lobby.pk, 1, table.ana)
+        put_in(table.lobby.pk, 2, table.caio)
+        services.leave(table.bia, table.lobby.pk)
+        actor, first, second = table.bia, table.ana, table.caio
+    else:
+        put_in(table.lobby.pk, 1, table.bia)
+        put_in(table.lobby.pk, 2, table.caio)
+        if who == "owner":
+            services.leave(table.ana, table.lobby.pk)
+        actor = table.ana if who == "owner" else table.bia
+        first, second = table.bia, table.caio
+
+    response = client_for(actor).post(
+        swap_url(table.lobby.pk),
+        swap_body(handle(table.community, first), handle(table.community, second)),
+        format="json",
+    )
+
+    assert response.status_code == 200
+    after = teams(table.lobby.pk)
+    assert after[handle(table.community, first)] == 2
+    assert after[handle(table.community, second)] == 1
+
+
+def test_another_member_cannot_swap(table: Table, client_for: ClientFor) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    before = teams(table.lobby.pk)
+    bia, caio = handle(table.community, table.bia), handle(table.community, table.caio)
+
+    response = client_for(table.caio).post(
+        swap_url(table.lobby.pk), swap_body(bia, caio), format="json"
+    )
+
+    assert answer(response) == FORBIDDEN
+    assert teams(table.lobby.pk) == before
+
+
+def test_who_is_not_a_member_finds_no_swap(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    bia, caio = handle(table.community, table.bia), handle(table.community, table.caio)
+    ok = client_for(table.ana).post(swap_url(table.lobby.pk), swap_body(bia, caio), format="json")
+
+    assert ok.status_code == 200
+    after = teams(table.lobby.pk)
+    outro = make_account("outro")
+    communities.create_community(outro, "Do outro")
+    client = client_for(outro)
+
+    for lobby_id in (table.lobby.pk, uuid.uuid4()):
+        refused = client.post(swap_url(lobby_id), swap_body(bia, caio), format="json")
+        assert answer(refused) == NOT_FOUND
+
+    assert teams(table.lobby.pk) == after
+
+
+def test_anonymous_and_missing_csrf_do_not_swap(table: Table) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    before = teams(table.lobby.pk)
+    body = swap_body(handle(table.community, table.bia), handle(table.community, table.caio))
+    anonymous = APIClient()
+    no_token = APIClient(enforce_csrf_checks=True)
+    no_token.force_login(table.bia)
+
+    for client, code in ((anonymous, "not_authenticated"), (no_token, "permission_denied")):
+        response = client.post(swap_url(table.lobby.pk), body, format="json")
+        assert answer(response) == (403, {"code": code})
+
+    assert teams(table.lobby.pk) == before
+
+
 # --- quem pode ---
 
 
@@ -387,6 +649,12 @@ def test_managing_teams_counts_in_the_sixty_actions_a_minute(
 
     throttled = (429, {"code": "throttled"})
     assert refused == {"sortear": throttled, "mover": throttled}
+    swap = client.post(
+        swap_url(table.lobby.pk),
+        swap_body(handle(table.community, table.bia), handle(table.community, table.caio)),
+        format="json",
+    )
+    assert answer(swap) == throttled
 
 
 # --- disputas ---
@@ -462,6 +730,154 @@ def test_a_target_who_left_while_the_move_waited_is_not_found(make_account: Make
     )
 
     assert (waited, outcomes) == (True, ["SeatNotFound"])
+
+
+def test_swapping_in_the_same_team_does_not_announce(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia, table.caio)
+    calls: list[uuid.UUID] = []
+    monkeypatch.setattr(services.realtime, "notify_lobby", calls.append)
+
+    services.swap_seats(
+        table.bia,
+        table.lobby.pk,
+        handle(table.community, table.bia),
+        handle(table.community, table.caio),
+    )
+
+    assert calls == []
+
+
+def test_a_failure_while_announcing_undoes_the_swap(
+    table: Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    before = teams(table.lobby.pk)
+
+    def explode(lobby_id: uuid.UUID) -> None:
+        raise RuntimeError(f"falha ao avisar {lobby_id}")
+
+    monkeypatch.setattr(services.realtime, "notify_lobby", explode)
+
+    with pytest.raises(RuntimeError, match="falha ao avisar"):
+        services.swap_seats(
+            table.bia,
+            table.lobby.pk,
+            handle(table.community, table.bia),
+            handle(table.community, table.caio),
+        )
+
+    assert teams(table.lobby.pk) == before
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("change", "refusal"),
+    [("demoted", "NotAllowed"), ("closed", "LobbyNotFound"), ("removed", "LobbyNotFound")],
+)
+def test_what_changes_while_swapping_waits_is_read_again(
+    make_account: MakeAccount, change: str, refusal: str
+) -> None:
+    table = Table(make_account)
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    changes: dict[str, Callable[[], object]] = {
+        "demoted": lambda: demote(table.ana),
+        "closed": lambda: Lobby.objects.all().delete(),
+        "removed": lambda: Membership.objects.filter(account=table.ana).delete(),
+    }
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.swap_seats(
+            table.ana,
+            table.lobby.pk,
+            handle(table.community, table.bia),
+            handle(table.community, table.caio),
+        ),
+        changes[change],
+    )
+
+    assert (waited, outcomes) == (True, [refusal])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_target_who_left_while_the_swap_waited_is_not_found(
+    make_account: MakeAccount,
+) -> None:
+    table = Table(make_account)
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.swap_seats(
+            table.bia,
+            table.lobby.pk,
+            handle(table.community, table.bia),
+            handle(table.community, table.caio),
+        ),
+        lambda: LobbySeat.objects.filter(membership__account=table.caio).delete(),
+    )
+
+    assert (waited, outcomes) == (True, ["SeatNotFound"])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_swap_that_waited_uses_the_teams_of_now(make_account: MakeAccount) -> None:
+    table = Table(make_account)
+    seat_three(table)
+    put_in(table.lobby.pk, 1, table.bia)
+    put_in(table.lobby.pk, 2, table.caio)
+    bia, caio = handle(table.community, table.bia), handle(table.community, table.caio)
+
+    def change() -> None:
+        LobbySeat.objects.filter(lobby=table.lobby, membership__account=table.bia).update(team=2)
+
+    waited, outcomes = behind_the_community_lock(
+        table.community.pk,
+        lambda: services.swap_seats(table.bia, table.lobby.pk, bia, caio),
+        change,
+    )
+
+    assert (waited, outcomes) == (True, ["ok"])
+    after = teams(table.lobby.pk)
+    assert (after[bia], after[caio]) == (2, 2)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_overlapping_swaps_serialize(make_account: MakeAccount) -> None:
+    table = Table(make_account)
+    seat_three(table)
+    bia, ana, caio = (
+        handle(table.community, table.bia),
+        handle(table.community, table.ana),
+        handle(table.community, table.caio),
+    )
+
+    for _ in range(20):
+        LobbySeat.objects.filter(lobby=table.lobby).update(team=None)
+        put_in(table.lobby.pk, 1, table.bia)
+        put_in(table.lobby.pk, 2, table.ana, table.caio)
+
+        outcomes = concurrency.run_together(
+            lambda: services.swap_seats(table.bia, table.lobby.pk, bia, ana),
+            lambda: services.swap_seats(table.bia, table.lobby.pk, bia, caio),
+            refusals=(),
+        )
+        final = teams(table.lobby.pk)
+
+        assert outcomes == ["ok", "ok"]
+        assert final in (
+            {bia: 2, ana: 1, caio: 2},
+            {bia: 2, ana: 2, caio: 1},
+        )
 
 
 @pytest.mark.django_db(transaction=True)

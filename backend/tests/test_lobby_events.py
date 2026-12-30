@@ -286,7 +286,8 @@ def test_the_last_one_leaving_sends_null_and_ends_the_stream(table: Table) -> No
 def test_join_ready_shuffle_team_and_leave_notify(table: Table) -> None:
     bia_id = handle(table.community, table.bia)
     bia = str(bia_id)
-    caio = str(handle(table.community, table.caio))
+    caio_id = handle(table.community, table.caio)
+    caio = str(caio_id)
 
     async def call(function: Callable[..., Any], *args: Any) -> Any:
         return await sync_to_async(function, thread_sensitive=True)(*args)
@@ -319,6 +320,21 @@ def test_join_ready_shuffle_team_and_leave_notify(table: Table) -> None:
             lambda e: e["lobby"] is not None and {s["team"] for s in e["lobby"]["seats"]} == {1, 2},
         )
         assert {s["team"] for s in shuffled["lobby"]["seats"]} == {1, 2}
+
+        before_swap = {s["member_id"]: s["team"] for s in shuffled["lobby"]["seats"]}
+        await call(services.swap_seats, table.bia, table.lobby.pk, bia_id, caio_id)
+        swapped = await read_until(
+            response,
+            lambda e: (
+                e["lobby"] is not None
+                and seats_of(e).get(bia, {}).get("team") == before_swap[caio]
+                and seats_of(e).get(caio, {}).get("team") == before_swap[bia]
+            ),
+        )
+        assert (seats_of(swapped)[bia]["team"], seats_of(swapped)[caio]["team"]) == (
+            before_swap[caio],
+            before_swap[bia],
+        )
 
         await call(services.set_team, table.bia, table.lobby.pk, bia_id, None)
         moved = await read_until(

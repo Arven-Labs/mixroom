@@ -76,6 +76,19 @@ export function moverJogador(
   return escrever(caminho, "PUT", { team }, signal, semCorpo);
 }
 
+/** Troca duas pessoas de time; o servidor só aceita de quem abriu o lobby ou da dona. */
+export function trocarJogadores(
+  lobbyId: string,
+  primeiro: string,
+  segundo: string,
+  signal: AbortSignal,
+): Promise<ResultadoDeAcao> {
+  // Os ids vêm do snapshot: sem serem UUID, não vão num POST com o meu token.
+  if (!ehUuid(primeiro) || !ehUuid(segundo)) return Promise.resolve({ tipo: "falha" });
+  const caminho = `/api/lobbies/${lobbyId}/seats/swap/`;
+  return escrever(caminho, "POST", { a: primeiro, b: segundo }, signal, semCorpo);
+}
+
 /** Apaga o lobby para todos; o servidor só aceita de quem o abriu ou da dona. */
 export function encerrarLobby(lobbyId: string, signal: AbortSignal): Promise<ResultadoDeAcao> {
   return escrever(`/api/lobbies/${lobbyId}/close/`, "POST", null, signal, semCorpo);

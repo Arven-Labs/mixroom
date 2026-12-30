@@ -28,7 +28,7 @@ from config.api import PostThrottledView
 from config.exceptions import Conflict
 
 from . import realtime, selectors, services
-from .serializers import LobbySerializer, ReadySerializer, TeamSerializer
+from .serializers import LobbySerializer, ReadySerializer, SwapSerializer, TeamSerializer
 
 
 @contextmanager
@@ -119,6 +119,21 @@ class TeamView(LobbyActionView):
                 lobby_id,
                 member_id,
                 serializer.validated_data["team"],
+            )
+            body = LobbySerializer(lobby).data
+        return Response(body)
+
+
+class SwapView(LobbyActionView):
+    def post(self, request: Request, lobby_id: uuid.UUID) -> Response:
+        serializer = SwapSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with _refusals(), transaction.atomic():
+            lobby = services.swap_seats(
+                cast(Account, request.user),
+                lobby_id,
+                serializer.validated_data["a"],
+                serializer.validated_data["b"],
             )
             body = LobbySerializer(lobby).data
         return Response(body)

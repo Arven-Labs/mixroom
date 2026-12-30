@@ -632,7 +632,7 @@ def test_the_last_two_leaving_at_once_delete_the_lobby(make_account: MakeAccount
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("action", ["create", "join", "ready", "shuffle", "move"])
+@pytest.mark.parametrize("action", ["create", "join", "ready", "shuffle", "move", "swap"])
 def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
     make_account: MakeAccount,
     client_for: ClientFor,
@@ -644,6 +644,10 @@ def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
         Lobby.objects.all().delete()
     elif action in ("ready", "shuffle", "move"):
         services.join(table.caio, table.lobby.pk)
+    elif action == "swap":
+        services.join(table.caio, table.lobby.pk)
+        services.set_team(table.bia, table.lobby.pk, handle(table.community, table.bia), 1)
+        services.set_team(table.bia, table.lobby.pk, handle(table.community, table.caio), 2)
     threads: list[threading.Thread] = []
     outcomes: list[list[str]] = []
     original_get_seats = LobbySerializer.get_seats
@@ -672,6 +676,15 @@ def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
             )
         elif action == "shuffle":
             response = client.post(f"/api/lobbies/{table.lobby.pk}/teams/shuffle/")
+        elif action == "swap":
+            response = client.post(
+                f"/api/lobbies/{table.lobby.pk}/seats/swap/",
+                {
+                    "a": str(handle(table.community, table.bia)),
+                    "b": str(handle(table.community, table.caio)),
+                },
+                format="json",
+            )
         else:
             target = handle(table.community, table.caio)
             response = client.put(
@@ -695,6 +708,9 @@ def test_the_lobby_response_keeps_its_seats_when_closed_right_after(
     elif action == "shuffle":
         assert {seat["team"] for seat in seats.values()} == {1, 2}
     elif action == "move":
+        assert seats[str(handle(table.community, table.caio))]["team"] == 1
+    elif action == "swap":
+        assert seats[str(handle(table.community, table.bia))]["team"] == 2
         assert seats[str(handle(table.community, table.caio))]["team"] == 1
     assert all(not thread.is_alive() for thread in threads)
     if action == "create":
