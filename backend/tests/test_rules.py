@@ -15,3 +15,11 @@ def test_an_invite_is_expired_from_the_exact_instant_on() -> None:
     ]
 
     assert answers == [False, True, True]
+
+
+def test_membership_continues_from_the_exact_instant_on() -> None:
+    second = timedelta(seconds=1)
+
+    answers = [rules.continues_since(joined, NOW) for joined in (NOW - second, NOW, NOW + second)]
+
+    assert answers == [True, True, False]

@@ -52,7 +52,7 @@ class NotAllowed(Exception):
 
 
 def _locked(account: Account, match_id: uuid.UUID) -> tuple[Match, Membership]:
-    """A partida e o papel de agora, para quem a iniciou ou é dono da comunidade.
+    """A partida e o papel de agora, para quem a iniciou (pertencimento contínuo) ou a dona.
 
     A primeira leitura só descobre a comunidade, que uma partida nunca muda.
     """

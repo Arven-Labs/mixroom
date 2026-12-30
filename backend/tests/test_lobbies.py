@@ -236,6 +236,34 @@ def test_who_came_back_can_open_a_new_lobby(table: Table, client_for: ClientFor)
     assert body["created_by_active"] is True
 
 
+def test_an_old_membership_in_another_community_does_not_keep_the_command(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    services.join(table.caio, table.lobby.pk)
+    outro = make_account("outro")
+    other = community_of(outro, table.bia, name="Outra")
+    Membership.objects.filter(community=other, account=table.bia).update(
+        joined_at=table.lobby.created_at - timedelta(minutes=5)
+    )
+    depart_and_return(table, "removed")
+
+    listed = client_for(table.ana).get(lobbies_url(table.community.pk)).json()
+
+    assert [item["created_by_active"] for item in listed] == [False]
+
+
+def test_the_opener_is_active_when_the_membership_started_in_the_same_instant(
+    table: Table, client_for: ClientFor
+) -> None:
+    Membership.objects.filter(community=table.community, account=table.bia).update(
+        joined_at=table.lobby.created_at
+    )
+
+    listed = client_for(table.ana).get(lobbies_url(table.community.pk)).json()
+
+    assert [item["created_by_active"] for item in listed] == [True]
+
+
 def test_the_last_one_out_deletes_the_lobby_and_another_can_open(
     table: Table, client_for: ClientFor
 ) -> None:

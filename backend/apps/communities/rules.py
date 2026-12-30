@@ -60,6 +60,7 @@ def continues_since(joined_at: datetime, since: datetime) -> bool:
     """O pertencimento atual já valia em `since` (P-32).
 
     A linha de `Membership` é apagada em toda saída e recriada com `joined_at` novo na volta;
-    por isso `joined_at <= since` só vale para quem não saiu desde então.
+    por isso `joined_at <= since` só vale para quem não saiu desde então. Depende do relógio da
+    aplicação (`auto_now_add`): recuo de relógio entre a criação e a volta é limite conhecido.
     """
     return joined_at <= since

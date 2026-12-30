@@ -156,7 +156,7 @@ async function lerEncerramento(
   return { tipo: "falha" };
 }
 
-/** Encerra a partida (quem a iniciou ou a dona); já encerrada, corrige, e só a dona. */
+/** Encerra a partida (quem a iniciou com pertencimento contínuo, ou a dona); já encerrada, corrige, e só a dona. */
 export function registrarResultado(
   matchId: string,
   { time1, time2, mapa }: Placar,
@@ -168,7 +168,7 @@ export function registrarResultado(
   );
 }
 
-/** Apaga a partida em andamento; só de quem a iniciou ou da dona. */
+/** Apaga a partida em andamento; só de quem a iniciou com pertencimento contínuo, ou da dona. */
 export function cancelarPartida(
   matchId: string,
   signal: AbortSignal,
@@ -218,7 +218,7 @@ export function limparHistorico(
   return escrever(caminho, "POST", null, signal, (resposta) => lerExclusao(resposta, 200));
 }
 
-/** Grava os times como estão no servidor; só de quem abriu o lobby ou da dona. */
+/** Grava os times como estão no servidor; só de quem abriu o lobby (pertencimento contínuo) ou da dona. */
 export function iniciarPartida(
   lobbyId: string,
   signal: AbortSignal,

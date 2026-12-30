@@ -1089,6 +1089,19 @@ def test_who_started_and_came_back_loses_the_match_again(
     assert client_for(table.ana).post(cancel_url(match.pk)).status_code == 204
 
 
+def test_the_owner_recording_the_result_of_a_returned_starter_sees_the_inactive_flag(
+    table: Table, client_for: ClientFor
+) -> None:
+    match = stored(table)
+    depart_and_return(table, "removed")
+
+    response = client_for(table.ana).put(result_url(match.pk), SCORE, format="json")
+
+    assert response.status_code == 200
+    assert response.json()["started_by_active"] is False
+    assert state(match) == (True, "Mirage", 13, 9)
+
+
 def test_who_came_back_manages_a_match_started_after_the_return(
     table: Table, client_for: ClientFor
 ) -> None:
@@ -1100,6 +1113,55 @@ def test_who_came_back_manages_a_match_started_after_the_return(
     assert response.status_code == 200
     assert response.json()["started_by_active"] is True
     assert state(match) == (True, "Mirage", 13, 9)
+    [listed] = history(client_for(table.bia), table)
+    assert listed["started_by_active"] is True
+
+
+def test_who_came_back_starts_a_match_in_a_new_lobby(table: Table, client_for: ClientFor) -> None:
+    lobbies.close(table.ana, table.lobby.pk)
+    depart_and_return(table, "removed")
+    bia = client_for(table.bia)
+    opened = bia.post(f"/api/communities/{table.community.pk}/lobbies/")
+    assert opened.status_code == 201
+    lobby_id = opened.json()["id"]
+    assert client_for(table.caio).post(f"/api/lobbies/{lobby_id}/join/").status_code == 200
+    assert bia.post(f"/api/lobbies/{lobby_id}/teams/shuffle/").status_code == 200
+
+    response = bia.post(start_url(lobby_id))
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["started_by"] == str(handle(table.community.pk, table.bia))
+    assert body["started_by_active"] is True
+
+
+def test_an_old_membership_in_another_community_does_not_mark_the_history_active(
+    table: Table, make_account: MakeAccount, client_for: ClientFor
+) -> None:
+    match = stored(table)
+    outro = make_account("outro")
+    other = community_of(outro, table.bia, name="Outra")
+    Membership.objects.filter(community=other, account=table.bia).update(
+        joined_at=match.started_at - timedelta(minutes=5)
+    )
+    depart_and_return(table, "removed")
+
+    [listed] = history(client_for(table.ana), table)
+
+    assert listed["started_by_active"] is False
+
+
+def test_the_starter_is_active_when_the_membership_started_in_the_same_instant(
+    table: Table, client_for: ClientFor
+) -> None:
+    match = stored(table)
+    Membership.objects.filter(community=table.community, account=table.bia).update(
+        joined_at=match.started_at
+    )
+
+    [listed] = history(client_for(table.ana), table)
+
+    assert listed["started_by_active"] is True
 
 
 # --- cancelar ---
