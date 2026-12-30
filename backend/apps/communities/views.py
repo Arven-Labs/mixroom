@@ -223,7 +223,7 @@ class RedeemView(PostThrottledView):
                 membership = services.redeem_invite(
                     cast(Account, request.user), serializer.validated_data["invite_code"]
                 )
-                body = CommunitySerializer(membership).data
+            body = CommunitySerializer(membership).data
         except services.InviteNotFound as error:
             raise NotFound from error
         except services.CommunityError as error:
