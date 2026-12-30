@@ -85,7 +85,6 @@ def sweep_expired_match(community_id: uuid.UUID) -> None:
     """
     Match.objects.filter(
         community_id=community_id,
-        ended_at__isnull=True,
         started_at__lte=rules.open_cutoff(timezone.now()),
     ).delete()
 
