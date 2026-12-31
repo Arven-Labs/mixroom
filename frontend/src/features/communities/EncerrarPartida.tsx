@@ -43,7 +43,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
     aoComecar: () =>
       passo === "resultado"
         ? foco.fechar(() => ir("botoes"), "formulario")
-        : foco.fechar(() => ir("botoes")),
+        : ir("botoes"),
     aoRecusarMapa: () => setPasso("formulario"),
   };
 
