@@ -25,7 +25,6 @@ def _with_seats(lobbies: QuerySet[Lobby]) -> QuerySet[Lobby]:
             Membership.objects.filter(
                 community_id=OuterRef("community_id"),
                 account_id=OuterRef("created_by_id"),
-                joined_at__lte=OuterRef("created_at"),
             )
         ),
         seats_data=JSONBAgg(
