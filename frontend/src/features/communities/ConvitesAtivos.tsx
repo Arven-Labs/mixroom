@@ -6,6 +6,7 @@ import {
   type Convite,
   type ResultadoDeRevogacao,
 } from "../../api/communities";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 import { useCarga } from "./useCarga";
 
@@ -157,6 +158,7 @@ function Lista({
 }: Omit<PropsDaSecao, "versao">) {
   const [confirmando, setConfirmando] = useState<string | null>(null);
   const prefixo = useId();
+  const foco = useFocoNaConfirmacao(confirmando);
   const carregar = useCallback(
     (signal: AbortSignal) => carregarConvites(communityId, signal),
     [communityId],
@@ -179,6 +181,7 @@ function Lista({
     <ul className="lista">
       {resultado.convites.map((convite) => {
         const texto = `${prefixo}-${convite.id}`;
+        const idDoGatilho = `${prefixo}-revogar-${convite.id}`;
         return (
           <li key={convite.id} className="lista__item">
             <span id={texto} className="assento__nome">
@@ -189,7 +192,7 @@ function Lista({
             ) : null}
             {confirmando === convite.id ? (
               <div className="acoes">
-                <p className="vazio acoes__frase">
+                <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
                   O código deixa de valer. Quem já entrou continua.
                 </p>
                 <button
@@ -197,7 +200,7 @@ function Lista({
                   type="button"
                   className="botao"
                   disabled={bloqueado || emVoo}
-                  aria-describedby={texto}
+                  aria-describedby={`${foco.idFrase} ${texto}`}
                   onClick={(evento) => {
                     // O 2º clique de um clique duplo em "Revogar" poderia cair aqui. `detail` é 1
                     // num clique e 0 pelo teclado.
@@ -212,7 +215,8 @@ function Lista({
                   key="cancelar"
                   type="button"
                   className="botao"
-                  onClick={() => setConfirmando(null)}
+                  aria-describedby={`${foco.idFrase} ${texto}`}
+                  onClick={() => foco.cancelar(() => setConfirmando(null))}
                 >
                   Cancelar
                 </button>
@@ -220,11 +224,13 @@ function Lista({
             ) : (
               <button
                 key="revogar"
+                id={idDoGatilho}
                 type="button"
                 className="botao"
                 disabled={emVoo || bloqueado}
                 aria-describedby={texto}
                 onClick={() => {
+                  foco.abrir(idDoGatilho);
                   revogacao.limparAviso();
                   setConfirmando(convite.id);
                 }}

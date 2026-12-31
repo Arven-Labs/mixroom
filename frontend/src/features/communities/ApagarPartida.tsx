@@ -1,8 +1,9 @@
 /** Apagar uma partida encerrada do histórico, para a responsável, em dois passos. */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { apagarPartida } from "../../api/matches";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, SESSAO_INATIVA } from "./Avisos";
 import { AVISOS_DA_EXCLUSAO, useExclusao } from "./useExclusao";
 
@@ -45,6 +46,10 @@ export function ApagarPartida({
   aoMudar,
 }: Props) {
   const [confirmando, setConfirmando] = useState(false);
+  const id = useId();
+  const foco = useFocoNaConfirmacao(confirmando ? "apagar" : null);
+  const idDoGatilho = `${id}-apagar`;
+  const descricao = `${foco.idFrase} ${descritoPor}`;
   const { emVoo, aviso, setAviso, semSessao, confirmar } = useExclusao({
     aoEnviar,
     aoMudar,
@@ -58,7 +63,7 @@ export function ApagarPartida({
     <>
       {confirmando ? (
         <div className="acoes">
-          <p className="vazio acoes__frase">
+          <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
             A partida sai do histórico e não dá para desfazer.
           </p>
           <button
@@ -66,7 +71,7 @@ export function ApagarPartida({
             type="button"
             className="botao"
             disabled={desabilitado}
-            aria-describedby={descritoPor}
+            aria-describedby={descricao}
             onClick={(evento) =>
               confirmar(evento.detail, pedir, () => {
                 setConfirmando(false);
@@ -80,7 +85,8 @@ export function ApagarPartida({
             key="cancelar"
             type="button"
             className="botao"
-            onClick={() => setConfirmando(false)}
+            aria-describedby={descricao}
+            onClick={() => foco.cancelar(() => setConfirmando(false))}
           >
             Cancelar
           </button>
@@ -88,11 +94,13 @@ export function ApagarPartida({
       ) : (
         <button
           key="apagar"
+          id={idDoGatilho}
           type="button"
           className="botao"
           disabled={desabilitado}
           aria-describedby={descritoPor}
           onClick={() => {
+            foco.abrir(idDoGatilho);
             setAviso(null);
             setConfirmando(true);
           }}

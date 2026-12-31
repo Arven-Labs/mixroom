@@ -1,11 +1,12 @@
 /** Excluir a comunidade inteira, para a responsável, em dois passos. */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   excluirComunidade,
   type ResultadoDeExclusaoDeComunidade,
 } from "../../api/communities";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 
 type AvisoDeExclusao = Exclude<
@@ -34,6 +35,9 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
   const [aviso, setAviso] = useState<AvisoDeExclusao | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   const pedidoEmVoo = useRef<AbortController | null>(null);
+  const id = useId();
+  const foco = useFocoNaConfirmacao(confirmando ? "exclusao" : null);
+  const idDoGatilho = `${id}-excluir`;
 
   useEffect(() => {
     const aoSair = () => pedidoEmVoo.current?.abort();
@@ -80,12 +84,15 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
     <>
       {confirmando ? (
         <div className="acoes">
-          <p className="vazio acoes__frase">{FRASE}</p>
+          <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
+            {FRASE}
+          </p>
           <button
             key="confirmar"
             type="button"
             className="botao"
             disabled={desabilitado}
+            aria-describedby={foco.idFrase}
             onClick={(evento) => {
               // O 2º clique de um clique duplo em "Excluir comunidade" poderia cair aqui.
               if (evento.detail > 1) return;
@@ -100,7 +107,8 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
             type="button"
             className="botao"
             disabled={desabilitado}
-            onClick={() => setConfirmando(false)}
+            aria-describedby={foco.idFrase}
+            onClick={() => foco.cancelar(() => setConfirmando(false))}
           >
             Cancelar
           </button>
@@ -108,10 +116,12 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
       ) : (
         <button
           key="excluir"
+          id={idDoGatilho}
           type="button"
           className="botao"
           disabled={desabilitado}
           onClick={() => {
+            foco.abrir(idDoGatilho);
             setAviso(null);
             setConfirmando(true);
           }}

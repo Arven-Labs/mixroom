@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 
 import type { Membro } from "../../api/communities";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso } from "./Avisos";
 import { AVISOS_DA_MODERACAO, type useModeracao } from "./moderacao";
 import { quandoComSegundos } from "./Partidas";
@@ -34,6 +35,9 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
     null,
   );
   const prefixo = useId();
+  const foco = useFocoNaConfirmacao(
+    confirmando === null ? null : `${confirmando.acao}-${confirmando.id}`,
+  );
   const { aviso, emVoo, agir, conferir, limparAviso } = moderacao;
   const desabilitado = emVoo || bloqueado;
 
@@ -53,7 +57,10 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
           const entrada = `${prefixo}-entrada-${membro.member_id}`;
           const descricao = `${nome} ${entrada}`;
           const pedida = confirmando?.id === membro.member_id ? confirmando.acao : null;
+          const idDoGatilho = (acao: "remover" | "banir") =>
+            `${prefixo}-${acao}-${membro.member_id}`;
           const abrir = (acao: "remover" | "banir") => {
+            foco.abrir(idDoGatilho(acao));
             limparAviso();
             setConfirmando({ id: membro.member_id, acao });
           };
@@ -69,13 +76,15 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
               </span>
               {!souDona || membro.member_id === meuId ? null : pedida !== null ? (
                 <div className="acoes">
-                  <p className="vazio acoes__frase">{CONFIRMACOES[pedida].frase}</p>
+                  <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
+                    {CONFIRMACOES[pedida].frase}
+                  </p>
                   <button
                     key="confirmar"
                     type="button"
                     className="botao"
                     disabled={desabilitado}
-                    aria-describedby={descricao}
+                    aria-describedby={`${foco.idFrase} ${descricao}`}
                     onClick={(evento) => {
                       // O 2º clique de um clique duplo poderia cair aqui. `detail` é 1 num clique
                       // e 0 pelo teclado.
@@ -90,7 +99,8 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                     key="cancelar"
                     type="button"
                     className="botao"
-                    onClick={() => setConfirmando(null)}
+                    aria-describedby={`${foco.idFrase} ${descricao}`}
+                    onClick={() => foco.cancelar(() => setConfirmando(null))}
                   >
                     Cancelar
                   </button>
@@ -99,6 +109,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                 <div className="acoes">
                   <button
                     key="remover"
+                    id={idDoGatilho("remover")}
                     type="button"
                     className="botao"
                     disabled={desabilitado}
@@ -109,6 +120,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                   </button>
                   <button
                     key="banir"
+                    id={idDoGatilho("banir")}
                     type="button"
                     className="botao"
                     disabled={desabilitado}
