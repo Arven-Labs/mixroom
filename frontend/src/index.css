@@ -316,6 +316,11 @@ h2 {
   margin-bottom: 1rem;
 }
 
+/* A escolha da troca fica depois do quadro; respiro antes do painel. */
+.quadro + .acoes {
+  margin-top: 1rem;
+}
+
 .acoes .botao,
 .lista__item > .botao {
   margin-top: 0;
