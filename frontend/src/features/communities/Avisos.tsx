@@ -37,7 +37,12 @@ export function Aviso({
         {texto}
       </p>
       {aoTentarDeNovo !== undefined ? (
-        <button type="button" className="botao" disabled={bloqueado} onClick={aoTentarDeNovo}>
+        <button
+          type="button"
+          className="botao"
+          disabled={bloqueado}
+          onClick={() => aoTentarDeNovo()}
+        >
           {rotulo}
         </button>
       ) : null}
