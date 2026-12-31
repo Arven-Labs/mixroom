@@ -133,7 +133,7 @@ export function RenomearComunidade({
           disabled={bloqueadoNoEnvio}
           onClick={() => {
             setAviso(null);
-            foco.cancelar(() => setAberto(false));
+            setAberto(false);
           }}
         >
           Cancelar
