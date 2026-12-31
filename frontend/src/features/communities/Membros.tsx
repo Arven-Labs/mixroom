@@ -81,7 +81,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                     type="button"
                     className="botao"
                     disabled={desabilitado}
-                    aria-describedby={`${foco.idFrase} ${descricao}`}
+                    aria-describedby={descricao}
                     onClick={(evento) => {
                       // O 2º clique de um clique duplo poderia cair aqui. `detail` é 1 num clique
                       // e 0 pelo teclado.
