@@ -247,9 +247,6 @@ function Acoes({
         return (
           <button
             key={nome}
-            {...(time === 1 || time === 2
-              ? { id: foco.idDoGatilho(chaveDaEscolha(assento.member_id, time)) }
-              : {})}
             type="button"
             className="botao"
             aria-label={`Mover Jogador ${assento.numero} para ${nome}`}
