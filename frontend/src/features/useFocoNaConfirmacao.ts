@@ -34,9 +34,6 @@ export function useFocoNaConfirmacao(chave: string | null) {
       alvo?.focus();
       // Gatilho desabilitado (outra escrita em voo, conexão caída) não aceita foco: fica no
       // bloco de ações que o continha, de onde o Tab seguinte segue no lugar certo.
-      if (alvo !== null && document.activeElement !== alvo) {
-        alvo.parentElement?.focus();
-      }
     }
   }, [chave, idFrase]);
 
