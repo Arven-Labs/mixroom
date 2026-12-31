@@ -78,7 +78,7 @@ export function CriarComunidade({
     }
   };
 
-  if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
+  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
   return (
     <form className="formulario" onSubmit={(evento) => void criar(evento)}>
