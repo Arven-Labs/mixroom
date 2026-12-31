@@ -150,7 +150,7 @@ export function ConvitesAtivos({ versao, ...props }: PropsDaSecao) {
         Convites ativos
       </h2>
       <Lista key={versao} {...props} />
-      {aviso !== null ? <Aviso texto={AVISOS[aviso]} focar /> : null}
+      {aviso !== null ? <Aviso texto={AVISOS[aviso]} /> : null}
     </section>
   );
 }
