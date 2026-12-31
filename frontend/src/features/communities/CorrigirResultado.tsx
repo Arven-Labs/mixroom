@@ -37,7 +37,7 @@ export function CorrigirResultado({
     aoEnviar,
     aoMudar,
   });
-  const foco = useFocoNaConfirmacao(passo === "botao" ? null : passo);
+  const foco = useFocoNaConfirmacao(null);
   const descricao = `${foco.idFrase} ${descritoPor}`;
 
   const placar = lerPlacar(digitado.time1, digitado.time2, digitado.mapa);
