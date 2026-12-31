@@ -25,7 +25,7 @@ export function useFocoNaConfirmacao(chave: string | null) {
   useEffect(() => {
     const antes = anterior.current;
     anterior.current = chave;
-    if (chave !== null && chave !== antes) {
+    if (chave !== null && antes === null) {
       voltar.current = false;
       document.getElementById(idFrase)?.focus();
     } else if (chave === null && antes !== null && voltar.current) {
