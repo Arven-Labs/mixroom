@@ -376,6 +376,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     const aoMostrar = (evento: PageTransitionEvent) => {
       if (!evento.persisted) return;
       descartar();
+      focoPendente.current = null;
       setTentativa((atual) => atual + 1);
     };
     window.addEventListener("pagehide", aoSair);
