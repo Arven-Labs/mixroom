@@ -326,6 +326,9 @@ h2 {
 }
 
 .acoes--gatilho {
+  /* Inline-level como o `.botao` que substitui: a margem não colapsa com o bloco anterior
+     (o `.cabecalho`, por exemplo) e o gatilho mantém o mesmo espaço acima. */
+  display: inline-flex;
   margin-top: 0.75rem;
   margin-bottom: 0;
 }
