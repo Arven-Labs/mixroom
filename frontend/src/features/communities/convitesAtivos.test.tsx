@@ -559,6 +559,21 @@ describe("convites ativos: revogar", () => {
     expect(within(linha(LINHA_B)).getByRole("button", { name: REVOGAR })).toHaveFocus();
   });
 
+  it("abrir a confirmação de outra linha leva o foco para a frase nova e Cancelar volta à linha certa", async () => {
+    await abrir();
+    await abrirConfirmacao(LINHA_A);
+    expect(screen.getByText(FRASE)).toHaveFocus();
+
+    await abrirConfirmacao(LINHA_B);
+
+    expect(screen.getByText(FRASE)).toHaveFocus();
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(`${FRASE} ${LINHA_B}`);
+
+    await clicar(CANCELAR);
+
+    expect(within(linha(LINHA_B)).getByRole("button", { name: REVOGAR })).toHaveFocus();
+  });
+
   it("o 204 limpa o aviso do limite", async () => {
     await abrir({
       geracoes: [responde(409, { code: "invite_limit_reached" })],

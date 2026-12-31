@@ -317,6 +317,29 @@ describe("os dois passos", () => {
     expect(tela.vezes(DESBANIR)).toBe(0);
   });
 
+  it("no desbanir, trocar de linha e Cancelar volta o foco ao botão da linha certa", async () => {
+    const OUTRO_BANIDO = "eeeeeeee-5555-4555-8555-555555555555";
+    await abrir({
+      banidos: [
+        responde(200, [
+          { member_id: BANIDO, banned_at: "2026-12-03T12:00:00Z" },
+          { member_id: OUTRO_BANIDO, banned_at: "2026-12-03T12:00:10Z" },
+        ]),
+      ],
+    });
+
+    await clicarEm(screen.getAllByRole("button", { name: "Desbanir" })[0] as HTMLElement);
+    expect(screen.getByText(FRASE_DESBANIR)).toHaveFocus();
+
+    await clicarEm(screen.getByRole("button", { name: "Desbanir" }));
+
+    expect(screen.getByText(FRASE_DESBANIR)).toHaveFocus();
+
+    await clicar("Cancelar");
+
+    expect(screen.getAllByRole("button", { name: "Desbanir" })[1]).toHaveFocus();
+  });
+
   it.each([
     ["remover", REMOVER_2, () => noMembro2("Remover"), "Confirmar remoção"],
     [

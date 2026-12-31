@@ -364,6 +364,18 @@ describe("sair da comunidade: com o lobby abrindo", () => {
     expect(tela.posts()).toHaveLength(0);
   });
 
+  it("Cancelar com o gatilho bloqueado fica no bloco de ações", async () => {
+    await abrir({ abrir: preso, saidas: [saiu] });
+    await clicar(SAIR);
+    await clicar(ABRIR);
+    expect(botao(CONFIRMAR)).toBeDisabled();
+
+    await clicar(CANCELAR);
+
+    expect(botao(SAIR)).toBeDisabled();
+    expect(botao(SAIR).parentElement).toHaveFocus();
+  });
+
   const criado = responde(201, lobby({ id: UUID_LOBBY_COM_LETRAS }));
 
   it("com o lobby criado, a saída segue apagada enquanto a página dele carrega", async () => {

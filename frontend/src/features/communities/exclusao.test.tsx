@@ -286,6 +286,19 @@ describe("dois passos", () => {
     expect(tela.vezes(`GET ${URL_CSRF}`)).toBe(0);
   });
 
+  it("Apagar partida em duas linhas: Cancelar devolve o foco ao botão da linha certa", async () => {
+    await abrir({
+      partidas: [
+        lista([partida(ID_NOVA), partida(ID_VELHA, { started_at: "2027-01-02T02:30:00Z" })]),
+      ],
+    });
+
+    await apertar(botoes(APAGAR)[1] as HTMLElement);
+    await clicar(CANCELAR);
+
+    expect(botoes(APAGAR)[1]).toHaveFocus();
+  });
+
   it("Confirmar exclusão manda DELETE da partida certa, com o token, e recarrega no 204", async () => {
     const tela = await abrir({
       partidas: [

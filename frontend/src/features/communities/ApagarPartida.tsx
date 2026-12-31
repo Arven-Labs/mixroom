@@ -1,6 +1,6 @@
 /** Apagar uma partida encerrada do histórico, para a responsável, em dois passos. */
 
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { apagarPartida } from "../../api/matches";
 import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
@@ -46,9 +46,7 @@ export function ApagarPartida({
   aoMudar,
 }: Props) {
   const [confirmando, setConfirmando] = useState(false);
-  const id = useId();
   const foco = useFocoNaConfirmacao(confirmando ? "apagar" : null);
-  const idDoGatilho = `${id}-apagar`;
   const descricao = `${foco.idFrase} ${descritoPor}`;
   const { emVoo, aviso, setAviso, semSessao, confirmar } = useExclusao({
     aoEnviar,
@@ -94,13 +92,12 @@ export function ApagarPartida({
       ) : (
         <button
           key="apagar"
-          id={idDoGatilho}
+          id={foco.idDoGatilho("apagar")}
           type="button"
           className="botao"
           disabled={desabilitado}
           aria-describedby={descritoPor}
           onClick={() => {
-            foco.abrir(idDoGatilho);
             setAviso(null);
             setConfirmando(true);
           }}

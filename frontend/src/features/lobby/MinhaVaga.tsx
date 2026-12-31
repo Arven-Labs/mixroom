@@ -3,7 +3,7 @@
  * mostrado é sempre o do snapshot, nunca o da resposta.
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { carregarMeuMembro } from "../../api/communities";
 import {
@@ -142,7 +142,6 @@ function Acoes({
   const [emVoo, setEmVoo] = useState(false);
   const [confirmando, setConfirmando] = useState<"iniciar" | "encerrar" | null>(null);
   const [troca, setTroca] = useState<TrocaEmCurso | null>(null);
-  const prefixo = useId();
   const foco = useFocoNaConfirmacao(confirmando);
   const [semSessao, setSemSessao] = useState(false);
   // O pedido de um clique que falhou.
@@ -204,7 +203,6 @@ function Acoes({
 
   const abrirConfirmacao = (qual: "iniciar" | "encerrar") => {
     limparAvisos();
-    foco.abrir(`${prefixo}-${qual}`);
     setConfirmando(qual);
     setTroca(null);
   };
@@ -362,7 +360,7 @@ function Acoes({
             <>
               <button
                 key="iniciar"
-                id={`${prefixo}-iniciar`}
+                id={foco.idDoGatilho("iniciar")}
                 type="button"
                 className="botao"
                 disabled={desabilitado || faltaTime(lobby)}
@@ -410,7 +408,7 @@ function Acoes({
           ) : (
             <button
               key="encerrar"
-              id={`${prefixo}-encerrar`}
+              id={foco.idDoGatilho("encerrar")}
               type="button"
               className="botao"
               // Com a confirmação de início aberta, "Confirmar encerramento" nasceria no

@@ -2,17 +2,21 @@
 
 import { useEffect, useId, useRef } from "react";
 
+/** O `id` do gatilho da confirmação `chave`; os botões da tela usam o mesmo. */
+function idDoGatilho(idFrase: string, chave: string): string {
+  return `${idFrase}-gatilho-${chave}`;
+}
+
 /**
  * Ao abrir (`chave` deixa de ser nula), o foco vai para a frase da confirmação, que diz o que
  * será feito e precisa ter `id={idFrase}` e `tabIndex={-1}`. Ao cancelar, `cancelar` devolve o
- * foco ao botão que abriu, guardado em `abrir` pelo `id`.
+ * foco ao botão que abriu, cujo `id` sai de `idDoGatilho(chave)` (a chave anterior).
  *
  * O foco não vai para um botão: um Enter repetido (tecla presa ou toque duplo) cancelaria ou
  * confirmaria sem querer; na frase ele não aciona nada, e o Tab seguinte chega ao "Confirmar".
  */
 export function useFocoNaConfirmacao(chave: string | null) {
   const idFrase = useId();
-  const gatilho = useRef<string | null>(null);
   const anterior = useRef<string | null>(chave);
   const voltar = useRef(false);
 
@@ -20,18 +24,27 @@ export function useFocoNaConfirmacao(chave: string | null) {
     const antes = anterior.current;
     anterior.current = chave;
     if (chave !== null && chave !== antes) {
+      voltar.current = false;
       document.getElementById(idFrase)?.focus();
     } else if (chave === null && antes !== null && voltar.current) {
       voltar.current = false;
-      if (gatilho.current !== null) document.getElementById(gatilho.current)?.focus();
+      const alvo = document.getElementById(idDoGatilho(idFrase, antes));
+      alvo?.focus();
+      // Gatilho desabilitado (outra escrita em voo, conexão caída) não aceita foco: fica no
+      // bloco de ações que o continha, de onde o Tab seguinte segue no lugar certo.
+      if (alvo !== null && document.activeElement !== alvo) {
+        const bloco = alvo.parentElement;
+        if (bloco !== null) {
+          bloco.tabIndex = -1;
+          bloco.focus();
+        }
+      }
     }
   }, [chave, idFrase]);
 
   return {
     idFrase,
-    abrir(idDoGatilho: string) {
-      gatilho.current = idDoGatilho;
-    },
+    idDoGatilho: (chave: string) => idDoGatilho(idFrase, chave),
     cancelar(fechar: () => void) {
       voltar.current = true;
       fechar();

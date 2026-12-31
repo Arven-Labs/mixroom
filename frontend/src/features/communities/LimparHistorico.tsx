@@ -1,6 +1,6 @@
 /** Limpar o histórico encerrado da comunidade, para a responsável, em dois passos. */
 
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { limparHistorico } from "../../api/matches";
 import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
@@ -22,9 +22,7 @@ export function LimparHistorico({
   aoMudar,
 }: Props) {
   const [confirmando, setConfirmando] = useState(false);
-  const id = useId();
   const foco = useFocoNaConfirmacao(confirmando ? "limpeza" : null);
-  const idDoGatilho = `${id}-limpar`;
   const { emVoo, aviso, setAviso, semSessao, confirmar } = useExclusao({
     aoEnviar,
     aoMudar,
@@ -70,12 +68,11 @@ export function LimparHistorico({
       ) : (
         <button
           key="limpar"
-          id={idDoGatilho}
+          id={foco.idDoGatilho("limpeza")}
           type="button"
           className="botao"
           disabled={desabilitado}
           onClick={() => {
-            foco.abrir(idDoGatilho);
             setAviso(null);
             setConfirmando(true);
           }}

@@ -67,7 +67,6 @@ function Lista({
     <ul className="lista">
       {resultado.banidos.map((banido) => {
         const texto = `${prefixo}-${banido.member_id}`;
-        const idDoGatilho = `${prefixo}-desbanir-${banido.member_id}`;
         return (
           <li key={banido.member_id} className="lista__item">
             <span id={texto} className="assento__nome">
@@ -106,13 +105,12 @@ function Lista({
             ) : (
               <button
                 key="desbanir"
-                id={idDoGatilho}
+                id={foco.idDoGatilho(banido.member_id)}
                 type="button"
                 className="botao"
                 disabled={desabilitado}
                 aria-describedby={texto}
                 onClick={() => {
-                  foco.abrir(idDoGatilho);
                   limparAviso();
                   setConfirmando(banido.member_id);
                 }}

@@ -267,6 +267,11 @@ describe("confirmar o início", () => {
 
     expect(botao(CONFIRMAR)).toBeDisabled();
     expect(botao(CANCELAR)).toBeEnabled();
+
+    await clicar(CANCELAR);
+
+    expect(botao(INICIAR)).toBeDisabled();
+    expect(botao(INICIAR).parentElement).toHaveFocus();
   });
 
   // "Confirmar encerramento" nasceria no lugar do botão tocado: um 2º toque apagaria o lobby.

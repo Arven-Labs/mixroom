@@ -1,6 +1,6 @@
 /** Excluir a comunidade inteira, para a responsável, em dois passos. */
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   excluirComunidade,
@@ -35,9 +35,7 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
   const [aviso, setAviso] = useState<AvisoDeExclusao | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   const pedidoEmVoo = useRef<AbortController | null>(null);
-  const id = useId();
   const foco = useFocoNaConfirmacao(confirmando ? "exclusao" : null);
-  const idDoGatilho = `${id}-excluir`;
 
   useEffect(() => {
     const aoSair = () => pedidoEmVoo.current?.abort();
@@ -116,12 +114,11 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
       ) : (
         <button
           key="excluir"
-          id={idDoGatilho}
+          id={foco.idDoGatilho("exclusao")}
           type="button"
           className="botao"
           disabled={desabilitado}
           onClick={() => {
-            foco.abrir(idDoGatilho);
             setAviso(null);
             setConfirmando(true);
           }}

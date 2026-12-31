@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { sairDaComunidade, type ResultadoDeSaida } from "../../api/communities";
 import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
@@ -83,9 +83,7 @@ export function SairDaComunidade({
   bloqueado: boolean;
 }) {
   const [confirmando, setConfirmando] = useState(false);
-  const id = useId();
   const foco = useFocoNaConfirmacao(confirmando ? "saida" : null);
-  const idDoGatilho = `${id}-sair`;
 
   return (
     <>
@@ -124,12 +122,11 @@ export function SairDaComunidade({
         ) : (
           <button
             key="sair"
-            id={idDoGatilho}
+            id={foco.idDoGatilho("saida")}
             type="button"
             className="botao"
             disabled={emVoo || bloqueado}
             onClick={() => {
-              foco.abrir(idDoGatilho);
               limparAviso();
               setConfirmando(true);
             }}

@@ -57,10 +57,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
           const entrada = `${prefixo}-entrada-${membro.member_id}`;
           const descricao = `${nome} ${entrada}`;
           const pedida = confirmando?.id === membro.member_id ? confirmando.acao : null;
-          const idDoGatilho = (acao: "remover" | "banir") =>
-            `${prefixo}-${acao}-${membro.member_id}`;
           const abrir = (acao: "remover" | "banir") => {
-            foco.abrir(idDoGatilho(acao));
             limparAviso();
             setConfirmando({ id: membro.member_id, acao });
           };
@@ -109,7 +106,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                 <div className="acoes">
                   <button
                     key="remover"
-                    id={idDoGatilho("remover")}
+                    id={foco.idDoGatilho(`remover-${membro.member_id}`)}
                     type="button"
                     className="botao"
                     disabled={desabilitado}
@@ -120,7 +117,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                   </button>
                   <button
                     key="banir"
-                    id={idDoGatilho("banir")}
+                    id={foco.idDoGatilho(`banir-${membro.member_id}`)}
                     type="button"
                     className="botao"
                     disabled={desabilitado}

@@ -181,7 +181,6 @@ function Lista({
     <ul className="lista">
       {resultado.convites.map((convite) => {
         const texto = `${prefixo}-${convite.id}`;
-        const idDoGatilho = `${prefixo}-revogar-${convite.id}`;
         return (
           <li key={convite.id} className="lista__item">
             <span id={texto} className="assento__nome">
@@ -224,13 +223,12 @@ function Lista({
             ) : (
               <button
                 key="revogar"
-                id={idDoGatilho}
+                id={foco.idDoGatilho(convite.id)}
                 type="button"
                 className="botao"
                 disabled={emVoo || bloqueado}
                 aria-describedby={texto}
                 onClick={() => {
-                  foco.abrir(idDoGatilho);
                   revogacao.limparAviso();
                   setConfirmando(convite.id);
                 }}
