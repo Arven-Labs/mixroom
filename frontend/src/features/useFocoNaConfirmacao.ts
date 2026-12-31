@@ -56,10 +56,10 @@ export function useFocoNaConfirmacao(chave: string | null) {
   return {
     idFrase,
     idDoGatilho: (chave: string) => idDoGatilho(idFrase, chave),
-    fechar(fechar: () => void, chaveDoGatilho?: string) {
+    fechar(aoFechar: () => void, chaveDoGatilho?: string) {
       voltar.current = true;
       alvoDoFechamento.current = chaveDoGatilho ?? null;
-      fechar();
+      aoFechar();
     },
   };
 }

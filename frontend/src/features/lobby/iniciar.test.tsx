@@ -265,6 +265,16 @@ describe("confirmar o início", () => {
     expect(semBotao(CONFIRMAR)).not.toBeInTheDocument();
   });
 
+  it("fechar por snapshot a confirmação de início devolve o foco ao bloco de ações", async () => {
+    const tela = await abrir();
+    await clicar(INICIAR);
+
+    await tela.enviar(SEM_O_TIME_2);
+
+    expect(botao(INICIAR)).toBeDisabled();
+    expect(botao(INICIAR).parentElement).toHaveFocus();
+  });
+
   it("sem conexão, o botão de iniciar fica apagado", async () => {
     const tela = await abrir();
 

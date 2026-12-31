@@ -414,16 +414,21 @@ describe("dois passos", () => {
     },
   );
 
-  it("a falha depois de Confirmar limpeza deixa o foco no bloco de ações", async () => {
-    await abrir({ escritas: escritasPara(ACAO_LIMPAR, responde(500, { code: "internal_error" })) });
+  it.each<Acao>(ACOES)(
+    "$nome: a falha depois de Confirmar deixa o foco no bloco de ações",
+    async (acao) => {
+      await abrir({ escritas: escritasPara(acao, responde(500, { code: "internal_error" })) });
+      if (acao === ACAO_APAGAR) await apertar(botoes(APAGAR)[0] as HTMLElement);
+      else await clicar(LIMPAR);
 
-    await clicar(LIMPAR);
-    await clicar(CONFIRMAR_LIMPEZA);
+      await clicar(acao.confirmar);
 
-    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
-    expect(botao(LIMPAR)).toBeEnabled();
-    expect(botao(LIMPAR).parentElement).toHaveFocus();
-  });
+      expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+      const gatilho = acao === ACAO_APAGAR ? (botoes(APAGAR)[0] as HTMLElement) : botao(LIMPAR);
+      expect(gatilho).toBeEnabled();
+      expect(gatilho.parentElement).toHaveFocus();
+    },
+  );
 });
 
 describe("respostas", () => {
