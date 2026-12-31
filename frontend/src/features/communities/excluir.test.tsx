@@ -192,6 +192,27 @@ describe("excluir comunidade: a confirmação", () => {
     expect(botao(EXCLUIR)).toHaveFocus();
   });
 
+  it("Confirmar exclusão devolve o foco ao bloco de ações enquanto envia", async () => {
+    await abrir({ excluir: [preso] });
+
+    await clicar(EXCLUIR);
+    await clicar(CONFIRMAR);
+
+    expect(botao(EXCLUIR)).toBeDisabled();
+    expect(botao(EXCLUIR).parentElement).toHaveFocus();
+  });
+
+  it("a falha depois de Confirmar exclusão deixa o foco no bloco de ações", async () => {
+    await abrir({ excluir: [responde(500, { code: "internal_error" })] });
+
+    await clicar(EXCLUIR);
+    await clicar(CONFIRMAR);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(EXCLUIR)).toBeEnabled();
+    expect(botao(EXCLUIR).parentElement).toHaveFocus();
+  });
+
   it("o 2º clique de um clique duplo em 'Confirmar exclusão' não envia", async () => {
     const tela = await abrir();
     await clicar(EXCLUIR);

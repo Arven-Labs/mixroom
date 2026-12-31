@@ -357,6 +357,38 @@ describe("os dois passos", () => {
     expect(tela.vezes(pedido)).toBe(1);
   });
 
+  it.each<[string, () => HTMLElement, string, string]>([
+    ["remover", () => noMembro2("Remover"), "Confirmar remoção", REMOVER_2],
+    ["banir", () => noMembro2("Banir"), "Confirmar banimento", BANIR_2],
+    [
+      "desbanir",
+      () => screen.getByRole("button", { name: "Desbanir" }),
+      "Confirmar desbanimento",
+      DESBANIR,
+    ],
+  ])(
+    "%s: Confirmar devolve o foco ao bloco de ações enquanto envia",
+    async (_nome, gatilho, confirma, pedido) => {
+      await abrir({ escritas: { [pedido]: preso } });
+
+      await clicarEm(gatilho());
+      await clicar(confirma);
+
+      expect(gatilho()).toBeDisabled();
+      expect(gatilho().parentElement).toHaveFocus();
+    },
+  );
+
+  it("a falha depois de Confirmar remoção deixa o foco no bloco de ações", async () => {
+    await abrir({ escritas: { [REMOVER_2]: responde(500, { code: "internal_error" }) } });
+
+    await remover2();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(noMembro2("Remover")).toBeEnabled();
+    expect(noMembro2("Remover").parentElement).toHaveFocus();
+  });
+
   it.each([
     ["nos membros", remover2, REMOVER_2, () => noMembro2("Banir")],
     ["nos banidos", desbanir, DESBANIR, () => screen.getByRole("button", { name: "Desbanir" })],

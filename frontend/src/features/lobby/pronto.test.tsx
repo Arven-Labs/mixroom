@@ -1027,6 +1027,27 @@ describe("encerrar o lobby", () => {
     expect(tela.chamadas(URL_ENCERRAR)).toHaveLength(0);
   });
 
+  it("Confirmar encerramento devolve o foco ao bloco de ações enquanto envia", async () => {
+    await abrirComoQuemAbriu({ encerrar: [preso] });
+    await clicar(ENCERRAR);
+
+    await clicar(CONFIRMAR);
+
+    expect(botao(ENCERRAR)).toBeDisabled();
+    expect(botao(ENCERRAR).parentElement).toHaveFocus();
+  });
+
+  it("a falha depois de Confirmar encerramento deixa o foco no bloco de ações", async () => {
+    await abrirComoQuemAbriu({ encerrar: [responde(500, { code: "internal_error" })] });
+    await clicar(ENCERRAR);
+
+    await clicar(CONFIRMAR);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(ENCERRAR)).toBeEnabled();
+    expect(botao(ENCERRAR).parentElement).toHaveFocus();
+  });
+
   it("confirmar pede o token e manda o POST sem corpo; só o snapshot muda a tela", async () => {
     const tela = await abrirComoQuemAbriu();
 

@@ -86,8 +86,10 @@ function Lista({
                   onClick={(evento) => {
                     // O 2º clique de um clique duplo em "Desbanir" poderia cair aqui.
                     if (evento.detail > 1) return;
-                    setConfirmando(null);
-                    void agir("desbanir", banido.member_id);
+                    foco.fechar(() => {
+                      setConfirmando(null);
+                      void agir("desbanir", banido.member_id);
+                    });
                   }}
                 >
                   Confirmar desbanimento
@@ -97,7 +99,7 @@ function Lista({
                   type="button"
                   className="botao"
                   aria-describedby={`${foco.idFrase} ${texto}`}
-                  onClick={() => foco.cancelar(() => setConfirmando(null))}
+                  onClick={() => foco.fechar(() => setConfirmando(null))}
                 >
                   Cancelar
                 </button>

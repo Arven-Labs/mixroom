@@ -398,6 +398,37 @@ describe("dois passos", () => {
     expect(tela.vezes(`GET ${URL_CSRF}`)).toBe(0);
     expect(screen.getByText(FRASE_LIMPAR)).toBeInTheDocument();
   });
+
+  it.each<Acao>(ACOES)(
+    "$nome: Confirmar devolve o foco ao bloco de ações enquanto envia",
+    async (acao) => {
+      await abrir({ escritas: escritasPara(acao, preso) });
+      if (acao === ACAO_APAGAR) await apertar(botoes(APAGAR)[0] as HTMLElement);
+      else await clicar(LIMPAR);
+
+      await clicar(acao.confirmar);
+
+      const gatilho = acao === ACAO_APAGAR ? (botoes(APAGAR)[0] as HTMLElement) : botao(LIMPAR);
+      expect(gatilho).toBeDisabled();
+      expect(gatilho.parentElement).toHaveFocus();
+    },
+  );
+
+  it.each<Acao>(ACOES)(
+    "$nome: a falha depois de Confirmar deixa o foco no bloco de ações",
+    async (acao) => {
+      await abrir({ escritas: escritasPara(acao, responde(500, { code: "internal_error" })) });
+      if (acao === ACAO_APAGAR) await apertar(botoes(APAGAR)[0] as HTMLElement);
+      else await clicar(LIMPAR);
+
+      await clicar(acao.confirmar);
+
+      expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+      const gatilho = acao === ACAO_APAGAR ? (botoes(APAGAR)[0] as HTMLElement) : botao(LIMPAR);
+      expect(gatilho).toBeEnabled();
+      expect(gatilho.parentElement).toHaveFocus();
+    },
+  );
 });
 
 describe("respostas", () => {

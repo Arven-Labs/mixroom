@@ -195,6 +195,27 @@ describe("confirmar o início", () => {
     expect(botao(ENCERRAR)).toHaveFocus();
   });
 
+  it("Confirmar início devolve o foco ao bloco de ações enquanto envia", async () => {
+    await abrir({ iniciar: [preso] });
+
+    await clicar(INICIAR);
+    await clicar(CONFIRMAR);
+
+    expect(botao(INICIAR)).toBeDisabled();
+    expect(botao(INICIAR).parentElement).toHaveFocus();
+  });
+
+  it("a falha depois de Confirmar início deixa o foco no bloco de ações", async () => {
+    await abrir({ iniciar: [responde(500, { code: "internal_error" })] });
+
+    await clicar(INICIAR);
+    await clicar(CONFIRMAR);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(INICIAR)).toBeEnabled();
+    expect(botao(INICIAR).parentElement).toHaveFocus();
+  });
+
   it("confirmar manda um POST com o token e, criada a partida, vai para a comunidade", async () => {
     const tela = await abrir();
 
@@ -242,6 +263,16 @@ describe("confirmar o início", () => {
 
     expect(botao(INICIAR)).toBeEnabled();
     expect(semBotao(CONFIRMAR)).not.toBeInTheDocument();
+  });
+
+  it("fechar por snapshot a confirmação de início devolve o foco ao bloco de ações", async () => {
+    const tela = await abrir();
+    await clicar(INICIAR);
+
+    await tela.enviar(SEM_O_TIME_2);
+
+    expect(botao(INICIAR)).toBeDisabled();
+    expect(botao(INICIAR).parentElement).toHaveFocus();
   });
 
   it("sem conexão, o botão de iniciar fica apagado", async () => {

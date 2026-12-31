@@ -168,10 +168,10 @@ function Acoes({
     setSemConfirmacao(null);
   }
   // Um time esvaziou com a confirmação aberta: ela fecha e não volta sozinha.
-  if (confirmando === "iniciar" && faltaTime(lobby)) setConfirmando(null);
+  if (confirmando === "iniciar" && faltaTime(lobby)) foco.fechar(() => setConfirmando(null));
   // A escolha da troca perdeu o sentido: fecha e devolve o foco ao gatilho, se ainda existir.
   const escolha = troca === null ? null : escolhaDeTroca(lobby, troca);
-  if (troca !== null && escolha === null) foco.cancelar(() => setTroca(null));
+  if (troca !== null && escolha === null) foco.fechar(() => setTroca(null));
 
   const limparAvisos = () => {
     setSemConfirmacao(null);
@@ -350,7 +350,7 @@ function Acoes({
                 onClick={(evento) => {
                   // O 2º clique de um clique duplo em "Iniciar partida" poderia cair aqui.
                   if (evento.detail > 1) return;
-                  void agir("iniciar", (sinal) => iniciarPartida(lobbyId, sinal));
+                  foco.fechar(() => void agir("iniciar", (sinal) => iniciarPartida(lobbyId, sinal)));
                 }}
               >
                 Confirmar início
@@ -360,7 +360,7 @@ function Acoes({
                 type="button"
                 className="botao"
                 aria-describedby={foco.idFrase}
-                onClick={() => foco.cancelar(() => setConfirmando(null))}
+                onClick={() => foco.fechar(() => setConfirmando(null))}
               >
                 Cancelar
               </button>
@@ -399,7 +399,7 @@ function Acoes({
                   // "Confirmar" cobre a borda de baixo do "Encerrar lobby": o 2º clique de um
                   // clique duplo cairia aqui. `detail` é 1 num clique e 0 pelo teclado.
                   if (evento.detail > 1) return;
-                  void agir("encerrar", (sinal) => encerrarLobby(lobbyId, sinal));
+                  foco.fechar(() => void agir("encerrar", (sinal) => encerrarLobby(lobbyId, sinal)));
                 }}
               >
                 Confirmar encerramento
@@ -409,7 +409,7 @@ function Acoes({
                 type="button"
                 className="botao"
                 aria-describedby={foco.idFrase}
-                onClick={() => foco.cancelar(() => setConfirmando(null))}
+                onClick={() => foco.fechar(() => setConfirmando(null))}
               >
                 Cancelar
               </button>
@@ -457,16 +457,18 @@ function Acoes({
               onClick={(evento) => {
                 if (evento.detail > 1) return;
                 const { troca: aberta, escolha: atual } = pedidoDeTroca;
-                void agir(
-                  {
-                    trocar: {
-                      mover: aberta.mover,
-                      alvo: candidato.member_id,
-                      de: atual.de,
-                      para: aberta.destino,
+                foco.fechar(() =>
+                  void agir(
+                    {
+                      trocar: {
+                        mover: aberta.mover,
+                        alvo: candidato.member_id,
+                        de: atual.de,
+                        para: aberta.destino,
+                      },
                     },
-                  },
-                  (sinal) => trocarJogadores(lobbyId, aberta.mover, candidato.member_id, sinal),
+                    (sinal) => trocarJogadores(lobbyId, aberta.mover, candidato.member_id, sinal),
+                  ),
                 );
               }}
             >
@@ -477,7 +479,7 @@ function Acoes({
             key="cancelar"
             type="button"
             className="botao"
-            onClick={() => foco.cancelar(() => setTroca(null))}
+            onClick={() => foco.fechar(() => setTroca(null))}
           >
             Cancelar
           </button>

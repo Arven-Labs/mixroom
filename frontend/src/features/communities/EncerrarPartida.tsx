@@ -39,7 +39,13 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
   };
 
   // Em voo, os dois botões ficam à vista, apagados.
-  const passos = { aoComecar: () => ir("botoes"), aoRecusarMapa: () => setPasso("formulario") };
+  const passos = {
+    aoComecar: () =>
+      passo === "resultado"
+        ? foco.fechar(() => ir("botoes"), "formulario")
+        : foco.fechar(() => ir("botoes")),
+    aoRecusarMapa: () => setPasso("formulario"),
+  };
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
@@ -49,7 +55,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
       type="button"
       className="botao"
       {...(descrito ? { "aria-describedby": foco.idFrase } : {})}
-      onClick={() => foco.cancelar(() => ir(para))}
+      onClick={() => foco.fechar(() => ir(para))}
     >
       Voltar
     </button>

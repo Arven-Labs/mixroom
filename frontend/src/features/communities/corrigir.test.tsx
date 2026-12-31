@@ -342,6 +342,27 @@ describe("salvar", () => {
     expect(tela.chamadas(resultadoDe(ID_NOVA))).toHaveLength(0);
   });
 
+  it("Confirmar correção devolve o foco ao bloco de ações enquanto envia", async () => {
+    await abrir({ resultado: preso });
+    await ateConfirmar();
+
+    await clicar(CONFIRMAR);
+
+    expect(botao(CORRIGIR)).toBeDisabled();
+    expect(botao(CORRIGIR).parentElement).toHaveFocus();
+  });
+
+  it("a falha depois de Confirmar correção deixa o foco no bloco de ações", async () => {
+    await abrir({ resultado: responde(500, { code: "internal_error" }) });
+    await ateConfirmar();
+
+    await clicar(CONFIRMAR);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(CORRIGIR)).toBeEnabled();
+    expect(botao(CORRIGIR).parentElement).toHaveFocus();
+  });
+
   it.each<[string, Pedido]>([
     ["409", responde(409, { code: "match_finished" })],
     ["404", responde(404, { code: "not_found" })],

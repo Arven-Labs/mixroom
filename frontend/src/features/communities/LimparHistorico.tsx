@@ -47,10 +47,12 @@ export function LimparHistorico({
             disabled={desabilitado}
             aria-describedby={foco.idFrase}
             onClick={(evento) =>
-              confirmar(evento.detail, pedir, () => {
-                setConfirmando(false);
-                setAviso(null);
-              })
+              confirmar(evento.detail, pedir, () =>
+                foco.fechar(() => {
+                  setConfirmando(false);
+                  setAviso(null);
+                }),
+              )
             }
           >
             Confirmar limpeza
@@ -60,7 +62,7 @@ export function LimparHistorico({
             type="button"
             className="botao"
             aria-describedby={foco.idFrase}
-            onClick={() => foco.cancelar(() => setConfirmando(false))}
+            onClick={() => foco.fechar(() => setConfirmando(false))}
           >
             Cancelar
           </button>

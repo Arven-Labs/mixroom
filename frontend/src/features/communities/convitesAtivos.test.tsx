@@ -574,6 +574,17 @@ describe("convites ativos: revogar", () => {
     expect(within(linha(LINHA_B)).getByRole("button", { name: REVOGAR })).toHaveFocus();
   });
 
+  it("Confirmar revogação devolve o foco ao bloco de ações enquanto envia", async () => {
+    await abrir({ revogacoes: [preso] });
+    await abrirConfirmacao(LINHA_A);
+
+    await clicar(CONFIRMAR, 1);
+
+    const gatilho = within(linha(LINHA_A)).getByRole("button", { name: REVOGAR });
+    expect(gatilho).toBeDisabled();
+    expect(gatilho.parentElement).toHaveFocus();
+  });
+
   it("o 204 limpa o aviso do limite", async () => {
     await abrir({
       geracoes: [responde(409, { code: "invite_limit_reached" })],

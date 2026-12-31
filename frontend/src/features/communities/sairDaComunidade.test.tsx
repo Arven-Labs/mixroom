@@ -214,6 +214,27 @@ describe("sair da comunidade: o botão", () => {
 
     expect(botao(SAIR)).toHaveFocus();
   });
+
+  it("Confirmar saída devolve o foco ao bloco de ações enquanto envia", async () => {
+    await abrir({ saidas: [preso] });
+
+    await clicar(SAIR);
+    await clicar(CONFIRMAR);
+
+    expect(botao(SAIR)).toBeDisabled();
+    expect(botao(SAIR).parentElement).toHaveFocus();
+  });
+
+  it("a falha depois de Confirmar saída deixa o foco no bloco de ações", async () => {
+    await abrir({ saidas: [responde(500, { code: "internal_error" })] });
+
+    await clicar(SAIR);
+    await clicar(CONFIRMAR);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(SAIR)).toBeEnabled();
+    expect(botao(SAIR).parentElement).toHaveFocus();
+  });
 });
 
 describe("sair da comunidade: o envio", () => {
