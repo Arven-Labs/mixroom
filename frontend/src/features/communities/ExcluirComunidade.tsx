@@ -94,10 +94,8 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
             onClick={(evento) => {
               // O 2º clique de um clique duplo em "Excluir comunidade" poderia cair aqui.
               if (evento.detail > 1) return;
-              foco.fechar(() => {
-                setConfirmando(false);
-                void excluir();
-              });
+              setConfirmando(false);
+              void excluir();
             }}
           >
             Confirmar exclusão
