@@ -169,9 +169,9 @@ function Acoes({
   }
   // Um time esvaziou com a confirmação aberta: ela fecha e não volta sozinha.
   if (confirmando === "iniciar" && faltaTime(lobby)) setConfirmando(null);
-  // A escolha da troca perdeu o sentido: fecha e não volta sozinha.
+  // A escolha da troca perdeu o sentido: fecha e devolve o foco ao gatilho, se ainda existir.
   const escolha = troca === null ? null : escolhaDeTroca(lobby, troca);
-  if (troca !== null && escolha === null) setTroca(null);
+  if (troca !== null && escolha === null) foco.cancelar(() => setTroca(null));
 
   const limparAvisos = () => {
     setSemConfirmacao(null);

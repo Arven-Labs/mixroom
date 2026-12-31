@@ -259,7 +259,7 @@ describe("a escolha da troca", () => {
     expect(screen.queryByText(FRASE)).not.toBeInTheDocument();
   });
 
-  it("a escolha aparece depois do quadro, sem deslocar os cards", async () => {
+  it("a escolha aparece depois do quadro no DOM", async () => {
     await abrir();
     const quadro = document.querySelector(".quadro");
     expect(quadro).not.toBeNull();
@@ -268,6 +268,7 @@ describe("a escolha da troca", () => {
 
     const painel = screen.getByText(FRASE).closest(".acoes");
     expect(painel).not.toBeNull();
+    // O layout real (sem o painel deslocar os cards) não é medido no jsdom.
     expect(quadro!.compareDocumentPosition(painel!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(quadro!.contains(painel)).toBe(false);
   });
@@ -411,6 +412,17 @@ describe("a escolha e o snapshot", () => {
 
     await tela.enviar(CHEIO);
     expect(screen.queryByText(FRASE)).not.toBeInTheDocument();
+  });
+
+  it("fechar por snapshot devolve o foco ao gatilho quando ele ainda existe", async () => {
+    const tela = await abrir();
+    await clicar(mover(1, "Time 2"));
+    expect(screen.getByText(FRASE)).toHaveFocus();
+
+    await tela.enviar(CHEIO.slice(0, -1));
+
+    expect(screen.queryByText(FRASE)).not.toBeInTheDocument();
+    expect(botao(mover(1, "Time 2"))).toHaveFocus();
   });
 });
 
