@@ -46,7 +46,7 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
     };
   }, []);
 
-  if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
+  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
   const desabilitado = emVoo || bloqueado;
 
