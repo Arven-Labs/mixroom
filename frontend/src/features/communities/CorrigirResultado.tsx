@@ -122,7 +122,7 @@ export function CorrigirResultado({
           >
             Confirmar correção
           </button>
-          {voltar("formulario", undefined, true)}
+          {voltar("formulario")}
         </div>
       ) : null}
       <AvisoDoEnvio aviso={aviso} aoAtualizar={aoMudar} bloqueado={desabilitado} />
