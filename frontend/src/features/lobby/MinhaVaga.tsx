@@ -457,18 +457,16 @@ function Acoes({
               onClick={(evento) => {
                 if (evento.detail > 1) return;
                 const { troca: aberta, escolha: atual } = pedidoDeTroca;
-                foco.fechar(() =>
-                  void agir(
-                    {
-                      trocar: {
-                        mover: aberta.mover,
-                        alvo: candidato.member_id,
-                        de: atual.de,
-                        para: aberta.destino,
-                      },
+                void agir(
+                  {
+                    trocar: {
+                      mover: aberta.mover,
+                      alvo: candidato.member_id,
+                      de: atual.de,
+                      para: aberta.destino,
                     },
-                    (sinal) => trocarJogadores(lobbyId, aberta.mover, candidato.member_id, sinal),
-                  ),
+                  },
+                  (sinal) => trocarJogadores(lobbyId, aberta.mover, candidato.member_id, sinal),
                 );
               }}
             >
