@@ -61,7 +61,7 @@ export function CorrigirResultado({
       {...(descrito ? { "aria-describedby": descricao } : {})}
       onClick={() => {
         antes?.();
-        foco.cancelar(() => ir(para));
+        foco.fechar(() => ir(para));
       }}
     >
       Voltar
@@ -115,7 +115,7 @@ export function CorrigirResultado({
             disabled={desabilitado}
             onClick={(evento) =>
               confirmar(evento.detail, (sinal) => registrarResultado(matchId, placar, sinal), {
-                aoComecar: () => ir("botao"),
+                aoComecar: () => foco.fechar(() => ir("botao"), "formulario"),
                 aoRecusarMapa: () => setPasso("formulario"),
               })
             }

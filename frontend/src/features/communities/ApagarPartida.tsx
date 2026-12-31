@@ -71,10 +71,12 @@ export function ApagarPartida({
             disabled={desabilitado}
             aria-describedby={descricao}
             onClick={(evento) =>
-              confirmar(evento.detail, pedir, () => {
-                setConfirmando(false);
-                setAviso(null);
-              })
+              confirmar(evento.detail, pedir, () =>
+                foco.fechar(() => {
+                  setConfirmando(false);
+                  setAviso(null);
+                }),
+              )
             }
           >
             Confirmar exclusão
@@ -84,7 +86,7 @@ export function ApagarPartida({
             type="button"
             className="botao"
             aria-describedby={descricao}
-            onClick={() => foco.cancelar(() => setConfirmando(false))}
+            onClick={() => foco.fechar(() => setConfirmando(false))}
           >
             Cancelar
           </button>

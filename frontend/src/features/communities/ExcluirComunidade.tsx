@@ -94,8 +94,10 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
             onClick={(evento) => {
               // O 2º clique de um clique duplo em "Excluir comunidade" poderia cair aqui.
               if (evento.detail > 1) return;
-              setConfirmando(false);
-              void excluir();
+              foco.fechar(() => {
+                setConfirmando(false);
+                void excluir();
+              });
             }}
           >
             Confirmar exclusão
@@ -106,7 +108,7 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
             className="botao"
             disabled={desabilitado}
             aria-describedby={foco.idFrase}
-            onClick={() => foco.cancelar(() => setConfirmando(false))}
+            onClick={() => foco.fechar(() => setConfirmando(false))}
           >
             Cancelar
           </button>
