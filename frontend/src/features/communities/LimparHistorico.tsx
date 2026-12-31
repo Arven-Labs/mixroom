@@ -31,7 +31,7 @@ export function LimparHistorico({
   const desabilitado = emVoo || bloqueado;
   const pedir = (sinal: AbortSignal) => limparHistorico(communityId, sinal);
 
-  if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
+  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
   return (
     <>
