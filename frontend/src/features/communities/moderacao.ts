@@ -32,7 +32,7 @@ const EFEITOS = {
 };
 
 /** O aviso aparece na seção de onde partiu a ação. */
-const secaoDe = (acao: Acao): SecaoDaPagina => (acao === "desbanir" ? "banidos" : "membros");
+const secaoDe = (acao: Acao) => (acao === "desbanir" ? "banidos" : "membros");
 
 type Secao = ReturnType<typeof secaoDe>;
 

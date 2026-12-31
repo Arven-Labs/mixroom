@@ -189,7 +189,7 @@ function Detalhe({
       <PartidaEmAndamento
         resultado={partidas}
         membros={comunidade.members}
-        aoTentarDeNovo={aoMudar}
+        aoTentarDeNovo={() => aoMudar()}
         bloqueado={abrindoLobby || moderacao.emVoo || renomeando || excluindo}
         acoes={(partida) =>
           souDona ||
@@ -338,6 +338,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   const recarregar = () => {
     // Antes da troca: depois dela o conteúdo já saiu.
     setAltura(principal.current?.offsetHeight ?? null);
+    focoPendente.current = null;
     setTentativa((atual) => atual + 1);
   };
   const consumirFocoPendente = useCallback(() => {
@@ -364,8 +365,8 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     saida.limparAviso();
     revogacao.limparAviso();
     moderacao.limparAviso();
-    focoPendente.current = secao ?? null;
     recarregar();
+    focoPendente.current = secao ?? null;
   };
 
   // O código não pode voltar com o "voltar": sai da tela antes de o navegador guardar a página
