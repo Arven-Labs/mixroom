@@ -293,6 +293,8 @@ def test_the_lobby_list_keeps_created_by_active_when_the_creator_leaves_during_t
             thread.join(timeout=30)
 
     assert errors == []
+    assert left is True
+    assert not Membership.objects.filter(community=table.community, account=table.bia).exists()
     assert response.status_code == 200
     [listed] = response.json()
     assert [seat["member_id"] for seat in listed["seats"]] == [bia, caio]

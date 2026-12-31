@@ -43,7 +43,7 @@ def _with_seats(lobbies: QuerySet[Lobby]) -> QuerySet[Lobby]:
 
 
 def lobbies_of(community_id: uuid.UUID) -> QuerySet[Lobby]:
-    """Nenhum ou um; o parado (P-25) já não aparece. Vagas anotadas em `seats_data`."""
+    """Nenhum ou um; o parado (P-25) já não aparece. Vagas e `created_by_active` anotados."""
     return _with_seats(
         Lobby.objects.filter(
             community_id=community_id, last_activity_at__gt=rules.idle_cutoff(timezone.now())
@@ -52,7 +52,7 @@ def lobbies_of(community_id: uuid.UUID) -> QuerySet[Lobby]:
 
 
 def lobby_with_seats(lobby_id: uuid.UUID) -> Lobby | None:
-    """O lobby (mesmo parado) com as vagas anotadas em `seats_data`, numa consulta só."""
+    """O lobby (mesmo parado) com vagas e `created_by_active` anotados, numa consulta só."""
     return _with_seats(Lobby.objects.filter(pk=lobby_id)).first()
 
 

@@ -254,6 +254,8 @@ def test_the_snapshot_keeps_created_by_active_when_the_creator_leaves_during_the
             thread.join(timeout=30)
 
     assert errors == []
+    assert left is True
+    assert not Membership.objects.filter(community=table.community, account=table.bia).exists()
     assert snapshot is not None
     assert [seat["member_id"] for seat in snapshot["seats"]] == [bia, caio]
     assert snapshot["created_by"] == bia
