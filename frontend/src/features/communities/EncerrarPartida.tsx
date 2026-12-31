@@ -118,7 +118,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
           >
             Confirmar resultado
           </button>
-          {voltar("formulario", true)}
+          {voltar("formulario")}
         </div>
       ) : null}
       {passo === "cancelamento" ? (
