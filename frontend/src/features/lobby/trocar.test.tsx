@@ -259,6 +259,18 @@ describe("a escolha da troca", () => {
     expect(screen.queryByText(FRASE)).not.toBeInTheDocument();
   });
 
+  it("Cancelar devolve ao gatilho do jogador que abriu a escolha, não ao primeiro do time", async () => {
+    await abrir();
+
+    await clicar(mover(3, "Time 2"));
+
+    expect(screen.getByText("Escolha quem troca de time com Jogador 3.")).toHaveFocus();
+
+    await clicar("Cancelar");
+
+    expect(botao(mover(3, "Time 2"))).toHaveFocus();
+  });
+
   it("a escolha aparece depois do quadro no DOM", async () => {
     await abrir();
     const quadro = document.querySelector(".quadro");
