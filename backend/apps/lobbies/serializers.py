@@ -90,7 +90,7 @@ class LobbySerializer(serializers.ModelSerializer):
         return list(SeatSerializer(seats, many=True).data)
 
     def get_created_by_active(self, lobby: Lobby) -> bool:
-        annotated: Any = getattr(lobby, "_created_by_active", _NOT_ANNOTATED)
+        annotated: Any = getattr(lobby, "_created_by_active_old", _NOT_ANNOTATED)
         if annotated is not _NOT_ANNOTATED:
             return bool(annotated)
         return member_since(lobby.created_by_id, lobby.community_id, lobby.created_at)
