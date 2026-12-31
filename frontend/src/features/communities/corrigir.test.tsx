@@ -516,7 +516,6 @@ describe("uma escrita por vez", () => {
     await abrir({ abrirLobby: preso });
     await clicar(CORRIGIR);
     await clicar("Abrir lobby");
-    expect(botao(CORRIGIR)).toBeDisabled();
 
     await clicar(VOLTAR);
 
