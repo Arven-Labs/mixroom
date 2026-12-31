@@ -506,7 +506,7 @@ function ComMeuMembro({
 
   return (
     <>
-      {meu?.tipo === "sessao" ? <Aviso texto={SESSAO_INATIVA} focar={focarSessao} /> : null}
+      {meu?.tipo === "sessao" ? <Aviso texto={SESSAO_INATIVA} focar={focarSessao && false} /> : null}
       {meu?.tipo === "falha" ? (
         <Aviso
           texto="Não foi possível verificar se você está neste lobby."
