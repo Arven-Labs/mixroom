@@ -107,7 +107,6 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
             type="button"
             className="botao"
             disabled={desabilitado}
-            aria-describedby={foco.idFrase}
             onClick={(evento) =>
               confirmar(
                 evento.detail,
