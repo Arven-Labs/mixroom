@@ -64,6 +64,10 @@ type Troca = { trocar: { mover: string; alvo: string; de: 1 | 2; para: 1 | 2 } }
 type TrocaEmCurso = { mover: string; destino: 1 | 2 };
 type CandidatoDaTroca = { assento: AssentoDoLobby; numero: number };
 
+function chaveDaEscolha(mover: string, destino: 1 | 2): string {
+  return `troca-${mover}-${destino}`;
+}
+
 function escolhaDeTroca(
   lobby: Lobby,
   troca: TrocaEmCurso,
@@ -142,7 +146,9 @@ function Acoes({
   const [emVoo, setEmVoo] = useState(false);
   const [confirmando, setConfirmando] = useState<"iniciar" | "encerrar" | null>(null);
   const [troca, setTroca] = useState<TrocaEmCurso | null>(null);
-  const foco = useFocoNaConfirmacao(confirmando);
+  const foco = useFocoNaConfirmacao(
+    confirmando ?? (troca === null ? null : chaveDaEscolha(troca.mover, troca.destino)),
+  );
   const [semSessao, setSemSessao] = useState(false);
   // O pedido de um clique que falhou.
   const [semConfirmacao, setSemConfirmacao] = useState<Pedido | null>(null);
@@ -234,13 +240,16 @@ function Acoes({
   const pedidoDeTroca = troca !== null && escolha !== null ? { troca, escolha } : null;
 
   const botoesDeMover = (assento: AssentoNumerado) => (
-    <div className="assento__mover">
+    <div className="assento__mover" tabIndex={-1}>
       {DESTINOS.filter(({ time }) => time !== assento.team).map(({ time, nome }) => {
         const cheio = time === 1 || time === 2 ? timeCheio(lobby, time) : false;
         const trocavel = cheio && assento.team !== null;
         return (
           <button
             key={nome}
+            {...(time === 1 || time === 2
+              ? { id: foco.idDoGatilho(chaveDaEscolha(assento.member_id, time)) }
+              : {})}
             type="button"
             className="botao"
             aria-label={`Mover Jogador ${assento.numero} para ${nome}`}
@@ -421,9 +430,21 @@ function Acoes({
           )}
         </div>
       ) : null}
+      {/* Abaixo dos botões de ação: acima deles, o aviso os empurraria e o clique repetido
+          cairia em outro. A falha de um movimento vai depois do quadro, pelo mesmo motivo com
+          os botões dos cartões, presa no rodapé para não nascer fora da tela. */}
+      {falhouMover ? null : avisoDeFalha}
+      {jaHaPartida ? (
+        <p role="alert" className="aviso">
+          Já há uma partida em andamento nesta comunidade. Veja na{" "}
+          <a href={comunidade}>página da comunidade</a>.
+        </p>
+      ) : null}
+      <Quadro lobby={lobby} controles={mando ? botoesDeMover : undefined} />
+      {/* Depois do quadro: abrir a escolha não empurra os cards para baixo. */}
       {mando && pedidoDeTroca !== null ? (
         <div className="acoes">
-          <p className="vazio acoes__frase">
+          <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
             Escolha quem troca de time com Jogador {pedidoDeTroca.escolha.numero}.
           </p>
           {pedidoDeTroca.escolha.candidatos.map(({ assento: candidato, numero }) => (
@@ -452,22 +473,16 @@ function Acoes({
               Jogador {numero}
             </button>
           ))}
-          <button key="cancelar" type="button" className="botao" onClick={() => setTroca(null)}>
+          <button
+            key="cancelar"
+            type="button"
+            className="botao"
+            onClick={() => foco.cancelar(() => setTroca(null))}
+          >
             Cancelar
           </button>
         </div>
       ) : null}
-      {/* Abaixo dos botões de ação: acima deles, o aviso os empurraria e o clique repetido
-          cairia em outro. A falha de um movimento vai depois do quadro, pelo mesmo motivo com
-          os botões dos cartões, presa no rodapé para não nascer fora da tela. */}
-      {falhouMover ? null : avisoDeFalha}
-      {jaHaPartida ? (
-        <p role="alert" className="aviso">
-          Já há uma partida em andamento nesta comunidade. Veja na{" "}
-          <a href={comunidade}>página da comunidade</a>.
-        </p>
-      ) : null}
-      <Quadro lobby={lobby} controles={mando ? botoesDeMover : undefined} />
       {falhouMover ? <div className="aviso-fixo">{avisoDeFalha}</div> : null}
     </>
   );

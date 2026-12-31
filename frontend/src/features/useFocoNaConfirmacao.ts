@@ -1,4 +1,4 @@
-/** Foco do teclado numa etapa aberta (confirmação ou formulário) e no botão que a abriu. */
+/** Foco do teclado numa etapa aberta (confirmação, escolha ou formulário) e no gatilho dela. */
 
 import { useEffect, useId, useRef } from "react";
 
@@ -9,8 +9,9 @@ function idDoGatilho(idFrase: string, chave: string): string {
 
 /**
  * Ao entrar numa etapa (`chave` deixa de ser nula ou muda para outra), o foco vai para o
- * elemento com `id={idFrase}`: a frase da confirmação ou o primeiro campo do formulário. O
- * elemento precisa ter esse `id` e ser focável (`tabIndex={-1}` quando não é um campo). Ao
+ * elemento com `id={idFrase}`: a frase da confirmação/escolha ou o primeiro campo do
+ * formulário. O elemento precisa ter esse `id` e ser focável (`tabIndex={-1}` quando não é um
+ * campo). Ao
  * voltar (`cancelar`), o foco vai para o botão que abriu a etapa anterior, cujo `id` sai de
  * `idDoGatilho(chaveDaEtapaAnterior)`. Esse botão precisa ser filho direto de um bloco com
  * `tabIndex={-1}` (o `.acoes`), que recebe o foco quando o gatilho está desabilitado e não
