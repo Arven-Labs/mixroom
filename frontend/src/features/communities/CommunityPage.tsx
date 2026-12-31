@@ -345,7 +345,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     const secao = focoPendente.current;
     if (secao === null) return;
     focoPendente.current = null;
-    focarSecao(secao);
+    if (secao === "convites") focarSecao(secao);
   }, []);
   const convite = useConvite(communityId, recarregar, novaBusca);
   const { descartar } = convite;
