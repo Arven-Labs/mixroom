@@ -444,7 +444,7 @@ function Acoes({
       {/* Depois do quadro: abrir a escolha não empurra os cards para baixo. */}
       {mando && pedidoDeTroca !== null ? (
         <div className="acoes">
-          <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
+          <p tabIndex={-1} className="vazio acoes__frase">
             Escolha quem troca de time com Jogador {pedidoDeTroca.escolha.numero}.
           </p>
           {pedidoDeTroca.escolha.candidatos.map(({ assento: candidato, numero }) => (
