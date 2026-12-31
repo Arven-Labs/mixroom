@@ -25,7 +25,7 @@ export function Banidos(props: Props) {
 
   return (
     <section aria-labelledby={titulo}>
-      <h2 id={titulo} tabIndex={-1}>
+      <h2 id={titulo}>
         Banidos
       </h2>
       <Lista key={versao} {...props} aoTentarDeNovo={() => setVersao((atual) => atual + 1)} />
