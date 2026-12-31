@@ -28,7 +28,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
     aoEnviar,
     aoMudar,
   });
-  const foco = useFocoNaConfirmacao(passo === "botoes" ? null : passo);
+  const foco = useFocoNaConfirmacao(null);
 
   const placar = lerPlacar(digitado.time1, digitado.time2, digitado.mapa);
   const desabilitado = emVoo || bloqueado;
