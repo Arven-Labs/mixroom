@@ -51,7 +51,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
 
   return (
     <>
-      <h2 id={idDaSecao("membros")} tabIndex={-1}>
+      <h2 id={idDaSecao("membros")}>
         Membros
       </h2>
       <ul className="lista">
