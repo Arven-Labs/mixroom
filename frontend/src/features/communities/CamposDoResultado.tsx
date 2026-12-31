@@ -35,12 +35,18 @@ export function CamposDoResultado({
   podeContinuar,
   aoContinuar,
   voltar,
+  idFoco,
+  idContinuar,
 }: {
   digitado: Digitado;
   aoDigitar: (campo: keyof Digitado, valor: string) => void;
   podeContinuar: boolean;
   aoContinuar: () => void;
   voltar: ReactNode;
+  /** Recebe o foco ao abrir o formulário (Time 1). */
+  idFoco: string;
+  /** O botão que abre a confirmação: para onde o foco volta. */
+  idContinuar: string;
 }) {
   const id = useId();
   const continuar = (evento: FormEvent) => {
@@ -58,6 +64,7 @@ export function CamposDoResultado({
         <label key={campo} className="formulario__rotulo">
           {rotulo}
           <input
+            id={campo === "time1" ? idFoco : undefined}
             className="formulario__campo"
             type="text"
             inputMode="numeric"
@@ -85,8 +92,14 @@ export function CamposDoResultado({
           <option key={nome} value={nome} />
         ))}
       </datalist>
-      <div className="acoes">
-        <button key="continuar" type="submit" className="botao" disabled={!podeContinuar}>
+      <div className="acoes" tabIndex={-1}>
+        <button
+          key="continuar"
+          id={idContinuar}
+          type="submit"
+          className="botao"
+          disabled={!podeContinuar}
+        >
           Continuar
         </button>
         {voltar}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { registrarResultado, type Placar } from "../../api/matches";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, SESSAO_INATIVA } from "./Avisos";
 import { AvisoDoEnvio, CamposDoResultado, type Digitado } from "./CamposDoResultado";
 import { lerPlacar } from "./placar";
@@ -36,6 +37,8 @@ export function CorrigirResultado({
     aoEnviar,
     aoMudar,
   });
+  const foco = useFocoNaConfirmacao(passo === "botao" ? null : passo);
+  const descricao = `${foco.idFrase} ${descritoPor}`;
 
   const placar = lerPlacar(digitado.time1, digitado.time2, digitado.mapa);
   const mudou =
@@ -50,14 +53,15 @@ export function CorrigirResultado({
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
-  const voltar = (para: Passo, antes?: () => void) => (
+  const voltar = (para: Passo, antes?: () => void, descrito = false) => (
     <button
       key="voltar"
       type="button"
       className="botao"
+      {...(descrito ? { "aria-describedby": descricao } : {})}
       onClick={() => {
         antes?.();
-        ir(para);
+        foco.cancelar(() => ir(para));
       }}
     >
       Voltar
@@ -67,16 +71,19 @@ export function CorrigirResultado({
   return (
     <>
       {passo === "botao" ? (
-        <button
-          key="corrigir"
-          type="button"
-          className="botao"
-          aria-describedby={descritoPor}
-          disabled={desabilitado}
-          onClick={() => ir("formulario")}
-        >
-          Corrigir resultado
-        </button>
+        <div className="acoes acoes--gatilho" tabIndex={-1}>
+          <button
+            key="corrigir"
+            id={foco.idDoGatilho("formulario")}
+            type="button"
+            className="botao"
+            aria-describedby={descritoPor}
+            disabled={desabilitado}
+            onClick={() => ir("formulario")}
+          >
+            Corrigir resultado
+          </button>
+        </div>
       ) : null}
       {passo === "formulario" ? (
         <CamposDoResultado
@@ -90,11 +97,13 @@ export function CorrigirResultado({
           aoContinuar={() => ir("confirmacao")}
           // Desistir esquece o digitado: reabrir mostra o resultado da última carga.
           voltar={voltar("botao", () => setDigitado(doServidor))}
+          idFoco={foco.idFrase}
+          idContinuar={foco.idDoGatilho("confirmacao")}
         />
       ) : null}
       {passo === "confirmacao" && placar !== null ? (
         <div className="acoes">
-          <p className="vazio acoes__frase">
+          <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
             Trocar {atual.time1} x {atual.time2} em {atual.mapa} por {placar.time1} x{" "}
             {placar.time2} em {placar.mapa}?
           </p>
@@ -102,7 +111,7 @@ export function CorrigirResultado({
             key="confirmar"
             type="button"
             className="botao"
-            aria-describedby={descritoPor}
+            aria-describedby={descricao}
             disabled={desabilitado}
             onClick={(evento) =>
               confirmar(evento.detail, (sinal) => registrarResultado(matchId, placar, sinal), {
@@ -113,7 +122,7 @@ export function CorrigirResultado({
           >
             Confirmar correção
           </button>
-          {voltar("formulario")}
+          {voltar("formulario", undefined, true)}
         </div>
       ) : null}
       <AvisoDoEnvio aviso={aviso} aoAtualizar={aoMudar} bloqueado={desabilitado} />

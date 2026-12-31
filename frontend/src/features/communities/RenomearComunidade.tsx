@@ -6,6 +6,7 @@ import {
   renomearComunidade,
   type ResultadoDeRenomeacao,
 } from "../../api/communities";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { MAX_NOME_DE_COMUNIDADE } from "./limites";
 
@@ -42,6 +43,7 @@ export function RenomearComunidade({
   const [aviso, setAviso] = useState<AvisoDeRenomear | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   const pedidoEmVoo = useRef<AbortController | null>(null);
+  const foco = useFocoNaConfirmacao(aberto ? "renomear" : null);
 
   useEffect(() => {
     const aoSair = () => pedidoEmVoo.current?.abort();
@@ -88,28 +90,31 @@ export function RenomearComunidade({
 
   if (!aberto) {
     return (
-      <button
-        type="button"
-        className="botao"
-        disabled={bloqueado}
-        onClick={() => {
-          setAviso(null);
-          setNome(nomeAtual);
-          setAberto(true);
-        }}
-      >
-        Renomear comunidade
-      </button>
+      <div className="acoes acoes--gatilho" tabIndex={-1}>
+        <button
+          id={foco.idDoGatilho("renomear")}
+          type="button"
+          className="botao"
+          disabled={bloqueado}
+          onClick={() => {
+            setAviso(null);
+            setNome(nomeAtual);
+            setAberto(true);
+          }}
+        >
+          Renomear comunidade
+        </button>
+      </div>
     );
   }
 
   return (
     <form className="formulario" onSubmit={(evento) => void salvar(evento)}>
-      <label className="formulario__rotulo" htmlFor="nome-da-comunidade">
+      <label className="formulario__rotulo" htmlFor={foco.idFrase}>
         Nome da comunidade
       </label>
       <input
-        id="nome-da-comunidade"
+        id={foco.idFrase}
         className="formulario__campo"
         type="text"
         autoComplete="off"
@@ -128,7 +133,7 @@ export function RenomearComunidade({
           disabled={bloqueadoNoEnvio}
           onClick={() => {
             setAviso(null);
-            setAberto(false);
+            foco.cancelar(() => setAberto(false));
           }}
         >
           Cancelar
