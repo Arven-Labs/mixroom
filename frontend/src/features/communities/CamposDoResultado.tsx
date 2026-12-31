@@ -95,7 +95,7 @@ export function CamposDoResultado({
       <div className="acoes" tabIndex={-1}>
         <button
           key="continuar"
-          id={idContinuar}
+          id={`${idContinuar}-x`}
           type="submit"
           className="botao"
           disabled={!podeContinuar}
