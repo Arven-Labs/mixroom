@@ -56,7 +56,7 @@ export function ApagarPartida({
   const desabilitado = emVoo || bloqueado;
   const pedir = (sinal: AbortSignal) => apagarPartida(matchId, sinal);
 
-  if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
+  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
   return (
     <>
