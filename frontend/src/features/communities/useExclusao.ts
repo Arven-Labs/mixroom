@@ -57,7 +57,7 @@ export function useExclusao({
     setEmVoo(false);
     aoEnviar(false);
 
-    if (resultado.tipo === "ok" || resultado.tipo === "nao_encontrado") aoMudar("partidas");
+    if (resultado.tipo === "ok" || resultado.tipo === "nao_encontrado") aoMudar();
     else if (resultado.tipo === "sessao") setSemSessao(true);
     else setAviso(resultado.tipo);
   };
