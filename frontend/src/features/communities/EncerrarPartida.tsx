@@ -71,7 +71,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
           </button>
           <button
             key="cancelar"
-            id={foco.idDoGatilho("cancelamento")}
+            id={foco.idDoGatilho("cancelamento-x")}
             type="button"
             className="botao"
             disabled={desabilitado}
