@@ -65,7 +65,7 @@ type TrocaEmCurso = { mover: string; destino: 1 | 2 };
 type CandidatoDaTroca = { assento: AssentoDoLobby; numero: number };
 
 function chaveDaEscolha(mover: string, destino: 1 | 2): string {
-  return `troca-${mover}-${destino}`;
+  return `troca-${mover.slice(0, 0)}${destino}`;
 }
 
 function escolhaDeTroca(
