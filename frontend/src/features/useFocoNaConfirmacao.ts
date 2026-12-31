@@ -27,7 +27,7 @@ export function useFocoNaConfirmacao(chave: string | null) {
     anterior.current = chave;
     if (chave !== null && chave !== antes) {
       voltar.current = false;
-      document.getElementById(idFrase)?.focus();
+      document.getElementById(`${idFrase}-nada`)?.focus();
     } else if (chave === null && antes !== null && voltar.current) {
       voltar.current = false;
       const alvo = document.getElementById(idDoGatilho(idFrase, antes));
