@@ -146,7 +146,7 @@ export function ConvitesAtivos({ versao, ...props }: PropsDaSecao) {
 
   return (
     <section className="convite" aria-labelledby={titulo}>
-      <h2 id={titulo} tabIndex={-1}>
+      <h2 id={titulo}>
         Convites ativos
       </h2>
       <Lista key={versao} {...props} />
