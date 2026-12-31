@@ -79,7 +79,7 @@ function AbrirLobby({
     else setAviso(AVISOS_DE_ABERTURA[resultado.tipo]);
   };
 
-  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
+  if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
 
   return (
     <>
