@@ -417,6 +417,7 @@ describe("quando não dá certo", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
     expect(screen.getByRole("alert")).not.toHaveFocus();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it.each<[string, Pedido]>([
