@@ -27,7 +27,7 @@ export function useFocoNaConfirmacao(chave: string | null) {
   useEffect(() => {
     const antes = anterior.current;
     anterior.current = chave;
-    if (voltar.current) {
+    if (voltar.current && chave === null) {
       voltar.current = false;
       if (antes !== null) {
         const alvo = document.getElementById(idDoGatilho(idFrase, antes));
