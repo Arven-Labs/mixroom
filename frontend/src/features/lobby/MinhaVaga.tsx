@@ -171,7 +171,7 @@ function Acoes({
   if (confirmando === "iniciar" && faltaTime(lobby)) setConfirmando(null);
   // A escolha da troca perdeu o sentido: fecha e devolve o foco ao gatilho, se ainda existir.
   const escolha = troca === null ? null : escolhaDeTroca(lobby, troca);
-  if (troca !== null && escolha === null) foco.cancelar(() => setTroca(null));
+  if (troca !== null && escolha === null) setTroca(null);
 
   const limparAvisos = () => {
     setSemConfirmacao(null);
