@@ -43,7 +43,7 @@ export function RenomearComunidade({
   const [aviso, setAviso] = useState<AvisoDeRenomear | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   const pedidoEmVoo = useRef<AbortController | null>(null);
-  const foco = useFocoNaConfirmacao(aberto ? "renomear" : null);
+  const foco = useFocoNaConfirmacao(null);
 
   useEffect(() => {
     const aoSair = () => pedidoEmVoo.current?.abort();
