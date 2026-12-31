@@ -245,6 +245,63 @@ describe("a escolha da troca", () => {
     expect(screen.queryByText(FRASE)).not.toBeInTheDocument();
     expect(tela.escritas()).toHaveLength(0);
   });
+
+  it("abrir leva o foco para a frase e Cancelar devolve ao botão do time cheio", async () => {
+    await abrir();
+
+    await clicar(mover(1, "Time 2"));
+
+    expect(screen.getByText(FRASE)).toHaveFocus();
+
+    await clicar("Cancelar");
+
+    expect(botao(mover(1, "Time 2"))).toHaveFocus();
+    expect(screen.queryByText(FRASE)).not.toBeInTheDocument();
+  });
+
+  it("a escolha aparece depois do quadro, sem deslocar os cards", async () => {
+    await abrir();
+    const quadro = document.querySelector(".quadro");
+    expect(quadro).not.toBeNull();
+
+    await clicar(mover(1, "Time 2"));
+
+    const painel = screen.getByText(FRASE).closest(".acoes");
+    expect(painel).not.toBeNull();
+    expect(quadro!.compareDocumentPosition(painel!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(quadro!.contains(painel)).toBe(false);
+  });
+
+  it("Cancelar com o gatilho desabilitado foca o bloco de ações do cartão", async () => {
+    const tela = await abrir();
+    await clicar(mover(1, "Time 2"));
+    expect(screen.getByText(FRASE)).toHaveFocus();
+
+    await act(async () => {
+      tela.stream.fechar();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(botao(mover(1, "Time 2"))).toBeDisabled();
+
+    await clicar("Cancelar");
+
+    expect(botao(mover(1, "Time 2")).parentElement).toHaveFocus();
+    expect(screen.queryByText(FRASE)).not.toBeInTheDocument();
+  });
+
+  it("abrir outra escolha troca a frase e Cancelar volta ao último gatilho", async () => {
+    await abrir();
+    await clicar(mover(1, "Time 2"));
+    expect(screen.getByText(FRASE)).toHaveFocus();
+
+    await clicar(mover(2, "Time 1"));
+
+    expect(screen.getByText("Escolha quem troca de time com Jogador 2.")).toHaveFocus();
+
+    await clicar("Cancelar");
+
+    expect(botao(mover(2, "Time 1"))).toHaveFocus();
+  });
 });
 
 describe("o envio da troca", () => {
