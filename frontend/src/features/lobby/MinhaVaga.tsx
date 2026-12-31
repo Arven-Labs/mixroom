@@ -240,7 +240,7 @@ function Acoes({
   const pedidoDeTroca = troca !== null && escolha !== null ? { troca, escolha } : null;
 
   const botoesDeMover = (assento: AssentoNumerado) => (
-    <div className="assento__mover" tabIndex={-1}>
+    <div className="assento__mover">
       {DESTINOS.filter(({ time }) => time !== assento.team).map(({ time, nome }) => {
         const cheio = time === 1 || time === 2 ? timeCheio(lobby, time) : false;
         const trocavel = cheio && assento.team !== null;
