@@ -103,20 +103,22 @@ function Lista({
                 </button>
               </div>
             ) : (
-              <button
-                key="desbanir"
-                id={foco.idDoGatilho(banido.member_id)}
-                type="button"
-                className="botao"
-                disabled={desabilitado}
-                aria-describedby={texto}
-                onClick={() => {
-                  limparAviso();
-                  setConfirmando(banido.member_id);
-                }}
-              >
-                Desbanir
-              </button>
+              <div className="acoes" tabIndex={-1}>
+                <button
+                  key="desbanir"
+                  id={foco.idDoGatilho(banido.member_id)}
+                  type="button"
+                  className="botao"
+                  disabled={desabilitado}
+                  aria-describedby={texto}
+                  onClick={() => {
+                    limparAviso();
+                    setConfirmando(banido.member_id);
+                  }}
+                >
+                  Desbanir
+                </button>
+              </div>
             )}
           </li>
         );

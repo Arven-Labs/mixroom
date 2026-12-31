@@ -10,7 +10,9 @@ function idDoGatilho(idFrase: string, chave: string): string {
 /**
  * Ao abrir (`chave` deixa de ser nula), o foco vai para a frase da confirmação, que diz o que
  * será feito e precisa ter `id={idFrase}` e `tabIndex={-1}`. Ao cancelar, `cancelar` devolve o
- * foco ao botão que abriu, cujo `id` sai de `idDoGatilho(chave)` (a chave anterior).
+ * foco ao botão que abriu, cujo `id` sai de `idDoGatilho(chave)` (a chave anterior). Esse botão
+ * precisa ser filho direto de um bloco com `tabIndex={-1}` (o `.acoes`), que recebe o foco
+ * quando o gatilho está desabilitado e não aceita foco.
  *
  * O foco não vai para um botão: um Enter repetido (tecla presa ou toque duplo) cancelaria ou
  * confirmaria sem querer; na frase ele não aciona nada, e o Tab seguinte chega ao "Confirmar".
@@ -32,12 +34,8 @@ export function useFocoNaConfirmacao(chave: string | null) {
       alvo?.focus();
       // Gatilho desabilitado (outra escrita em voo, conexão caída) não aceita foco: fica no
       // bloco de ações que o continha, de onde o Tab seguinte segue no lugar certo.
-      if (alvo !== null && document.activeElement !== alvo) {
-        const bloco = alvo.parentElement;
-        if (bloco !== null) {
-          bloco.tabIndex = -1;
-          bloco.focus();
-        }
+      if (alvo === null || document.activeElement !== alvo) {
+        alvo?.parentElement?.focus();
       }
     }
   }, [chave, idFrase]);

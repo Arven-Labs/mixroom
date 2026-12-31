@@ -354,6 +354,21 @@ describe("dois passos", () => {
     expect(tela.vezes(`GET ${URL_CSRF}`)).toBe(0);
   });
 
+  it("Cancelar com o gatilho bloqueado fica no bloco de ações", async () => {
+    await abrir({
+      partidas: [lista([ABERTA, partida(ID_NOVA)])],
+      escritas: { [`POST /api/communities/${UUID_COMUNIDADE}/lobbies/`]: preso },
+    });
+    await clicar(LIMPAR);
+    await clicar("Abrir lobby");
+    expect(botao(CONFIRMAR_LIMPEZA)).toBeDisabled();
+
+    await clicar(CANCELAR);
+
+    expect(botao(LIMPAR)).toBeDisabled();
+    expect(botao(LIMPAR).parentElement).toHaveFocus();
+  });
+
   it("Confirmar limpeza manda POST para matches/clear/, com o token, e recarrega no 200", async () => {
     const tela = await abrir({
       partidas: [lista([ABERTA, partida(ID_NOVA)]), lista([])],

@@ -326,7 +326,7 @@ function Acoes({
         </div>
       ) : null}
       {mando ? (
-        <div className="acoes">
+        <div className="acoes" tabIndex={-1}>
           {confirmando === "iniciar" ? (
             <>
               <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
@@ -374,7 +374,7 @@ function Acoes({
         </div>
       ) : null}
       {mando ? (
-        <div className="acoes">
+        <div className="acoes" tabIndex={-1}>
           {confirmando === "encerrar" ? (
             <>
               <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">

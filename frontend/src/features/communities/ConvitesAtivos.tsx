@@ -221,20 +221,22 @@ function Lista({
                 </button>
               </div>
             ) : (
-              <button
-                key="revogar"
-                id={foco.idDoGatilho(convite.id)}
-                type="button"
-                className="botao"
-                disabled={emVoo || bloqueado}
-                aria-describedby={texto}
-                onClick={() => {
-                  revogacao.limparAviso();
-                  setConfirmando(convite.id);
-                }}
-              >
-                Revogar
-              </button>
+              <div className="acoes" tabIndex={-1}>
+                <button
+                  key="revogar"
+                  id={foco.idDoGatilho(convite.id)}
+                  type="button"
+                  className="botao"
+                  disabled={emVoo || bloqueado}
+                  aria-describedby={texto}
+                  onClick={() => {
+                    revogacao.limparAviso();
+                    setConfirmando(convite.id);
+                  }}
+                >
+                  Revogar
+                </button>
+              </div>
             )}
           </li>
         );

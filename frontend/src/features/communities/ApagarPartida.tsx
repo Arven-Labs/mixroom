@@ -90,20 +90,22 @@ export function ApagarPartida({
           </button>
         </div>
       ) : (
-        <button
-          key="apagar"
-          id={foco.idDoGatilho("apagar")}
-          type="button"
-          className="botao"
-          disabled={desabilitado}
-          aria-describedby={descritoPor}
-          onClick={() => {
-            setAviso(null);
-            setConfirmando(true);
-          }}
-        >
-          Apagar partida
-        </button>
+        <div className="acoes" tabIndex={-1}>
+          <button
+            key="apagar"
+            id={foco.idDoGatilho("apagar")}
+            type="button"
+            className="botao"
+            disabled={desabilitado}
+            aria-describedby={descritoPor}
+            onClick={() => {
+              setAviso(null);
+              setConfirmando(true);
+            }}
+          >
+            Apagar partida
+          </button>
+        </div>
       )}
       <AvisoDaExclusao aviso={aviso} aoAtualizar={aoMudar} bloqueado={desabilitado} />
     </>

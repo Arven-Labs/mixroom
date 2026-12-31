@@ -66,19 +66,21 @@ export function LimparHistorico({
           </button>
         </div>
       ) : (
-        <button
-          key="limpar"
-          id={foco.idDoGatilho("limpeza")}
-          type="button"
-          className="botao"
-          disabled={desabilitado}
-          onClick={() => {
-            setAviso(null);
-            setConfirmando(true);
-          }}
-        >
-          Limpar histórico
-        </button>
+        <div className="acoes" tabIndex={-1}>
+          <button
+            key="limpar"
+            id={foco.idDoGatilho("limpeza")}
+            type="button"
+            className="botao"
+            disabled={desabilitado}
+            onClick={() => {
+              setAviso(null);
+              setConfirmando(true);
+            }}
+          >
+            Limpar histórico
+          </button>
+        </div>
       )}
       <AvisoDaExclusao aviso={aviso} aoAtualizar={aoMudar} bloqueado={desabilitado} />
     </>

@@ -103,7 +103,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                   </button>
                 </div>
               ) : (
-                <div className="acoes">
+                <div className="acoes" tabIndex={-1}>
                   <button
                     key="remover"
                     id={foco.idDoGatilho(`remover-${membro.member_id}`)}

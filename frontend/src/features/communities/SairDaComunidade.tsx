@@ -87,7 +87,7 @@ export function SairDaComunidade({
 
   return (
     <>
-      <div className="acoes">
+      <div className="acoes" tabIndex={-1}>
         {confirmando ? (
           <>
             <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">

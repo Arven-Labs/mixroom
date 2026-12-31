@@ -112,19 +112,21 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
           </button>
         </div>
       ) : (
-        <button
-          key="excluir"
-          id={foco.idDoGatilho("exclusao")}
-          type="button"
-          className="botao"
-          disabled={desabilitado}
-          onClick={() => {
-            setAviso(null);
-            setConfirmando(true);
-          }}
-        >
-          Excluir comunidade
-        </button>
+        <div className="acoes" tabIndex={-1}>
+          <button
+            key="excluir"
+            id={foco.idDoGatilho("exclusao")}
+            type="button"
+            className="botao"
+            disabled={desabilitado}
+            onClick={() => {
+              setAviso(null);
+              setConfirmando(true);
+            }}
+          >
+            Excluir comunidade
+          </button>
+        </div>
       )}
       {aviso !== null ? <Aviso texto={AVISOS[aviso]} /> : null}
     </>
