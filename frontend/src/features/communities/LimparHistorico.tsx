@@ -66,7 +66,7 @@ export function LimparHistorico({
           </button>
         </div>
       ) : (
-        <div className="acoes" tabIndex={-1}>
+        <div className="acoes acoes--gatilho" tabIndex={-1}>
           <button
             key="limpar"
             id={foco.idDoGatilho("limpeza")}

@@ -90,7 +90,7 @@ export function ApagarPartida({
           </button>
         </div>
       ) : (
-        <div className="acoes" tabIndex={-1}>
+        <div className="acoes acoes--gatilho" tabIndex={-1}>
           <button
             key="apagar"
             id={foco.idDoGatilho("apagar")}
