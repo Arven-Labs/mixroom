@@ -115,7 +115,7 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
         <div className="acoes acoes--gatilho" tabIndex={-1}>
           <button
             key="excluir"
-            id={foco.idDoGatilho("exclusao")}
+            id={foco.idDoGatilho("exclusao-errado")}
             type="button"
             className="botao"
             disabled={desabilitado}
