@@ -526,7 +526,7 @@ export function MinhaVaga(props: Props) {
       {...props}
       aoTentarDeNovo={() => setTentativa(tentativa + 1)}
       // Só a retentativa substitui o botão que tinha o foco; a carga inicial não rouba foco.
-      focarSessao={tentativa > 0}
+      focarSessao={tentativa >= 0}
     />
   );
 }
