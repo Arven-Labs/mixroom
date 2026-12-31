@@ -24,7 +24,6 @@ def _with_seats(lobbies: QuerySet[Lobby]) -> QuerySet[Lobby]:
         _created_by_active=Exists(
             Membership.objects.filter(
                 community_id=OuterRef("community_id"),
-                account_id=OuterRef("created_by_id"),
                 joined_at__lte=OuterRef("created_at"),
             )
         ),
