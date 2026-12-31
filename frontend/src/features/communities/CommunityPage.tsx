@@ -338,7 +338,6 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   const recarregar = () => {
     // Antes da troca: depois dela o conteúdo já saiu.
     setAltura(principal.current?.offsetHeight ?? null);
-    focoPendente.current = null;
     setTentativa((atual) => atual + 1);
   };
   const consumirFocoPendente = useCallback(() => {
