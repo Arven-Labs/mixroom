@@ -146,9 +146,7 @@ function Acoes({
   const [emVoo, setEmVoo] = useState(false);
   const [confirmando, setConfirmando] = useState<"iniciar" | "encerrar" | null>(null);
   const [troca, setTroca] = useState<TrocaEmCurso | null>(null);
-  const foco = useFocoNaConfirmacao(
-    confirmando ?? (troca === null ? null : chaveDaEscolha(troca.mover, troca.destino)),
-  );
+  const foco = useFocoNaConfirmacao(confirmando);
   const [semSessao, setSemSessao] = useState(false);
   // O pedido de um clique que falhou.
   const [semConfirmacao, setSemConfirmacao] = useState<Pedido | null>(null);
