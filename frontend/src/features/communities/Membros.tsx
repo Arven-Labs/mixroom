@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 
 import type { Membro } from "../../api/communities";
+import { idDaSecao } from "../focoNaSecao";
 import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso } from "./Avisos";
 import { AVISOS_DA_MODERACAO, type useModeracao } from "./moderacao";
@@ -50,7 +51,9 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
 
   return (
     <>
-      <h2>Membros</h2>
+      <h2 id={idDaSecao("membros")} tabIndex={-1}>
+        Membros
+      </h2>
       <ul className="lista">
         {membros.map((membro, indice) => {
           const nome = `${prefixo}-nome-${membro.member_id}`;

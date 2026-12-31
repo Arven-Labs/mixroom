@@ -51,7 +51,7 @@ export function CorrigirResultado({
     setPasso(proximo);
   };
 
-  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
+  if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
 
   const voltar = (para: Passo, antes?: () => void, descrito = false) => (
     <button

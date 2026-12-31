@@ -222,7 +222,7 @@ function Acoes({
   if (semSessao) {
     return (
       <>
-        <Aviso texto={SESSAO_INATIVA} />
+        <Aviso texto={SESSAO_INATIVA} focar />
         <Quadro lobby={lobby} />
       </>
     );

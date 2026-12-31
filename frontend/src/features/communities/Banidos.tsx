@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 
 import { carregarBanidos } from "../../api/communities";
+import { idDaSecao } from "../focoNaSecao";
 import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 import { AVISOS_DA_MODERACAO, type useModeracao } from "./moderacao";
@@ -17,14 +18,16 @@ interface Props {
 }
 
 export function Banidos(props: Props) {
-  const titulo = useId();
+  const titulo = idDaSecao("banidos");
   // Só esta lista é pedida de novo.
   const [versao, setVersao] = useState(0);
   const { aviso } = props.moderacao;
 
   return (
     <section aria-labelledby={titulo}>
-      <h2 id={titulo}>Banidos</h2>
+      <h2 id={titulo} tabIndex={-1}>
+        Banidos
+      </h2>
       <Lista key={versao} {...props} aoTentarDeNovo={() => setVersao((atual) => atual + 1)} />
       {aviso?.secao === "banidos" ? <Aviso texto={AVISOS_DA_MODERACAO[aviso.tipo]} /> : null}
     </section>

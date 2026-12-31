@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { carregarPartidas } from "../../api/matches";
+import { focarSecao, type SecaoDaPagina } from "../focoNaSecao";
 import { ApagarPartida } from "./ApagarPartida";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { Banidos } from "./Banidos";
@@ -99,6 +100,7 @@ function Detalhe({
   communityId,
   comunidade,
   aoMudar,
+  aoMostrar,
   painelDaDona,
   revogando,
   saida,
@@ -107,7 +109,8 @@ function Detalhe({
 }: {
   communityId: string;
   comunidade: Comunidade;
-  aoMudar: () => void;
+  aoMudar: (secao?: SecaoDaPagina) => void;
+  aoMostrar: () => void;
   painelDaDona: (
     abrindoLobby: boolean,
     encerrando: boolean,
@@ -123,6 +126,9 @@ function Detalhe({
   const [encerrando, setEncerrando] = useState(false);
   const [renomeando, setRenomeando] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
+  useEffect(() => {
+    aoMostrar();
+  }, [aoMostrar]);
   const carregarAsPartidas = useCallback(
     (signal: AbortSignal) => carregarPartidas(communityId, signal),
     [communityId],
@@ -266,6 +272,7 @@ function Conteudo({
   communityId,
   aoTentarDeNovo,
   aoMudar,
+  aoMostrar,
   painelDaDona,
   revogando,
   saida,
@@ -274,7 +281,8 @@ function Conteudo({
 }: {
   communityId: string;
   aoTentarDeNovo: () => void;
-  aoMudar: () => void;
+  aoMudar: (secao?: SecaoDaPagina) => void;
+  aoMostrar: () => void;
   painelDaDona: (
     abrindoLobby: boolean,
     encerrando: boolean,
@@ -307,6 +315,7 @@ function Conteudo({
       communityId={communityId}
       comunidade={resultado.comunidade}
       aoMudar={aoMudar}
+      aoMostrar={aoMostrar}
       painelDaDona={painelDaDona}
       revogando={revogando}
       saida={saida}
@@ -325,11 +334,18 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   // O CSS segura esta altura até a última carga chegar.
   const principal = useRef<HTMLElement>(null);
   const [altura, setAltura] = useState<number | null>(null);
+  const focoPendente = useRef<SecaoDaPagina | null>(null);
   const recarregar = () => {
     // Antes da troca: depois dela o conteúdo já saiu.
     setAltura(principal.current?.offsetHeight ?? null);
     setTentativa((atual) => atual + 1);
   };
+  const consumirFocoPendente = useCallback(() => {
+    const secao = focoPendente.current;
+    if (secao === null) return;
+    focoPendente.current = null;
+    focarSecao(secao);
+  }, []);
   const convite = useConvite(communityId, recarregar, novaBusca);
   const { descartar } = convite;
   const saida = useSaida(communityId);
@@ -338,15 +354,17 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     aoRevogar: convite.limparAvisoDoLimite,
     novaBusca,
     aoMudar: () => aoMudar(),
+    aoConfirmarRevogacao: () => focarSecao("convites"),
   });
-  const moderacao = useModeracao(communityId, { aoMudar: () => aoMudar() });
+  const moderacao = useModeracao(communityId, { aoMudar: (secao) => aoMudar(secao) });
   // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo" da
   // página em falha não se limpa: o que houver chegou com ela e ainda não apareceu.
-  const aoMudar = () => {
+  const aoMudar = (secao?: SecaoDaPagina) => {
     convite.limparAviso();
     saida.limparAviso();
     revogacao.limparAviso();
     moderacao.limparAviso();
+    focoPendente.current = secao ?? null;
     recarregar();
   };
 
@@ -381,6 +399,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
         communityId={communityId}
         aoTentarDeNovo={recarregar}
         aoMudar={aoMudar}
+        aoMostrar={consumirFocoPendente}
         painelDaDona={(abrindoLobby, encerrando, renomeando, excluindo) => (
           <>
             <GerarConvite
