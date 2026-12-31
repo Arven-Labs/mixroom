@@ -477,7 +477,7 @@ function Acoes({
             key="cancelar"
             type="button"
             className="botao"
-            onClick={() => foco.cancelar(() => setTroca(null))}
+            onClick={() => setTroca(null)}
           >
             Cancelar
           </button>
