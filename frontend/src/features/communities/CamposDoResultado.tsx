@@ -64,7 +64,7 @@ export function CamposDoResultado({
         <label key={campo} className="formulario__rotulo">
           {rotulo}
           <input
-            id={campo === "time1" ? idFoco : undefined}
+            id={campo === "time2" ? idFoco : undefined}
             className="formulario__campo"
             type="text"
             inputMode="numeric"
