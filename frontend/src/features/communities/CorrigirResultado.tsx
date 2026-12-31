@@ -61,7 +61,7 @@ export function CorrigirResultado({
       {...(descrito ? { "aria-describedby": descricao } : {})}
       onClick={() => {
         antes?.();
-        foco.cancelar(() => ir(para));
+        ir(para);
       }}
     >
       Voltar
