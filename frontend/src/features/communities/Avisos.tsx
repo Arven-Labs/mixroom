@@ -28,7 +28,7 @@ export function Aviso({
   const bloco = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    if (focar) bloco.current?.focus();
+    if (focar) bloco.current?.blur();
   }, [focar]);
 
   return (
