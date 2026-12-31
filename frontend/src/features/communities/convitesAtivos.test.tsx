@@ -678,6 +678,7 @@ describe("convites ativos: revogar", () => {
     await revogar(texto);
 
     expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(screen.getByRole("alert")).toHaveFocus();
     expect(tela.buscas()).toBe(antes + 1);
     expect(tela.cargas()).toBe(1);
     expect(linha(texto)).toBeInTheDocument();
@@ -706,6 +707,7 @@ describe("convites ativos: revogar", () => {
     await revogar(LINHA_A);
 
     expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.getByRole("alert")).toHaveFocus();
     expect(tela.buscas()).toBe(1);
   });
 
@@ -716,6 +718,7 @@ describe("convites ativos: revogar", () => {
     await avancar(10_000);
 
     expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(screen.getByRole("alert")).toHaveFocus();
   });
 
   it("204 e a lista nova falha: o código some mesmo assim", async () => {

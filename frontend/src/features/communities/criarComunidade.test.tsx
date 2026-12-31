@@ -341,6 +341,7 @@ describe("criar comunidade: o envio", () => {
     await criar();
 
     expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.getByRole("alert")).toHaveFocus();
     semFormulario();
     expect(tela.cargas()).toBe(1);
   });
