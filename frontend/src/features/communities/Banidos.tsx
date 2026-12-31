@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 
 import { carregarBanidos } from "../../api/communities";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 import { AVISOS_DA_MODERACAO, type useModeracao } from "./moderacao";
 import { quandoComSegundos } from "./Partidas";
@@ -38,6 +39,7 @@ function Lista({
 }: Props & { aoTentarDeNovo: () => void }) {
   const [confirmando, setConfirmando] = useState<string | null>(null);
   const prefixo = useId();
+  const foco = useFocoNaConfirmacao(confirmando);
   const carregar = useCallback(
     (signal: AbortSignal) => carregarBanidos(communityId, signal),
     [communityId],
@@ -72,13 +74,15 @@ function Lista({
             </span>
             {confirmando === banido.member_id ? (
               <div className="acoes">
-                <p className="vazio acoes__frase">A pessoa só volta com um convite.</p>
+                <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
+                  A pessoa só volta com um convite.
+                </p>
                 <button
                   key="confirmar"
                   type="button"
                   className="botao"
                   disabled={desabilitado}
-                  aria-describedby={texto}
+                  aria-describedby={`${foco.idFrase} ${texto}`}
                   onClick={(evento) => {
                     // O 2º clique de um clique duplo em "Desbanir" poderia cair aqui.
                     if (evento.detail > 1) return;
@@ -92,25 +96,29 @@ function Lista({
                   key="cancelar"
                   type="button"
                   className="botao"
-                  onClick={() => setConfirmando(null)}
+                  aria-describedby={`${foco.idFrase} ${texto}`}
+                  onClick={() => foco.cancelar(() => setConfirmando(null))}
                 >
                   Cancelar
                 </button>
               </div>
             ) : (
-              <button
-                key="desbanir"
-                type="button"
-                className="botao"
-                disabled={desabilitado}
-                aria-describedby={texto}
-                onClick={() => {
-                  limparAviso();
-                  setConfirmando(banido.member_id);
-                }}
-              >
-                Desbanir
-              </button>
+              <div className="acoes" tabIndex={-1}>
+                <button
+                  key="desbanir"
+                  id={foco.idDoGatilho(banido.member_id)}
+                  type="button"
+                  className="botao"
+                  disabled={desabilitado}
+                  aria-describedby={texto}
+                  onClick={() => {
+                    limparAviso();
+                    setConfirmando(banido.member_id);
+                  }}
+                >
+                  Desbanir
+                </button>
+              </div>
             )}
           </li>
         );

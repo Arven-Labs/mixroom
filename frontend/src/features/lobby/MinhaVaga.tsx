@@ -19,6 +19,7 @@ import {
 import { iniciarPartida, type ResultadoDeInicio } from "../../api/matches";
 import { Aviso, SESSAO_INATIVA } from "../communities/Avisos";
 import { useCarga } from "../communities/useCarga";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Quadro, type AssentoNumerado } from "./Quadro";
 import {
   MAX_JOGADORES_NO_LOBBY,
@@ -141,6 +142,7 @@ function Acoes({
   const [emVoo, setEmVoo] = useState(false);
   const [confirmando, setConfirmando] = useState<"iniciar" | "encerrar" | null>(null);
   const [troca, setTroca] = useState<TrocaEmCurso | null>(null);
+  const foco = useFocoNaConfirmacao(confirmando);
   const [semSessao, setSemSessao] = useState(false);
   // O pedido de um clique que falhou.
   const [semConfirmacao, setSemConfirmacao] = useState<Pedido | null>(null);
@@ -324,15 +326,18 @@ function Acoes({
         </div>
       ) : null}
       {mando ? (
-        <div className="acoes">
+        <div className="acoes" tabIndex={-1}>
           {confirmando === "iniciar" ? (
             <>
-              <p className="vazio acoes__frase">Os times são gravados como estão agora.</p>
+              <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
+                Os times são gravados como estão agora.
+              </p>
               <button
                 key="confirmar"
                 type="button"
                 className="botao"
                 disabled={desabilitado}
+                aria-describedby={foco.idFrase}
                 onClick={(evento) => {
                   // O 2º clique de um clique duplo em "Iniciar partida" poderia cair aqui.
                   if (evento.detail > 1) return;
@@ -345,7 +350,8 @@ function Acoes({
                 key="cancelar"
                 type="button"
                 className="botao"
-                onClick={() => setConfirmando(null)}
+                aria-describedby={foco.idFrase}
+                onClick={() => foco.cancelar(() => setConfirmando(null))}
               >
                 Cancelar
               </button>
@@ -354,6 +360,7 @@ function Acoes({
             <>
               <button
                 key="iniciar"
+                id={foco.idDoGatilho("iniciar")}
                 type="button"
                 className="botao"
                 disabled={desabilitado || faltaTime(lobby)}
@@ -367,15 +374,18 @@ function Acoes({
         </div>
       ) : null}
       {mando ? (
-        <div className="acoes">
+        <div className="acoes" tabIndex={-1}>
           {confirmando === "encerrar" ? (
             <>
-              <p className="vazio acoes__frase">Encerrar apaga o lobby para todos.</p>
+              <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
+                Encerrar apaga o lobby para todos.
+              </p>
               <button
                 key="confirmar"
                 type="button"
                 className="botao"
                 disabled={desabilitado}
+                aria-describedby={foco.idFrase}
                 onClick={(evento) => {
                   // "Confirmar" cobre a borda de baixo do "Encerrar lobby": o 2º clique de um
                   // clique duplo cairia aqui. `detail` é 1 num clique e 0 pelo teclado.
@@ -389,7 +399,8 @@ function Acoes({
                 key="cancelar"
                 type="button"
                 className="botao"
-                onClick={() => setConfirmando(null)}
+                aria-describedby={foco.idFrase}
+                onClick={() => foco.cancelar(() => setConfirmando(null))}
               >
                 Cancelar
               </button>
@@ -397,6 +408,7 @@ function Acoes({
           ) : (
             <button
               key="encerrar"
+              id={foco.idDoGatilho("encerrar")}
               type="button"
               className="botao"
               // Com a confirmação de início aberta, "Confirmar encerramento" nasceria no

@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 
 import type { Membro } from "../../api/communities";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso } from "./Avisos";
 import { AVISOS_DA_MODERACAO, type useModeracao } from "./moderacao";
 import { quandoComSegundos } from "./Partidas";
@@ -34,6 +35,9 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
     null,
   );
   const prefixo = useId();
+  const foco = useFocoNaConfirmacao(
+    confirmando === null ? null : `${confirmando.acao}-${confirmando.id}`,
+  );
   const { aviso, emVoo, agir, conferir, limparAviso } = moderacao;
   const desabilitado = emVoo || bloqueado;
 
@@ -69,13 +73,15 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
               </span>
               {!souDona || membro.member_id === meuId ? null : pedida !== null ? (
                 <div className="acoes">
-                  <p className="vazio acoes__frase">{CONFIRMACOES[pedida].frase}</p>
+                  <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
+                    {CONFIRMACOES[pedida].frase}
+                  </p>
                   <button
                     key="confirmar"
                     type="button"
                     className="botao"
                     disabled={desabilitado}
-                    aria-describedby={descricao}
+                    aria-describedby={`${foco.idFrase} ${descricao}`}
                     onClick={(evento) => {
                       // O 2º clique de um clique duplo poderia cair aqui. `detail` é 1 num clique
                       // e 0 pelo teclado.
@@ -90,15 +96,17 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                     key="cancelar"
                     type="button"
                     className="botao"
-                    onClick={() => setConfirmando(null)}
+                    aria-describedby={`${foco.idFrase} ${descricao}`}
+                    onClick={() => foco.cancelar(() => setConfirmando(null))}
                   >
                     Cancelar
                   </button>
                 </div>
               ) : (
-                <div className="acoes">
+                <div className="acoes" tabIndex={-1}>
                   <button
                     key="remover"
+                    id={foco.idDoGatilho(`remover-${membro.member_id}`)}
                     type="button"
                     className="botao"
                     disabled={desabilitado}
@@ -109,6 +117,7 @@ export function Membros({ membros, meuId, souDona, moderacao, bloqueado }: Props
                   </button>
                   <button
                     key="banir"
+                    id={foco.idDoGatilho(`banir-${membro.member_id}`)}
                     type="button"
                     className="botao"
                     disabled={desabilitado}

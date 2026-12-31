@@ -200,6 +200,20 @@ describe("sair da comunidade: o botão", () => {
     expect(screen.queryByText(FRASE)).toBeNull();
     expect(tela.pedidos()).toBe(antes);
   });
+
+  it("abre com o foco na frase, descreve os botões e Cancelar devolve o foco ao botão", async () => {
+    await abrir();
+
+    await clicar(SAIR);
+
+    expect(screen.getByText(FRASE)).toHaveFocus();
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(FRASE);
+    expect(botao(CANCELAR)).toHaveAccessibleDescription(FRASE);
+
+    await clicar(CANCELAR);
+
+    expect(botao(SAIR)).toHaveFocus();
+  });
 });
 
 describe("sair da comunidade: o envio", () => {
@@ -348,6 +362,18 @@ describe("sair da comunidade: com o lobby abrindo", () => {
     await clicar(CONFIRMAR);
 
     expect(tela.posts()).toHaveLength(0);
+  });
+
+  it("Cancelar com o gatilho bloqueado fica no bloco de ações", async () => {
+    await abrir({ abrir: preso, saidas: [saiu] });
+    await clicar(SAIR);
+    await clicar(ABRIR);
+    expect(botao(CONFIRMAR)).toBeDisabled();
+
+    await clicar(CANCELAR);
+
+    expect(botao(SAIR)).toBeDisabled();
+    expect(botao(SAIR).parentElement).toHaveFocus();
   });
 
   const criado = responde(201, lobby({ id: UUID_LOBBY_COM_LETRAS }));

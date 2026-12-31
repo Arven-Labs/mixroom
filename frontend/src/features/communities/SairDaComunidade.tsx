@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { sairDaComunidade, type ResultadoDeSaida } from "../../api/communities";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 
 type AvisoDeSaida = Exclude<ResultadoDeSaida["tipo"], "ok">;
@@ -82,18 +83,22 @@ export function SairDaComunidade({
   bloqueado: boolean;
 }) {
   const [confirmando, setConfirmando] = useState(false);
+  const foco = useFocoNaConfirmacao(confirmando ? "saida" : null);
 
   return (
     <>
-      <div className="acoes">
+      <div className="acoes" tabIndex={-1}>
         {confirmando ? (
           <>
-            <p className="vazio acoes__frase">Para voltar, você vai precisar de um convite.</p>
+            <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
+              Para voltar, você vai precisar de um convite.
+            </p>
             <button
               key="confirmar"
               type="button"
               className="botao"
               disabled={bloqueado}
+              aria-describedby={foco.idFrase}
               onClick={(evento) => {
                 // O 2º clique de um clique duplo em "Sair" poderia cair aqui. `detail` é 1 num
                 // clique e 0 pelo teclado.
@@ -108,7 +113,8 @@ export function SairDaComunidade({
               key="cancelar"
               type="button"
               className="botao"
-              onClick={() => setConfirmando(false)}
+              aria-describedby={foco.idFrase}
+              onClick={() => foco.cancelar(() => setConfirmando(false))}
             >
               Cancelar
             </button>
@@ -116,6 +122,7 @@ export function SairDaComunidade({
         ) : (
           <button
             key="sair"
+            id={foco.idDoGatilho("saida")}
             type="button"
             className="botao"
             disabled={emVoo || bloqueado}

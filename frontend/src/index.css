@@ -325,6 +325,11 @@ h2 {
   margin-bottom: 0;
 }
 
+.acoes--gatilho {
+  margin-top: 0.75rem;
+  margin-bottom: 0;
+}
+
 .acoes__frase {
   flex-basis: 100%;
 }
@@ -371,6 +376,15 @@ h2 {
 
 .acoes + .aviso {
   margin-bottom: 1rem;
+}
+
+/* O aviso depois do gatilho mantém o respiro de quando o botão era filho direto. */
+.acoes--gatilho + .aviso {
+  margin-bottom: 0;
+}
+
+.tela > .acoes--gatilho + .aviso {
+  margin-top: 0.75rem;
 }
 
 .botao:disabled {

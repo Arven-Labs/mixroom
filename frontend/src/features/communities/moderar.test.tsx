@@ -266,26 +266,78 @@ describe("os dois passos", () => {
     await clicarEm(noMembro2(nome));
 
     expect(linhaDoMembro(2)).toHaveTextContent(frase);
+    expect(screen.getByText(frase)).toHaveFocus();
     expect(screen.getByRole("button", { name: confirmar })).toBeEnabled();
+    expect(screen.getByRole("button", { name: confirmar })).toHaveAccessibleDescription(
+      `${frase} Membro 2 entrou em 02/12/2026 às 14:05:00`,
+    );
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveAccessibleDescription(
+      `${frase} Membro 2 entrou em 02/12/2026 às 14:05:00`,
+    );
     expect(tela.pedidos()).toHaveLength(antes);
 
     await clicar("Cancelar");
 
     expect(screen.queryByText(frase)).not.toBeInTheDocument();
     expect(noMembro2(nome)).toBeEnabled();
+    expect(noMembro2(nome)).toHaveFocus();
     expect(tela.pedidos()).toHaveLength(antes);
+  });
+
+  it("abrir a confirmação de outra linha leva o foco para a frase nova", async () => {
+    await abrir();
+    await clicarEm(noMembro2("Remover"));
+    expect(screen.getByText(FRASE_REMOVER)).toHaveFocus();
+
+    await clicarEm(within(linhaDoMembro(3)).getByRole("button", { name: "Banir" }));
+
+    expect(screen.getByText(FRASE_BANIR)).toHaveFocus();
+
+    await clicar("Cancelar");
+
+    expect(within(linhaDoMembro(3)).getByRole("button", { name: "Banir" })).toHaveFocus();
   });
 
   it("no desbanir, Cancelar volta sem enviar", async () => {
     const tela = await abrir();
     await clicar("Desbanir");
-    expect(screen.getByText(FRASE_DESBANIR)).toBeInTheDocument();
+    expect(screen.getByText(FRASE_DESBANIR)).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "Confirmar desbanimento" }),
+    ).toHaveAccessibleDescription(`${FRASE_DESBANIR} Banido em 03/12/2026 às 09:00:00`);
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveAccessibleDescription(
+      `${FRASE_DESBANIR} Banido em 03/12/2026 às 09:00:00`,
+    );
 
     await clicar("Cancelar");
 
     expect(screen.queryByText(FRASE_DESBANIR)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Desbanir" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Desbanir" })).toHaveFocus();
     expect(tela.vezes(DESBANIR)).toBe(0);
+  });
+
+  it("no desbanir, trocar de linha e Cancelar volta o foco ao botão da linha certa", async () => {
+    const OUTRO_BANIDO = "eeeeeeee-5555-4555-8555-555555555555";
+    await abrir({
+      banidos: [
+        responde(200, [
+          { member_id: BANIDO, banned_at: "2026-12-03T12:00:00Z" },
+          { member_id: OUTRO_BANIDO, banned_at: "2026-12-03T12:00:10Z" },
+        ]),
+      ],
+    });
+
+    await clicarEm(screen.getAllByRole("button", { name: "Desbanir" })[0] as HTMLElement);
+    expect(screen.getByText(FRASE_DESBANIR)).toHaveFocus();
+
+    await clicarEm(screen.getByRole("button", { name: "Desbanir" }));
+
+    expect(screen.getByText(FRASE_DESBANIR)).toHaveFocus();
+
+    await clicar("Cancelar");
+
+    expect(screen.getAllByRole("button", { name: "Desbanir" })[1]).toHaveFocus();
   });
 
   it.each([

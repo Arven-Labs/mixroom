@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { limparHistorico } from "../../api/matches";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, SESSAO_INATIVA } from "./Avisos";
 import { AvisoDaExclusao } from "./ApagarPartida";
 import { useExclusao } from "./useExclusao";
@@ -21,6 +22,7 @@ export function LimparHistorico({
   aoMudar,
 }: Props) {
   const [confirmando, setConfirmando] = useState(false);
+  const foco = useFocoNaConfirmacao(confirmando ? "limpeza" : null);
   const { emVoo, aviso, setAviso, semSessao, confirmar } = useExclusao({
     aoEnviar,
     aoMudar,
@@ -34,7 +36,7 @@ export function LimparHistorico({
     <>
       {confirmando ? (
         <div className="acoes">
-          <p className="vazio acoes__frase">
+          <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
             Todas as partidas encerradas saem do histórico, inclusive as que não estão na tela. A
             partida em andamento fica. Não dá para desfazer.
           </p>
@@ -43,6 +45,7 @@ export function LimparHistorico({
             type="button"
             className="botao"
             disabled={desabilitado}
+            aria-describedby={foco.idFrase}
             onClick={(evento) =>
               confirmar(evento.detail, pedir, () => {
                 setConfirmando(false);
@@ -56,24 +59,28 @@ export function LimparHistorico({
             key="cancelar"
             type="button"
             className="botao"
-            onClick={() => setConfirmando(false)}
+            aria-describedby={foco.idFrase}
+            onClick={() => foco.cancelar(() => setConfirmando(false))}
           >
             Cancelar
           </button>
         </div>
       ) : (
-        <button
-          key="limpar"
-          type="button"
-          className="botao"
-          disabled={desabilitado}
-          onClick={() => {
-            setAviso(null);
-            setConfirmando(true);
-          }}
-        >
-          Limpar histórico
-        </button>
+        <div className="acoes acoes--gatilho" tabIndex={-1}>
+          <button
+            key="limpar"
+            id={foco.idDoGatilho("limpeza")}
+            type="button"
+            className="botao"
+            disabled={desabilitado}
+            onClick={() => {
+              setAviso(null);
+              setConfirmando(true);
+            }}
+          >
+            Limpar histórico
+          </button>
+        </div>
       )}
       <AvisoDaExclusao aviso={aviso} aoAtualizar={aoMudar} bloqueado={desabilitado} />
     </>

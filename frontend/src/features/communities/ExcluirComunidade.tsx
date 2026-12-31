@@ -6,6 +6,7 @@ import {
   excluirComunidade,
   type ResultadoDeExclusaoDeComunidade,
 } from "../../api/communities";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 
 type AvisoDeExclusao = Exclude<
@@ -34,6 +35,7 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
   const [aviso, setAviso] = useState<AvisoDeExclusao | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   const pedidoEmVoo = useRef<AbortController | null>(null);
+  const foco = useFocoNaConfirmacao(confirmando ? "exclusao" : null);
 
   useEffect(() => {
     const aoSair = () => pedidoEmVoo.current?.abort();
@@ -80,12 +82,15 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
     <>
       {confirmando ? (
         <div className="acoes">
-          <p className="vazio acoes__frase">{FRASE}</p>
+          <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
+            {FRASE}
+          </p>
           <button
             key="confirmar"
             type="button"
             className="botao"
             disabled={desabilitado}
+            aria-describedby={foco.idFrase}
             onClick={(evento) => {
               // O 2º clique de um clique duplo em "Excluir comunidade" poderia cair aqui.
               if (evento.detail > 1) return;
@@ -100,24 +105,28 @@ export function ExcluirComunidade({ communityId, bloqueado, aoEnviar }: Props) {
             type="button"
             className="botao"
             disabled={desabilitado}
-            onClick={() => setConfirmando(false)}
+            aria-describedby={foco.idFrase}
+            onClick={() => foco.cancelar(() => setConfirmando(false))}
           >
             Cancelar
           </button>
         </div>
       ) : (
-        <button
-          key="excluir"
-          type="button"
-          className="botao"
-          disabled={desabilitado}
-          onClick={() => {
-            setAviso(null);
-            setConfirmando(true);
-          }}
-        >
-          Excluir comunidade
-        </button>
+        <div className="acoes acoes--gatilho" tabIndex={-1}>
+          <button
+            key="excluir"
+            id={foco.idDoGatilho("exclusao")}
+            type="button"
+            className="botao"
+            disabled={desabilitado}
+            onClick={() => {
+              setAviso(null);
+              setConfirmando(true);
+            }}
+          >
+            Excluir comunidade
+          </button>
+        </div>
       )}
       {aviso !== null ? <Aviso texto={AVISOS[aviso]} /> : null}
     </>
