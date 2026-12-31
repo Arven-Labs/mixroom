@@ -403,6 +403,7 @@ describe("salvar", () => {
     await salvar();
 
     expect(within(historico()).getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(within(historico()).getByRole("alert")).toHaveFocus();
     semBotao(CORRIGIR);
     semBotao(ATUALIZAR);
     expect(botao("Gerar convite")).toBeEnabled();

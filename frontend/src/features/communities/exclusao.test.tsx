@@ -100,6 +100,8 @@ const lista = (matches: unknown[], next_cursor: unknown = null) =>
 
 interface Opcoes {
   comunidade?: Record<string, unknown>;
+  /** Uma resposta por busca do detalhe; a última se repete. */
+  detalhes?: Pedido[];
   /** Uma resposta por busca das partidas; a última se repete. */
   partidas?: Pedido[];
   banidos?: unknown[];
@@ -118,12 +120,16 @@ async function abrir(opcoes: Opcoes = {}) {
   vi.stubEnv("TZ", "America/Sao_Paulo");
   vi.useFakeTimers();
   const partidas = [...(opcoes.partidas ?? [lista([partida(ID_NOVA)])])];
+  const detalhes = [
+    ...(opcoes.detalhes ?? [responde(200, detalhe(opcoes.comunidade ?? DONA))]),
+  ];
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
     const metodo = init?.method ?? "GET";
     if (metodo === "GET") {
       if (url === URL_DETALHE) {
-        return Promise.resolve(respostaJson(200, detalhe(opcoes.comunidade ?? DONA)));
+        const pedido = detalhes.length > 1 ? detalhes.shift() : detalhes[0];
+        if (pedido !== undefined) return pedido(init);
       }
       if (url === URL_LOBBIES) return Promise.resolve(respostaJson(200, []));
       if (url === URL_BANIDOS) {
@@ -432,6 +438,38 @@ describe("dois passos", () => {
 });
 
 describe("respostas", () => {
+  it.each<[Acao, Pedido]>([
+    [ACAO_APAGAR, semCorpo],
+    [ACAO_LIMPAR, responde(200, { deleted: 1 })],
+  ])("$nome: o sucesso devolve o foco ao cabeçalho de Partidas", async (acao, resposta) => {
+    await abrir({ escritas: escritasPara(acao, resposta) });
+
+    await comecar(acao);
+
+    expect(screen.getByRole("heading", { name: "Partidas" })).toHaveFocus();
+  });
+
+  it("se a recarga falha e Tentar de novo dá certo, não herda o foco da seção", async () => {
+    await abrir({
+      escritas: escritasPara(ACAO_APAGAR, semCorpo),
+      detalhes: [
+        responde(200, detalhe(DONA)),
+        responde(500, { code: "internal_error" }),
+        responde(200, detalhe(DONA)),
+      ],
+    });
+
+    await comecar(ACAO_APAGAR);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar a comunidade.",
+    );
+
+    await clicar("Tentar de novo");
+
+    expect(screen.getByRole("heading", { name: "Partidas" })).not.toHaveFocus();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it.each<Acao>(ACOES)("$nome: 404 not_found recarrega sem aviso", async (acao) => {
     const tela = await abrir({
       escritas: escritasPara(acao, responde(404, { code: "not_found" })),
@@ -451,6 +489,7 @@ describe("respostas", () => {
     await comecar(acao);
 
     expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.getByRole("alert")).toHaveFocus();
     semBotao(acao.botao);
     semBotao(acao.confirmar);
     expect(botao("Gerar convite")).toBeEnabled();
@@ -536,6 +575,28 @@ describe("sair da página", () => {
 
     expect(tela.vezes(`GET ${URL_DETALHE}`)).toBe(2);
     expect(botao(acao.botao)).toBeEnabled();
+  });
+
+  it("pageshow restaurado durante a recarga não herda o foco pendente da seção", async () => {
+    await abrir({
+      escritas: escritasPara(ACAO_APAGAR, semCorpo),
+      detalhes: [responde(200, detalhe(DONA)), preso, responde(200, detalhe(DONA))],
+    });
+
+    await comecar(ACAO_APAGAR);
+    await act(async () => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    await act(async () => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await avancar();
+
+    expect(screen.getByRole("heading", { name: "Partidas" })).not.toHaveFocus();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it.each<Acao>(ACOES)("$nome: desmontar aborta o pedido em voo", async (acao) => {

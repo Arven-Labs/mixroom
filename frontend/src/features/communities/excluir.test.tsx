@@ -276,6 +276,7 @@ describe("excluir comunidade: a confirmação", () => {
     await clicar(CONFIRMAR);
 
     expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.getByRole("alert")).toHaveFocus();
     semBotao(EXCLUIR);
     semBotao(CONFIRMAR);
   });

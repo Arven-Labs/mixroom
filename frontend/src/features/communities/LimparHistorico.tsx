@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { limparHistorico } from "../../api/matches";
+import type { SecaoDaPagina } from "../focoNaSecao";
 import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, SESSAO_INATIVA } from "./Avisos";
 import { AvisoDaExclusao } from "./ApagarPartida";
@@ -12,7 +13,7 @@ interface Props {
   communityId: string;
   bloqueado: boolean;
   aoEnviar: (emVoo: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (secao?: SecaoDaPagina) => void;
 }
 
 export function LimparHistorico({
@@ -30,7 +31,7 @@ export function LimparHistorico({
   const desabilitado = emVoo || bloqueado;
   const pedir = (sinal: AbortSignal) => limparHistorico(communityId, sinal);
 
-  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
+  if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
 
   return (
     <>

@@ -6,6 +6,7 @@ import {
   removerMembro,
   type ResultadoDeModeracao,
 } from "../../api/communities";
+import type { SecaoDaPagina } from "../focoNaSecao";
 import { MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 
 export type Acao = "remover" | "banir" | "desbanir";
@@ -47,9 +48,13 @@ interface Envio {
 
 /**
  * Remover, banir e desbanir. Mora na página para o aviso do `pageshow` sobreviver à recarga do
- * "voltar". `aoMudar` recarrega a página. Quem autoriza cada ação é o servidor.
+ * "voltar". `aoMudar(secao)` recarrega a página e leva o foco ao cabeçalho da seção. Quem autoriza
+ * cada ação é o servidor.
  */
-export function useModeracao(communityId: string, efeitos: { aoMudar: () => void }) {
+export function useModeracao(
+  communityId: string,
+  efeitos: { aoMudar: (secao?: SecaoDaPagina) => void },
+) {
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [emVoo, setEmVoo] = useState(false);
   const pedidoEmVoo = useRef<(Envio & { controlador: AbortController }) | null>(null);
@@ -98,7 +103,7 @@ export function useModeracao(communityId: string, efeitos: { aoMudar: () => void
     pedidoEmVoo.current = null;
     setEmVoo(false);
 
-    if (resultado.tipo === "ok") efeitos.aoMudar();
+    if (resultado.tipo === "ok") efeitos.aoMudar(secaoDe(acao));
     else setAviso({ tipo: resultado.tipo, secao: secaoDe(acao) });
   };
 

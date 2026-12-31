@@ -543,6 +543,7 @@ describe("quando não se sabe se valeu", () => {
     await salvar();
 
     expect(within(secao()).getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(within(secao()).getByRole("alert")).toHaveFocus();
     semBotao(REGISTRAR);
     semBotao(ATUALIZAR);
     expect(botao("Abrir lobby")).toBeEnabled();

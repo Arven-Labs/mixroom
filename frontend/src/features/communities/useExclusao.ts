@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { ResultadoDeExclusao } from "../../api/matches";
+import type { SecaoDaPagina } from "../focoNaSecao";
 import { MUITAS_TENTATIVAS } from "./Avisos";
 
 type Falha = Exclude<ResultadoDeExclusao["tipo"], "ok" | "sessao" | "nao_encontrado">;
@@ -14,14 +15,15 @@ type Pedir = (sinal: AbortSignal) => Promise<ResultadoDeExclusao>;
 
 /**
  * O envio confirmado de apagar uma partida ou limpar o histórico. O estado mora no componente;
- * `aoMudar` recarrega a página em sucesso e em 404 (já apagado ou página velha).
+ * `aoMudar` recarrega a página em sucesso e em 404 (já apagado ou página velha), com o foco no
+ * cabeçalho da seção de Partidas.
  */
 export function useExclusao({
   aoEnviar,
   aoMudar,
 }: {
   aoEnviar: (emVoo: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (secao?: SecaoDaPagina) => void;
 }) {
   const [emVoo, setEmVoo] = useState(false);
   const [aviso, setAviso] = useState<Falha | null>(null);
@@ -55,7 +57,7 @@ export function useExclusao({
     setEmVoo(false);
     aoEnviar(false);
 
-    if (resultado.tipo === "ok" || resultado.tipo === "nao_encontrado") aoMudar();
+    if (resultado.tipo === "ok" || resultado.tipo === "nao_encontrado") aoMudar("partidas");
     else if (resultado.tipo === "sessao") setSemSessao(true);
     else setAviso(resultado.tipo);
   };

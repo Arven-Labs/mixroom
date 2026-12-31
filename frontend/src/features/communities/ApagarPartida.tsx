@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { apagarPartida } from "../../api/matches";
+import type { SecaoDaPagina } from "../focoNaSecao";
 import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, SESSAO_INATIVA } from "./Avisos";
 import { AVISOS_DA_EXCLUSAO, useExclusao } from "./useExclusao";
@@ -35,7 +36,7 @@ interface Props {
   descritoPor: string;
   bloqueado: boolean;
   aoEnviar: (emVoo: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (secao?: SecaoDaPagina) => void;
 }
 
 export function ApagarPartida({
@@ -55,7 +56,7 @@ export function ApagarPartida({
   const desabilitado = emVoo || bloqueado;
   const pedir = (sinal: AbortSignal) => apagarPartida(matchId, sinal);
 
-  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
+  if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
 
   return (
     <>

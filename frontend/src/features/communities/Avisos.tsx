@@ -1,5 +1,7 @@
 /** Carregando e aviso de falha, usados pelas telas de comunidade e pelo botão do lobby. */
 
+import { useEffect, useRef } from "react";
+
 export function Carregando() {
   return (
     <p role="status" aria-live="polite" className="status">
@@ -13,20 +15,34 @@ export function Aviso({
   aoTentarDeNovo,
   bloqueado = false,
   rotulo = "Tentar de novo",
+  focar = false,
 }: {
   texto: string;
   aoTentarDeNovo?: () => void;
   rotulo?: string;
   /** Tentar de novo agora cortaria um envio em andamento. */
   bloqueado?: boolean;
+  /** O aviso que substitui os controles recebe o foco ao montar (bloco com `tabIndex={-1}`). */
+  focar?: boolean;
 }) {
+  const bloco = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (focar) bloco.current?.focus();
+  }, [focar]);
+
   return (
     <>
-      <p role="alert" className="aviso">
+      <p ref={bloco} role="alert" className="aviso" tabIndex={focar ? -1 : undefined}>
         {texto}
       </p>
       {aoTentarDeNovo !== undefined ? (
-        <button type="button" className="botao" disabled={bloqueado} onClick={aoTentarDeNovo}>
+        <button
+          type="button"
+          className="botao"
+          disabled={bloqueado}
+          onClick={() => aoTentarDeNovo()}
+        >
           {rotulo}
         </button>
       ) : null}

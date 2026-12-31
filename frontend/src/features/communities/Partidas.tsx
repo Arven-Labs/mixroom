@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import type { Membro } from "../../api/communities";
 import { carregarMaisPartidas, type Partida, type Placar, type ResultadoDePartidas } from "../../api/matches";
+import { idDaSecao } from "../focoNaSecao";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 
 const doisDigitos = (numero: number) => String(numero).padStart(2, "0");
@@ -90,11 +91,13 @@ export function Historico({
   acoes,
   limpar,
 }: Props & { communityId: string; acoes: AcoesDaEncerrada; limpar?: ReactNode }) {
-  const titulo = useId();
+  const titulo = idDaSecao("partidas");
   if (resultado?.tipo === "falha") return null;
   return (
     <section aria-labelledby={titulo}>
-      <h2 id={titulo}>Partidas</h2>
+      <h2 id={titulo} tabIndex={-1}>
+        Partidas
+      </h2>
       <Lista
         communityId={communityId}
         resultado={resultado}

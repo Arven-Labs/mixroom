@@ -598,6 +598,14 @@ describe("convites ativos: revogar", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("o 204 devolve o foco ao cabeçalho de Convites ativos", async () => {
+    await abrir({ revogacoes: [revogado] });
+
+    await revogar(LINHA_A);
+
+    expect(screen.getByRole("heading", { name: TITULO })).toHaveFocus();
+  });
+
   it("o 204 não apaga outro aviso da geração", async () => {
     await abrir({ geracoes: [responde(500, {})], revogacoes: [revogado] });
     await clicar(GERAR);

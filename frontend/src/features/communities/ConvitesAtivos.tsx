@@ -6,6 +6,7 @@ import {
   type Convite,
   type ResultadoDeRevogacao,
 } from "../../api/communities";
+import { idDaSecao } from "../focoNaSecao";
 import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, Carregando, SESSAO_INATIVA } from "./Avisos";
 import { useCarga } from "./useCarga";
@@ -24,6 +25,8 @@ interface Efeitos {
   aoRevogar: () => void;
   /** Pede a lista de novo. */
   novaBusca: () => void;
+  /** A revogação deu certo e a lista remonta: o foco vai ao cabeçalho da seção. */
+  aoConfirmarRevogacao: () => void;
   /** Quem revoga já não é membro: a página está velha. */
   aoMudar: () => void;
 }
@@ -82,6 +85,7 @@ export function useRevogacao(communityId: string, efeitos: Efeitos) {
       efeitos.esquecer(conviteId);
       efeitos.aoRevogar();
       efeitos.novaBusca();
+      efeitos.aoConfirmarRevogacao();
     } else if (resultado.tipo === "nao_encontrado") {
       efeitos.aoMudar();
     } else {
@@ -137,12 +141,14 @@ interface PropsDaSecao {
 }
 
 export function ConvitesAtivos({ versao, ...props }: PropsDaSecao) {
-  const titulo = useId();
+  const titulo = idDaSecao("convites");
   const { aviso } = props.revogacao;
 
   return (
     <section className="convite" aria-labelledby={titulo}>
-      <h2 id={titulo}>Convites ativos</h2>
+      <h2 id={titulo} tabIndex={-1}>
+        Convites ativos
+      </h2>
       <Lista key={versao} {...props} />
       {aviso !== null ? <Aviso texto={AVISOS[aviso]} /> : null}
     </section>
