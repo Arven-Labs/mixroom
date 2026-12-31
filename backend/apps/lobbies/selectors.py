@@ -3,21 +3,31 @@
 import uuid
 
 from django.contrib.postgres.aggregates import JSONBAgg
-from django.db.models import F, Q, QuerySet, Value
+from django.db.models import Exists, F, OuterRef, Q, QuerySet, Value
 from django.db.models.functions import JSONObject
 from django.utils import timezone
+
+from apps.communities.models import Membership
 
 from . import rules
 from .models import Lobby, LobbySeat
 
 
 def _with_seats(lobbies: QuerySet[Lobby]) -> QuerySet[Lobby]:
-    """Anota as vagas na mesma consulta do lobby (P-26).
+    """Anota as vagas e `created_by_active` na mesma consulta do lobby (P-26).
 
     Duas consultas em READ COMMITTED veem snapshots diferentes: um lobby encerrado entre elas
-    sairia com `seats: []`, de um lobby que já não existe.
+    sairia com `seats: []`, de um lobby que já não existe; e o criador que saísse entre elas
+    sairia com `created_by_active: false` mesmo estando entre as vagas lidas.
     """
     return lobbies.annotate(
+        _created_by_active=Exists(
+            Membership.objects.filter(
+                community_id=OuterRef("community_id"),
+                account_id=OuterRef("created_by_id"),
+                joined_at__lte=OuterRef("created_at"),
+            )
+        ),
         seats_data=JSONBAgg(
             JSONObject(
                 member_id=F("seats__membership__member_id"),
@@ -28,12 +38,12 @@ def _with_seats(lobbies: QuerySet[Lobby]) -> QuerySet[Lobby]:
             filter=Q(seats__isnull=False),
             default=Value([]),
             ordering=("seats__joined_at", "seats__pk"),
-        )
+        ),
     )
 
 
 def lobbies_of(community_id: uuid.UUID) -> QuerySet[Lobby]:
-    """Nenhum ou um; o parado (P-25) já não aparece. Vagas anotadas em `seats_data`."""
+    """Nenhum ou um; o parado (P-25) já não aparece. Vagas e `created_by_active` anotados."""
     return _with_seats(
         Lobby.objects.filter(
             community_id=community_id, last_activity_at__gt=rules.idle_cutoff(timezone.now())
@@ -42,7 +52,7 @@ def lobbies_of(community_id: uuid.UUID) -> QuerySet[Lobby]:
 
 
 def lobby_with_seats(lobby_id: uuid.UUID) -> Lobby | None:
-    """O lobby (mesmo parado) com as vagas anotadas em `seats_data`, numa consulta só."""
+    """O lobby (mesmo parado) com vagas e `created_by_active` anotados, numa consulta só."""
     return _with_seats(Lobby.objects.filter(pk=lobby_id)).first()
 
 
