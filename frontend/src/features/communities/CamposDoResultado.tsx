@@ -92,7 +92,7 @@ export function CamposDoResultado({
           <option key={nome} value={nome} />
         ))}
       </datalist>
-      <div className="acoes" tabIndex={-1}>
+      <div className="acoes">
         <button
           key="continuar"
           id={idContinuar}
