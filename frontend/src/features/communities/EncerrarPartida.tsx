@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { cancelarPartida, registrarResultado } from "../../api/matches";
+import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, SESSAO_INATIVA } from "./Avisos";
 import { AvisoDoEnvio, CamposDoResultado, type Digitado } from "./CamposDoResultado";
 import { lerPlacar } from "./placar";
@@ -27,6 +28,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
     aoEnviar,
     aoMudar,
   });
+  const foco = useFocoNaConfirmacao(passo === "botoes" ? null : passo);
 
   const placar = lerPlacar(digitado.time1, digitado.time2, digitado.mapa);
   const desabilitado = emVoo || bloqueado;
@@ -41,8 +43,14 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
-  const voltar = (para: Passo) => (
-    <button key="voltar" type="button" className="botao" onClick={() => ir(para)}>
+  const voltar = (para: Passo, descrito = false) => (
+    <button
+      key="voltar"
+      type="button"
+      className="botao"
+      {...(descrito ? { "aria-describedby": foco.idFrase } : {})}
+      onClick={() => foco.cancelar(() => ir(para))}
+    >
       Voltar
     </button>
   );
@@ -50,9 +58,10 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
   return (
     <>
       {passo === "botoes" ? (
-        <div className="acoes">
+        <div className="acoes" tabIndex={-1}>
           <button
             key="registrar"
+            id={foco.idDoGatilho("formulario")}
             type="button"
             className="botao"
             disabled={desabilitado}
@@ -62,6 +71,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
           </button>
           <button
             key="cancelar"
+            id={foco.idDoGatilho("cancelamento")}
             type="button"
             className="botao"
             disabled={desabilitado}
@@ -82,11 +92,13 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
           podeContinuar={!desabilitado && placar !== null}
           aoContinuar={() => ir("resultado")}
           voltar={voltar("botoes")}
+          idFoco={foco.idFrase}
+          idContinuar={foco.idDoGatilho("resultado")}
         />
       ) : null}
       {passo === "resultado" && placar !== null ? (
         <div className="acoes">
-          <p className="vazio acoes__frase">
+          <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
             {placar.time1} x {placar.time2} em {placar.mapa}. Depois de salvar, só a responsável
             pode corrigir.
           </p>
@@ -95,6 +107,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
             type="button"
             className="botao"
             disabled={desabilitado}
+            aria-describedby={foco.idFrase}
             onClick={(evento) =>
               confirmar(
                 evento.detail,
@@ -105,24 +118,27 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
           >
             Confirmar resultado
           </button>
-          {voltar("formulario")}
+          {voltar("formulario", true)}
         </div>
       ) : null}
       {passo === "cancelamento" ? (
         <div className="acoes">
-          <p className="vazio acoes__frase">A partida é apagada e não entra no histórico.</p>
+          <p id={foco.idFrase} tabIndex={-1} className="vazio acoes__frase">
+            A partida é apagada e não entra no histórico.
+          </p>
           <button
             key="confirmar-cancelamento"
             type="button"
             className="botao"
             disabled={desabilitado}
+            aria-describedby={foco.idFrase}
             onClick={(evento) =>
               confirmar(evento.detail, (sinal) => cancelarPartida(matchId, sinal), passos)
             }
           >
             Confirmar cancelamento
           </button>
-          {voltar("botoes")}
+          {voltar("botoes", true)}
         </div>
       ) : null}
       <AvisoDoEnvio aviso={aviso} aoAtualizar={aoMudar} bloqueado={desabilitado} />

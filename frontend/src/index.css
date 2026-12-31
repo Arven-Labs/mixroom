@@ -330,6 +330,12 @@ h2 {
   margin-bottom: 0;
 }
 
+/* O gatilho logo após o cabeçalho é inline-level como o `.botao` que substitui: a margem não
+   colapsa com o `margin-bottom` do `.cabecalho`, e o botão mantém o espaço de antes. */
+.cabecalho + .acoes--gatilho {
+  display: inline-flex;
+}
+
 .acoes__frase {
   flex-basis: 100%;
 }

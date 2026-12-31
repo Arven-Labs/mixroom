@@ -174,6 +174,18 @@ describe("renomear comunidade: o formulário", () => {
     expect(tela.patches()).toHaveLength(0);
   });
 
+  it("abre com o foco no campo, e Cancelar devolve o foco ao botão", async () => {
+    await abrir();
+
+    await clicar(RENOMEAR);
+
+    expect(campo()).toHaveFocus();
+
+    await clicar(CANCELAR);
+
+    expect(botao(RENOMEAR)).toHaveFocus();
+  });
+
   it("não envia nome vazio ou só com espaços", async () => {
     const tela = await abrir();
     await clicar(RENOMEAR);

@@ -230,6 +230,35 @@ describe("registrar resultado", () => {
     expect(tela.chamadas(URL_RESULTADO)).toHaveLength(0);
   });
 
+  it("abre o formulário com o foco no Time 1, e Voltar devolve o foco ao botão", async () => {
+    await abrir();
+
+    await clicar(REGISTRAR);
+
+    expect(campo("Time 1")).toHaveFocus();
+
+    await clicar(VOLTAR);
+
+    expect(botao(REGISTRAR)).toHaveFocus();
+  });
+
+  it("a frase do resultado recebe o foco, descreve Confirmar e Voltar, e Voltar devolve ao Continuar", async () => {
+    await abrir();
+    await clicar(REGISTRAR);
+    digitar("13", "7", "de_dust2");
+
+    await clicar(CONTINUAR);
+
+    expect(screen.getByText(FRASE)).toHaveFocus();
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(FRASE);
+    expect(botao(VOLTAR)).toHaveAccessibleDescription(FRASE);
+
+    await clicar(VOLTAR);
+
+    expect(botao(CONTINUAR)).toHaveFocus();
+    expect(campo("Time 1")).toHaveValue("13");
+  });
+
   it("o mapa sugere os nomes comuns e aceita outro", async () => {
     await abrir();
     await clicar(REGISTRAR);
@@ -367,6 +396,20 @@ describe("cancelar partida", () => {
     expect(botao(REGISTRAR)).toBeInTheDocument();
     expect(screen.queryByText(FRASE_CANCELAR)).not.toBeInTheDocument();
     expect(tela.chamadas(URL_CANCELAR)).toHaveLength(0);
+  });
+
+  it("a frase do cancelamento recebe o foco, descreve Confirmar e Voltar, e Voltar devolve ao botão", async () => {
+    await abrir();
+
+    await clicar(CANCELAR);
+
+    expect(screen.getByText(FRASE_CANCELAR)).toHaveFocus();
+    expect(botao(CONFIRMAR_CANCELAMENTO)).toHaveAccessibleDescription(FRASE_CANCELAR);
+    expect(botao(VOLTAR)).toHaveAccessibleDescription(FRASE_CANCELAR);
+
+    await clicar(VOLTAR);
+
+    expect(botao(CANCELAR)).toHaveFocus();
   });
 
   it("confirmar manda um POST com o token e recarrega a página no 204", async () => {
@@ -521,6 +564,31 @@ describe("enquanto um envio está em voo", () => {
     tela.unmount();
 
     expect(sinal?.aborted).toBe(true);
+  });
+
+  it("Voltar com o gatilho bloqueado fica no bloco de ações", async () => {
+    await abrir({ abrirLobby: preso });
+    await clicar(CANCELAR);
+    await clicar("Abrir lobby");
+    expect(botao(CONFIRMAR_CANCELAMENTO)).toBeDisabled();
+
+    await clicar(VOLTAR);
+
+    expect(botao(CANCELAR)).toBeDisabled();
+    expect(botao(CANCELAR).parentElement).toHaveFocus();
+  });
+
+  it("Voltar da confirmação com o Continuar bloqueado fica no bloco de ações", async () => {
+    await abrir({ abrirLobby: preso });
+    await ateConfirmar();
+
+    await clicar("Abrir lobby");
+    expect(botao(CONFIRMAR)).toBeDisabled();
+
+    await clicar(VOLTAR);
+
+    expect(botao(CONTINUAR)).toBeDisabled();
+    expect(botao(CONTINUAR).parentElement).toHaveFocus();
   });
 
   it("com o lobby abrindo, os dois botões ficam apagados", async () => {

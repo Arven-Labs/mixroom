@@ -188,7 +188,7 @@ describe("quem vê o botão", () => {
     digitar("13", "7", "de_dust2");
     await clicar(CONTINUAR);
 
-    expect(botao(CONFIRMAR)).toHaveAccessibleDescription("01/01/2027 às 23:30");
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(`${FRASE} 01/01/2027 às 23:30`);
   });
 
   it.each([
@@ -218,6 +218,37 @@ describe("formulário", () => {
     expect(screen.queryByLabelText("Time 1")).not.toBeInTheDocument();
     expect(botao(CORRIGIR)).toBeEnabled();
     expect(tela.chamadas(resultadoDe(ID_NOVA))).toHaveLength(0);
+  });
+
+  it("abre com o foco no Time 1, e Voltar devolve o foco ao botão da linha certa", async () => {
+    await abrir({ partidas: [partida(ID_NOVA), partida(ID_VELHA)] });
+
+    await apertar(botoes(CORRIGIR)[1] as HTMLElement);
+
+    expect(campo("Time 1")).toHaveFocus();
+
+    await clicar(VOLTAR);
+
+    expect(botoes(CORRIGIR)[1]).toHaveFocus();
+  });
+
+  it("a frase da confirmação recebe o foco, descreve Confirmar e Voltar com a data, e Voltar devolve ao Continuar", async () => {
+    vi.stubEnv("TZ", "America/Sao_Paulo");
+    await abrir({ partidas: [partida(ID_NOVA)] });
+    await clicar(CORRIGIR);
+    digitar("13", "7", "de_dust2");
+
+    await clicar(CONTINUAR);
+
+    const descricao = `${FRASE} 03/01/2027 às 14:05`;
+    expect(screen.getByText(FRASE)).toHaveFocus();
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(descricao);
+    expect(botao(VOLTAR)).toHaveAccessibleDescription(descricao);
+
+    await clicar(VOLTAR);
+
+    expect(botao(CONTINUAR)).toHaveFocus();
+    expect(campo("Time 2")).toHaveValue("7");
   });
 
   it("desistir pelo Voltar esquece o digitado: reabre com o resultado atual", async () => {
@@ -479,5 +510,29 @@ describe("uma escrita por vez", () => {
 
     expect(botao(CONFIRMAR)).toBeDisabled();
     expect(botao(VOLTAR)).toBeEnabled();
+  });
+
+  it("Voltar do formulário com o gatilho bloqueado fica no bloco de ações", async () => {
+    await abrir({ abrirLobby: preso });
+    await clicar(CORRIGIR);
+    await clicar("Abrir lobby");
+
+    await clicar(VOLTAR);
+
+    expect(botao(CORRIGIR)).toBeDisabled();
+    expect(botao(CORRIGIR).parentElement).toHaveFocus();
+  });
+
+  it("Voltar da confirmação com o Continuar bloqueado fica no bloco de ações", async () => {
+    await abrir({ abrirLobby: preso });
+    await ateConfirmar();
+
+    await clicar("Abrir lobby");
+    expect(botao(CONFIRMAR)).toBeDisabled();
+
+    await clicar(VOLTAR);
+
+    expect(botao(CONTINUAR)).toBeDisabled();
+    expect(botao(CONTINUAR).parentElement).toHaveFocus();
   });
 });
