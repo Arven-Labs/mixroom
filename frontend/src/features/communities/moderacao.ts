@@ -103,7 +103,7 @@ export function useModeracao(
     pedidoEmVoo.current = null;
     setEmVoo(false);
 
-    if (resultado.tipo === "ok") efeitos.aoMudar(secaoDe(acao));
+    if (resultado.tipo === "ok") efeitos.aoMudar(secaoDe("remover"));
     else setAviso({ tipo: resultado.tipo, secao: secaoDe(acao) });
   };
 
