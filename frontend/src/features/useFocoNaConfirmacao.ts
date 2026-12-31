@@ -33,7 +33,7 @@ export function useFocoNaConfirmacao(chave: string | null) {
     anterior.current = chave;
     if (voltar.current) {
       voltar.current = false;
-      const chaveDoGatilho = alvoDoFechamento.current ?? antes;
+      const chaveDoGatilho = antes;
       alvoDoFechamento.current = null;
       if (chaveDoGatilho !== null) {
         const alvo = document.getElementById(idDoGatilho(idFrase, chaveDoGatilho));
