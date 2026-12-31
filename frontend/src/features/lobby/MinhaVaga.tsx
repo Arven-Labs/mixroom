@@ -440,7 +440,6 @@ function Acoes({
           <a href={comunidade}>página da comunidade</a>.
         </p>
       ) : null}
-      <Quadro lobby={lobby} controles={mando ? botoesDeMover : undefined} />
       {/* Depois do quadro: abrir a escolha não empurra os cards para baixo. */}
       {mando && pedidoDeTroca !== null ? (
         <div className="acoes">
@@ -483,6 +482,7 @@ function Acoes({
           </button>
         </div>
       ) : null}
+      <Quadro lobby={lobby} controles={mando ? botoesDeMover : undefined} />
       {falhouMover ? <div className="aviso-fixo">{avisoDeFalha}</div> : null}
     </>
   );
