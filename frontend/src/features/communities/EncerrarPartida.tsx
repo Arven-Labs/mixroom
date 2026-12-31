@@ -49,7 +49,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
       type="button"
       className="botao"
       {...(descrito ? { "aria-describedby": foco.idFrase } : {})}
-      onClick={() => foco.cancelar(() => ir(para))}
+      onClick={() => ir(para)}
     >
       Voltar
     </button>
