@@ -248,6 +248,58 @@ def test_the_lobby_list_keeps_its_seats_when_the_lobby_is_closed_during_the_read
     assert not Lobby.objects.filter(pk=table.lobby.pk).exists()
 
 
+@pytest.mark.django_db(transaction=True)
+def test_the_lobby_list_keeps_created_by_active_when_the_creator_leaves_during_the_read(
+    table: Table, client_for: ClientFor
+) -> None:
+    services.join(table.caio, table.lobby.pk)
+    bia = str(handle(table.community, table.bia))
+    caio = str(handle(table.community, table.caio))
+    errors: list[Exception] = []
+    left = False
+    threads: list[threading.Thread] = []
+
+    def leaving() -> None:
+        try:
+            communities.leave(table.bia, table.community.pk)
+        except Exception as error:
+            errors.append(error)
+        finally:
+            connection.close()
+
+    def leave_after_the_lobby_query(
+        execute: Callable[..., object],
+        sql: str,
+        params: Sequence[object] | None,
+        many: bool,
+        context: object,
+    ) -> object:
+        nonlocal left
+        result = execute(sql, params, many, context)
+        if not left and sql.startswith("SELECT") and 'FROM "lobbies_lobby"' in sql:
+            left = True
+            thread = threading.Thread(target=leaving)
+            threads.append(thread)
+            thread.start()
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+        return result
+
+    try:
+        with connection.execute_wrapper(leave_after_the_lobby_query):
+            response = client_for(table.ana).get(lobbies_url(table.community.pk))
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert errors == []
+    assert response.status_code == 200
+    [listed] = response.json()
+    assert [seat["member_id"] for seat in listed["seats"]] == [bia, caio]
+    assert listed["created_by"] == bia
+    assert listed["created_by_active"] is True
+
+
 def test_a_community_has_one_lobby_at_a_time(table: Table, client_for: ClientFor) -> None:
     response = client_for(table.caio).post(lobbies_url(table.community.pk))
 

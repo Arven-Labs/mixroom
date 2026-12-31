@@ -210,6 +210,57 @@ def test_the_snapshot_keeps_its_seats_when_the_lobby_is_closed_during_the_read(
 
 
 @pytest.mark.django_db(transaction=True)
+def test_the_snapshot_keeps_created_by_active_when_the_creator_leaves_during_the_read(
+    table: Table,
+) -> None:
+    services.join(table.caio, table.lobby.pk)
+    bia = str(handle(table.community, table.bia))
+    caio = str(handle(table.community, table.caio))
+    errors: list[Exception] = []
+    left = False
+    threads: list[threading.Thread] = []
+
+    def leaving() -> None:
+        try:
+            communities.leave(table.bia, table.community.pk)
+        except Exception as error:
+            errors.append(error)
+        finally:
+            connection.close()
+
+    def leave_after_the_lobby_query(
+        execute: Callable[..., object],
+        sql: str,
+        params: Sequence[object] | None,
+        many: bool,
+        context: object,
+    ) -> object:
+        nonlocal left
+        result = execute(sql, params, many, context)
+        if not left and sql.startswith("SELECT") and 'FROM "lobbies_lobby"' in sql:
+            left = True
+            thread = threading.Thread(target=leaving)
+            threads.append(thread)
+            thread.start()
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+        return result
+
+    try:
+        with connection.execute_wrapper(leave_after_the_lobby_query):
+            snapshot = realtime._snapshot_sync(table.lobby.pk)
+    finally:
+        for thread in threads:
+            thread.join(timeout=30)
+
+    assert errors == []
+    assert snapshot is not None
+    assert [seat["member_id"] for seat in snapshot["seats"]] == [bia, caio]
+    assert snapshot["created_by"] == bia
+    assert snapshot["created_by_active"] is True
+
+
+@pytest.mark.django_db(transaction=True)
 def test_member_receives_the_current_lobby_as_the_first_event(table: Table) -> None:
     bia = str(handle(table.community, table.bia))
 
