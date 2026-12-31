@@ -398,6 +398,32 @@ describe("dois passos", () => {
     expect(tela.vezes(`GET ${URL_CSRF}`)).toBe(0);
     expect(screen.getByText(FRASE_LIMPAR)).toBeInTheDocument();
   });
+
+  it.each<Acao>(ACOES)(
+    "$nome: Confirmar devolve o foco ao bloco de ações enquanto envia",
+    async (acao) => {
+      await abrir({ escritas: escritasPara(acao, preso) });
+      if (acao === ACAO_APAGAR) await apertar(botoes(APAGAR)[0] as HTMLElement);
+      else await clicar(LIMPAR);
+
+      await clicar(acao.confirmar);
+
+      const gatilho = acao === ACAO_APAGAR ? (botoes(APAGAR)[0] as HTMLElement) : botao(LIMPAR);
+      expect(gatilho).toBeDisabled();
+      expect(gatilho.parentElement).toHaveFocus();
+    },
+  );
+
+  it("a falha depois de Confirmar limpeza deixa o foco no bloco de ações", async () => {
+    await abrir({ escritas: escritasPara(ACAO_LIMPAR, responde(500, { code: "internal_error" })) });
+
+    await clicar(LIMPAR);
+    await clicar(CONFIRMAR_LIMPEZA);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(LIMPAR)).toBeEnabled();
+    expect(botao(LIMPAR).parentElement).toHaveFocus();
+  });
 });
 
 describe("respostas", () => {

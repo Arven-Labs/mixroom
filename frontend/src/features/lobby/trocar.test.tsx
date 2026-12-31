@@ -377,6 +377,17 @@ describe("o envio da troca", () => {
     expect(tela.escritas()).toHaveLength(1);
   });
 
+  it("Confirmar a troca devolve o foco ao bloco de ações do cartão enquanto envia", async () => {
+    await abrir({ trocas: [preso] });
+    await clicar(mover(1, "Time 2"));
+
+    await clicar(trocar(1, 2));
+
+    const gatilho = botao(mover(1, "Time 2"));
+    expect(gatilho).toBeDisabled();
+    expect(gatilho.parentElement).toHaveFocus();
+  });
+
   it("sair da tela aborta o pedido em voo", async () => {
     const tela = await abrir({ trocas: [preso] });
     await clicar(mover(1, "Time 2"));

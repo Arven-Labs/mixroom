@@ -259,6 +259,27 @@ describe("registrar resultado", () => {
     expect(campo("Time 1")).toHaveValue("13");
   });
 
+  it("Confirmar resultado devolve o foco ao bloco de ações enquanto envia", async () => {
+    await abrir({ resultado: preso });
+    await ateConfirmar();
+
+    await clicar(CONFIRMAR);
+
+    expect(botao(REGISTRAR)).toBeDisabled();
+    expect(botao(REGISTRAR).parentElement).toHaveFocus();
+  });
+
+  it("a falha depois de Confirmar resultado deixa o foco no bloco de ações", async () => {
+    await abrir({ resultado: responde(500, { code: "internal_error" }) });
+    await ateConfirmar();
+
+    await clicar(CONFIRMAR);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(FALHA);
+    expect(botao(REGISTRAR)).toBeEnabled();
+    expect(botao(REGISTRAR).parentElement).toHaveFocus();
+  });
+
   it("o mapa sugere os nomes comuns e aceita outro", async () => {
     await abrir();
     await clicar(REGISTRAR);
@@ -410,6 +431,16 @@ describe("cancelar partida", () => {
     await clicar(VOLTAR);
 
     expect(botao(CANCELAR)).toHaveFocus();
+  });
+
+  it("Confirmar cancelamento devolve o foco ao bloco de ações enquanto envia", async () => {
+    await abrir({ cancelar: preso });
+    await clicar(CANCELAR);
+
+    await clicar(CONFIRMAR_CANCELAMENTO);
+
+    expect(botao(CANCELAR)).toBeDisabled();
+    expect(botao(CANCELAR).parentElement).toHaveFocus();
   });
 
   it("confirmar manda um POST com o token e recarrega a página no 204", async () => {
