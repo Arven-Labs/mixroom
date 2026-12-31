@@ -385,6 +385,7 @@ describe("quando não dá certo", () => {
     await iniciar();
 
     expect(aviso()).toBe(SESSAO);
+    expect(screen.getByRole("alert")).toHaveFocus();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 

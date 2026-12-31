@@ -432,6 +432,17 @@ describe("dois passos", () => {
 });
 
 describe("respostas", () => {
+  it.each<[Acao, Pedido]>([
+    [ACAO_APAGAR, semCorpo],
+    [ACAO_LIMPAR, responde(200, { deleted: 1 })],
+  ])("$nome: o sucesso devolve o foco ao cabeçalho de Partidas", async (acao, resposta) => {
+    await abrir({ escritas: escritasPara(acao, resposta) });
+
+    await comecar(acao);
+
+    expect(screen.getByRole("heading", { name: "Partidas" })).toHaveFocus();
+  });
+
   it.each<Acao>(ACOES)("$nome: 404 not_found recarrega sem aviso", async (acao) => {
     const tela = await abrir({
       escritas: escritasPara(acao, responde(404, { code: "not_found" })),
@@ -451,6 +462,7 @@ describe("respostas", () => {
     await comecar(acao);
 
     expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.getByRole("alert")).toHaveFocus();
     semBotao(acao.botao);
     semBotao(acao.confirmar);
     expect(botao("Gerar convite")).toBeEnabled();

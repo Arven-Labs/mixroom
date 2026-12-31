@@ -445,6 +445,21 @@ describe("o que é enviado e o que volta", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it.each<[string, () => Promise<void>, string, string]>([
+    ["remover", remover2, REMOVER_2, "Membros"],
+    ["banir", banir2, BANIR_2, "Membros"],
+    ["desbanir", desbanir, DESBANIR, "Banidos"],
+  ])(
+    "%s: o sucesso devolve o foco ao cabeçalho da seção afetada",
+    async (_nome, agir, pedido, titulo) => {
+      await abrir({ escritas: { [pedido]: semCorpo } });
+
+      await agir();
+
+      expect(screen.getByRole("heading", { name: titulo })).toHaveFocus();
+    },
+  );
+
   it.each([
     ["remover", remover2, REMOVER_2],
     ["banir", banir2, BANIR_2],
