@@ -222,6 +222,7 @@ describe("abrir lobby", () => {
     clicar();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.getByRole("alert")).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Abrir lobby" })).not.toBeInTheDocument();
   });
 

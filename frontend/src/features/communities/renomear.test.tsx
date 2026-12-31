@@ -310,6 +310,7 @@ describe("renomear comunidade: o formulário", () => {
     await clicar(SALVAR);
 
     expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.getByRole("alert")).toHaveFocus();
     expect(screen.queryByRole("textbox", { name: CAMPO })).toBeNull();
     semBotao(SALVAR);
   });
