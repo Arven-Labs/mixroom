@@ -166,15 +166,33 @@ describe("confirmar o início", () => {
     await clicar(INICIAR);
 
     expect(screen.getByText(FRASE)).toBeInTheDocument();
+    expect(screen.getByText(FRASE)).toHaveFocus();
     expect(botao(CONFIRMAR)).toBeEnabled();
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(FRASE);
+    expect(botao(CANCELAR)).toHaveAccessibleDescription(FRASE);
     expect(semBotao(INICIAR)).not.toBeInTheDocument();
     expect(tela.pedidos()).toHaveLength(0);
 
     await clicar(CANCELAR);
 
     expect(botao(INICIAR)).toBeEnabled();
+    expect(botao(INICIAR)).toHaveFocus();
     expect(screen.queryByText(FRASE)).not.toBeInTheDocument();
     expect(tela.pedidos()).toHaveLength(0);
+  });
+
+  it("Confirmar encerramento: abre com o foco na frase e Cancelar devolve ao botão", async () => {
+    await abrir();
+
+    await clicar(ENCERRAR);
+
+    expect(screen.getByText(FRASE_ENCERRAR)).toHaveFocus();
+    expect(botao(CONFIRMAR_ENCERRAR)).toHaveAccessibleDescription(FRASE_ENCERRAR);
+    expect(botao(CANCELAR)).toHaveAccessibleDescription(FRASE_ENCERRAR);
+
+    await clicar(CANCELAR);
+
+    expect(botao(ENCERRAR)).toHaveFocus();
   });
 
   it("confirmar manda um POST com o token e, criada a partida, vai para a comunidade", async () => {
@@ -272,10 +290,12 @@ describe("confirmar o início", () => {
     await abrir();
     await clicar(ENCERRAR);
     expect(screen.getByText(FRASE_ENCERRAR)).toBeInTheDocument();
+    expect(screen.getByText(FRASE_ENCERRAR)).toHaveFocus();
 
     await clicar(INICIAR);
 
     expect(screen.getByText(FRASE)).toBeInTheDocument();
+    expect(screen.getByText(FRASE)).toHaveFocus();
     expect(screen.queryByText(FRASE_ENCERRAR)).not.toBeInTheDocument();
     expect(semBotao(CONFIRMAR_ENCERRAR)).not.toBeInTheDocument();
   });

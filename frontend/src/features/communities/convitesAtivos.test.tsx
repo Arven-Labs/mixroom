@@ -537,12 +537,26 @@ describe("convites ativos: revogar", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("'Confirmar revogação' é descrito pelo texto da sua linha", async () => {
+  it("'Confirmar revogação' é descrito pela frase e pelo texto da sua linha", async () => {
     await abrir();
 
     await abrirConfirmacao(LINHA_B);
 
-    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(LINHA_B);
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(`${FRASE} ${LINHA_B}`);
+  });
+
+  it("abre com o foco na frase, descreve os botões e Cancelar devolve o foco à linha", async () => {
+    await abrir();
+
+    await abrirConfirmacao(LINHA_B);
+
+    expect(screen.getByText(FRASE)).toHaveFocus();
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(`${FRASE} ${LINHA_B}`);
+    expect(botao(CANCELAR)).toHaveAccessibleDescription(`${FRASE} ${LINHA_B}`);
+
+    await clicar(CANCELAR);
+
+    expect(within(linha(LINHA_B)).getByRole("button", { name: REVOGAR })).toHaveFocus();
   });
 
   it("o 204 limpa o aviso do limite", async () => {

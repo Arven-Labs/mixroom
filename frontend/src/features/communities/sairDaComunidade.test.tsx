@@ -200,6 +200,20 @@ describe("sair da comunidade: o botão", () => {
     expect(screen.queryByText(FRASE)).toBeNull();
     expect(tela.pedidos()).toBe(antes);
   });
+
+  it("abre com o foco na frase, descreve os botões e Cancelar devolve o foco ao botão", async () => {
+    await abrir();
+
+    await clicar(SAIR);
+
+    expect(screen.getByText(FRASE)).toHaveFocus();
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(FRASE);
+    expect(botao(CANCELAR)).toHaveAccessibleDescription(FRASE);
+
+    await clicar(CANCELAR);
+
+    expect(botao(SAIR)).toHaveFocus();
+  });
 });
 
 describe("sair da comunidade: o envio", () => {

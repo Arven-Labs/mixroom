@@ -269,17 +269,20 @@ describe("dois passos", () => {
 
     await apertar(botoes(APAGAR)[0] as HTMLElement);
 
-    expect(screen.getByText(FRASE_APAGAR)).toBeInTheDocument();
+    expect(screen.getByText(FRASE_APAGAR)).toHaveFocus();
     expect(botao(CONFIRMAR_EXCLUSAO)).toBeEnabled();
-    expect(botao(CONFIRMAR_EXCLUSAO)).toHaveAccessibleDescription("03/01/2027 às 14:05");
-    expect(botao(CANCELAR)).toBeInTheDocument();
+    expect(botao(CONFIRMAR_EXCLUSAO)).toHaveAccessibleDescription(
+      `${FRASE_APAGAR} 03/01/2027 às 14:05`,
+    );
+    expect(botao(CANCELAR)).toHaveAccessibleDescription(`${FRASE_APAGAR} 03/01/2027 às 14:05`);
     expect(tela.vezes(ACAO_APAGAR.pedido)).toBe(0);
     expect(tela.vezes(`GET ${URL_CSRF}`)).toBe(0);
 
     await clicar(CANCELAR);
 
     expect(screen.queryByText(FRASE_APAGAR)).not.toBeInTheDocument();
-    expect(botao(APAGAR)).toBeEnabled();
+    expect(botoes(APAGAR)[0]).toBeEnabled();
+    expect(botoes(APAGAR)[0]).toHaveFocus();
     expect(tela.vezes(`GET ${URL_CSRF}`)).toBe(0);
   });
 
@@ -323,9 +326,10 @@ describe("dois passos", () => {
 
     await clicar(LIMPAR);
 
-    expect(screen.getByText(FRASE_LIMPAR)).toBeInTheDocument();
+    expect(screen.getByText(FRASE_LIMPAR)).toHaveFocus();
     expect(botao(CONFIRMAR_LIMPEZA)).toBeEnabled();
-    expect(botao(CANCELAR)).toBeInTheDocument();
+    expect(botao(CONFIRMAR_LIMPEZA)).toHaveAccessibleDescription(FRASE_LIMPAR);
+    expect(botao(CANCELAR)).toHaveAccessibleDescription(FRASE_LIMPAR);
     expect(tela.vezes(ACAO_LIMPAR.pedido)).toBe(0);
     expect(tela.vezes(`GET ${URL_CSRF}`)).toBe(0);
 
@@ -333,6 +337,7 @@ describe("dois passos", () => {
 
     expect(screen.queryByText(FRASE_LIMPAR)).not.toBeInTheDocument();
     expect(botao(LIMPAR)).toBeEnabled();
+    expect(botao(LIMPAR)).toHaveFocus();
     expect(tela.vezes(`GET ${URL_CSRF}`)).toBe(0);
   });
 

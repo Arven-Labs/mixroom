@@ -178,6 +178,20 @@ describe("excluir comunidade: a confirmação", () => {
     expect(tela.deletes()).toHaveLength(0);
   });
 
+  it("abre com o foco na frase, descreve os botões e Cancelar devolve o foco ao botão", async () => {
+    await abrir();
+
+    await clicar(EXCLUIR);
+
+    expect(screen.getByText(FRASE)).toHaveFocus();
+    expect(botao(CONFIRMAR)).toHaveAccessibleDescription(FRASE);
+    expect(botao(CANCELAR)).toHaveAccessibleDescription(FRASE);
+
+    await clicar(CANCELAR);
+
+    expect(botao(EXCLUIR)).toHaveFocus();
+  });
+
   it("o 2º clique de um clique duplo em 'Confirmar exclusão' não envia", async () => {
     const tela = await abrir();
     await clicar(EXCLUIR);
