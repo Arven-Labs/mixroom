@@ -86,10 +86,8 @@ function Lista({
                   onClick={(evento) => {
                     // O 2º clique de um clique duplo em "Desbanir" poderia cair aqui.
                     if (evento.detail > 1) return;
-                    foco.fechar(() => {
-                      setConfirmando(null);
-                      void agir("desbanir", banido.member_id);
-                    });
+                    setConfirmando(null);
+                    void agir("desbanir", banido.member_id);
                   }}
                 >
                   Confirmar desbanimento
