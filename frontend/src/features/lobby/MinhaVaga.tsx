@@ -399,7 +399,7 @@ function Acoes({
                   // "Confirmar" cobre a borda de baixo do "Encerrar lobby": o 2º clique de um
                   // clique duplo cairia aqui. `detail` é 1 num clique e 0 pelo teclado.
                   if (evento.detail > 1) return;
-                  foco.fechar(() => void agir("encerrar", (sinal) => encerrarLobby(lobbyId, sinal)));
+                  void agir("encerrar", (sinal) => encerrarLobby(lobbyId, sinal));
                 }}
               >
                 Confirmar encerramento
