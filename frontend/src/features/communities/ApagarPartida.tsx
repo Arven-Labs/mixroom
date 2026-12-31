@@ -71,12 +71,10 @@ export function ApagarPartida({
             disabled={desabilitado}
             aria-describedby={descricao}
             onClick={(evento) =>
-              confirmar(evento.detail, pedir, () =>
-                foco.fechar(() => {
-                  setConfirmando(false);
-                  setAviso(null);
-                }),
-              )
+              confirmar(evento.detail, pedir, () => {
+                setConfirmando(false);
+                setAviso(null);
+              })
             }
           >
             Confirmar exclusão
