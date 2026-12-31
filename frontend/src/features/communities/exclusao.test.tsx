@@ -577,6 +577,28 @@ describe("sair da página", () => {
     expect(botao(acao.botao)).toBeEnabled();
   });
 
+  it("pageshow restaurado durante a recarga não herda o foco pendente da seção", async () => {
+    await abrir({
+      escritas: escritasPara(ACAO_APAGAR, semCorpo),
+      detalhes: [responde(200, detalhe(DONA)), preso, responde(200, detalhe(DONA))],
+    });
+
+    await comecar(ACAO_APAGAR);
+    await act(async () => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    await act(async () => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await avancar();
+
+    expect(screen.getByRole("heading", { name: "Partidas" })).not.toHaveFocus();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it.each<Acao>(ACOES)("$nome: desmontar aborta o pedido em voo", async (acao) => {
     const tela = await abrir({ escritas: escritasPara(acao, preso) });
     await comecar(acao);

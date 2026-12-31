@@ -72,6 +72,8 @@ async function abrir(
     assentos?: Assento[];
     criadoPor?: string;
     papel?: "owner" | "member";
+    /** Uma resposta por busca de "meu membro"; a última se repete. */
+    detalhes?: Pedido[];
     iniciar?: Pedido[];
   } = {},
 ) {
@@ -79,12 +81,16 @@ async function abrir(
   vi.spyOn(Math, "random").mockReturnValue(0);
   const stream = criarStreamSse();
   const inicios = [...(opcoes.iniciar ?? [])];
+  const detalhes = [
+    ...(opcoes.detalhes ?? [responde(200, detalhe({ role: opcoes.papel ?? "member" }))]),
+  ];
   const criada: Pedido = () => Promise.resolve(respostaJson(201, {}));
   const fetchFalso = vi.fn<typeof fetch>((entrada, init) => {
     const url = String(entrada);
     if (url === URL_EVENTOS) return Promise.resolve(stream.resposta);
     if (url === URL_DETALHE) {
-      return Promise.resolve(respostaJson(200, detalhe({ role: opcoes.papel ?? "member" })));
+      const pedido = detalhes.length > 1 ? detalhes.shift() : detalhes[0];
+      if (pedido !== undefined) return pedido(init);
     }
     if (url === URL_CSRF) return Promise.resolve(respostaJson(200, { token: TOKEN }));
     if (url === URL_PARTIDA) return (inicios.shift() ?? criada)(init);
@@ -387,6 +393,30 @@ describe("quando não dá certo", () => {
     expect(aviso()).toBe(SESSAO);
     expect(screen.getByRole("alert")).toHaveFocus();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("Tentar de novo depois de falha que devolve sessão leva o foco ao aviso", async () => {
+    await abrir({
+      detalhes: [
+        responde(500, { code: "internal_error" }),
+        responde(403, { code: "not_authenticated" }),
+      ],
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Não foi possível verificar se você está neste lobby.",
+    );
+
+    await clicar("Tentar de novo");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.getByRole("alert")).toHaveFocus();
+  });
+
+  it("carga inicial com sessão inválida não rouba o foco para o aviso", async () => {
+    await abrir({ detalhes: [responde(403, { code: "not_authenticated" })] });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(SESSAO);
+    expect(screen.getByRole("alert")).not.toHaveFocus();
   });
 
   it.each<[string, Pedido]>([

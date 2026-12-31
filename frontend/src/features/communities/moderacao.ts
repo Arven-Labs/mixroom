@@ -48,7 +48,8 @@ interface Envio {
 
 /**
  * Remover, banir e desbanir. Mora na página para o aviso do `pageshow` sobreviver à recarga do
- * "voltar". `aoMudar` recarrega a página. Quem autoriza cada ação é o servidor.
+ * "voltar". `aoMudar(secao)` recarrega a página e leva o foco ao cabeçalho da seção. Quem autoriza
+ * cada ação é o servidor.
  */
 export function useModeracao(
   communityId: string,

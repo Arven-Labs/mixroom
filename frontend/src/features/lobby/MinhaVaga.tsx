@@ -492,8 +492,9 @@ function Acoes({
 
 function ComMeuMembro({
   aoTentarDeNovo,
+  focarSessao,
   ...props
-}: Props & { aoTentarDeNovo: () => void }) {
+}: Props & { aoTentarDeNovo: () => void; focarSessao: boolean }) {
   const communityId = props.lobby.community_id;
   const carregar = useCallback(
     (sinal: AbortSignal) => carregarMeuMembro(communityId, sinal),
@@ -505,7 +506,7 @@ function ComMeuMembro({
 
   return (
     <>
-      {meu?.tipo === "sessao" ? <Aviso texto={SESSAO_INATIVA} /> : null}
+      {meu?.tipo === "sessao" ? <Aviso texto={SESSAO_INATIVA} focar={focarSessao} /> : null}
       {meu?.tipo === "falha" ? (
         <Aviso
           texto="Não foi possível verificar se você está neste lobby."
@@ -520,6 +521,12 @@ function ComMeuMembro({
 export function MinhaVaga(props: Props) {
   const [tentativa, setTentativa] = useState(0);
   return (
-    <ComMeuMembro key={tentativa} {...props} aoTentarDeNovo={() => setTentativa(tentativa + 1)} />
+    <ComMeuMembro
+      key={tentativa}
+      {...props}
+      aoTentarDeNovo={() => setTentativa(tentativa + 1)}
+      // Só a retentativa substitui o botão que tinha o foco; a carga inicial não rouba foco.
+      focarSessao={tentativa > 0}
+    />
   );
 }
