@@ -47,7 +47,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
     aoRecusarMapa: () => setPasso("formulario"),
   };
 
-  if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
+  if (semSessao) return <Aviso texto={SESSAO_INATIVA} />;
 
   const voltar = (para: Passo, descrito = false) => (
     <button
