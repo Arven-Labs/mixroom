@@ -95,7 +95,7 @@ export function Historico({
   if (resultado?.tipo === "falha") return null;
   return (
     <section aria-labelledby={titulo}>
-      <h2 id={titulo} tabIndex={-1}>
+      <h2 id={titulo}>
         Partidas
       </h2>
       <Lista
