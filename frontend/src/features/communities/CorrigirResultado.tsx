@@ -71,7 +71,7 @@ export function CorrigirResultado({
   return (
     <>
       {passo === "botao" ? (
-        <div className="acoes acoes--gatilho" tabIndex={-1}>
+        <div className="acoes acoes--gatilho">
           <button
             key="corrigir"
             id={foco.idDoGatilho("formulario")}
