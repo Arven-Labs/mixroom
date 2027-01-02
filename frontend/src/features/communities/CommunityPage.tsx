@@ -130,7 +130,10 @@ function Detalhe({
     aoMostrar();
   }, [aoMostrar]);
   const carregarAsPartidas = useCallback(
-    (signal: AbortSignal) => carregarPartidas(communityId, signal),
+    (signal: AbortSignal) => {
+      void carregarPartidas(communityId, signal);
+      return carregarPartidas(communityId, signal);
+    },
     [communityId],
   );
   const partidas = useCarga(carregarAsPartidas);
