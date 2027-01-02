@@ -162,8 +162,16 @@ function ListaComMais({
   const pedidoEmVoo = useRef<AbortController | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const [focarAviso, setFocarAviso] = useState(false);
+  /** A primeira partida da última carga que levou o foco. */
+  const [primeiraNova, setPrimeiraNova] = useState<string | null>(null);
+  const itemNovo = useRef<HTMLLIElement>(null);
 
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
+
+  // Sem rolar: a partida nova aparece onde o botão estava.
+  useEffect(() => {
+    if (primeiraNova !== null) itemNovo.current?.focus({ preventScroll: true });
+  }, [primeiraNova]);
 
   const carregarMais = () => {
     if (cursor === null || pedidoEmVoo.current !== null) return;
@@ -174,10 +182,13 @@ function ListaComMais({
       (resultado) => {
         if (controlador.signal.aborted) return;
         pedidoEmVoo.current = null;
-        // O aviso só toma o foco de quem ficou no botão que ele substitui (ou em lugar nenhum).
+        // O resultado só toma o foco de quem ficou no botão (ou em lugar nenhum).
         const foco = document.activeElement;
-        setFocarAviso(foco === null || foco === document.body || foco === botao.current);
+        const livre = foco === null || foco === document.body || foco === botao.current;
+        setFocarAviso(livre);
         if (resultado.tipo === "ok") {
+          const nova = resultado.partidas.find((partida) => partida.placar !== null);
+          if (livre && nova !== undefined) setPrimeiraNova(nova.id);
           setExtras((atuais) => [...atuais, ...resultado.partidas]);
           setCursor(resultado.proximoCursor);
           setEstado("ocioso");
@@ -225,7 +236,12 @@ function ListaComMais({
       ) : (
         <ul className="lista">
           {encerradas.map(({ partida, placar }) => (
-            <li key={partida.id} className="lista__item partida__item">
+            <li
+              key={partida.id}
+              ref={partida.id === primeiraNova ? itemNovo : undefined}
+              tabIndex={partida.id === primeiraNova ? -1 : undefined}
+              className="lista__item partida__item"
+            >
               <p id={`${prefixo}-${partida.id}`} className="assento__nome">
                 {quando(partida.comecouEm)}
               </p>
