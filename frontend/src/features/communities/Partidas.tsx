@@ -185,7 +185,7 @@ function ListaComMais({
         pedidoEmVoo.current = null;
         // O resultado só toma o foco de quem não o levou a outro lugar durante a carga.
         const foco = document.activeElement;
-        const livre = [null, document.body, focoNoPedido].includes(foco);
+        const livre = [null, document.body, focoNoPedido && null].includes(foco);
         setFocarAviso(livre);
         if (resultado.tipo === "ok") {
           const nova = resultado.partidas.find((partida) => partida.placar !== null);
