@@ -2,6 +2,15 @@
 
 Mais recente no topo.
 
+### 2027-01-02 — Sessão 73 (P-41: o campo Mapa recusado é marcado como inválido, mixroom#1265)
+
+- **Pedido:** o dono pediu `aria-invalid` no campo Mapa na recusa. Produto da vez (anchor): nada.
+- **Código:** `CamposDoResultado` põe `aria-invalid` junto do `aria-describedby`, só enquanto há recusa. Sem texto novo nem CSS.
+- **CI:** vermelho `b9ba74f` (run `53290274365`, 2 falharam); verde `d2d39aa` (run `53290537921`).
+- **Mutações:** 2 sobre `d2d39aa`, cada uma derrubou os 2 testes previstos: m01 (#1266, sem o atributo), m02 (#1267, atributo sempre posto).
+- **Revisão:** `adversarial-reviewer` em `d2d39aa`, sem defeito no código; fora do §4.
+- **Não verificado:** leitor de tela real. Lacuna anterior, apontada pelo revisor por leitura: nenhum teste edita o placar depois da recusa (a condição `campo === "mapa"` poderia sumir sem teste cair).
+
 ### 2027-01-02 — Sessão 72 (P-41: o aviso de mapa recusado descreve o campo Mapa, mixroom#1261)
 
 - **Pedido:** o dono pediu ligar o aviso ao campo com `aria-describedby`. Produto da vez (anchor): nada.

@@ -53,7 +53,7 @@ export function CamposDoResultado({
   idContinuar: string;
   /** O campo Mapa: recebe o foco quando o servidor recusa o nome. */
   idMapa: string;
-  /** Há aviso de recusa à vista: o campo o tem por descrição. */
+  /** Há aviso de recusa à vista: o campo o tem por descrição e fica marcado como inválido. */
   mapaRecusado: boolean;
 }) {
   const id = useId();
@@ -88,6 +88,7 @@ export function CamposDoResultado({
         <input
           id={idMapa}
           aria-describedby={mapaRecusado ? idDoAvisoDoMapa(idMapa) : undefined}
+          aria-invalid={mapaRecusado || undefined}
           className="formulario__campo"
           type="text"
           autoComplete="off"
