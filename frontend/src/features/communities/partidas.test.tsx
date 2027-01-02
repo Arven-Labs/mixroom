@@ -522,7 +522,9 @@ describe("ver mais antigas", () => {
   it("a cada carga, o foco vai à primeira das que acabaram de chegar", async () => {
     await abrir([pagina1()], { mais: [pagina2("c2"), pagina3] });
 
+    screen.getByRole("button", { name: MAIS }).focus();
     await clicar(MAIS);
+    screen.getByRole("button", { name: MAIS }).focus();
     await clicar(MAIS);
 
     expect(itens()).toHaveLength(3);
