@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   URL_DETALHE,
@@ -466,6 +466,7 @@ describe("ver mais antigas", () => {
     await abrir([pagina1()], { mais: [depois] });
     await clicar(MAIS);
     const campo = document.body.appendChild(document.createElement("input"));
+    onTestFinished(() => campo.remove());
     campo.focus();
 
     await act(async () => {
@@ -475,7 +476,6 @@ describe("ver mais antigas", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(texto);
     expect(campo).toHaveFocus();
-    campo.remove();
   });
 
   it("passados 10 s sem resposta, o aviso recebe o foco", async () => {
