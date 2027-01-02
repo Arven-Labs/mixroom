@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { ResultadoDeEncerramento } from "../../api/matches";
+import type { AoMudar } from "../focoNaSecao";
 
 type Pedir = (sinal: AbortSignal) => Promise<ResultadoDeEncerramento>;
 
@@ -17,7 +18,7 @@ export function useEnvioDoResultado({
   aoMudar,
 }: {
   aoEnviar: (emVoo: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: AoMudar;
 }) {
   const [emVoo, setEmVoo] = useState(false);
   const [aviso, setAviso] = useState<"mapa_recusado" | "falha" | null>(null);
@@ -43,7 +44,7 @@ export function useEnvioDoResultado({
     setEmVoo(false);
     aoEnviar(false);
 
-    if (resultado.tipo === "ok") aoMudar();
+    if (resultado.tipo === "ok") aoMudar("partidas", true);
     else if (resultado.tipo === "sessao") setSemSessao(true);
     else {
       // O digitado fica: é só corrigir o nome.

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { registrarResultado, type Placar } from "../../api/matches";
+import type { AoMudar } from "../focoNaSecao";
 import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, SESSAO_INATIVA } from "./Avisos";
 import { AvisoDoEnvio, CamposDoResultado, type Digitado } from "./CamposDoResultado";
@@ -17,7 +18,7 @@ interface Props {
   descritoPor: string;
   bloqueado: boolean;
   aoEnviar: (emVoo: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: AoMudar;
 }
 
 type Passo = "botao" | "formulario" | "confirmacao";

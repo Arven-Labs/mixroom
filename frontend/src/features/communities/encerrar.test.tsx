@@ -13,6 +13,7 @@ import {
   detalhe,
   semBanidos,
 } from "../../test/comunidades";
+import { espiarFoco } from "../../test/foco";
 import { MEMBRO_1, MEMBRO_2, MEMBRO_3, UUID_COMUNIDADE, respostaJson } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 
@@ -332,6 +333,7 @@ describe("registrar resultado", () => {
 
   it("confirmar manda um PUT com o token e recarrega a página no 200", async () => {
     const tela = await abrir({ resultado: responde(200, {}) });
+    const focosEm = espiarFoco();
 
     await salvar();
 
@@ -347,6 +349,10 @@ describe("registrar resultado", () => {
     expect(tela.chamadas(URL_DETALHE)).toHaveLength(2);
     expect(tela.chamadas(URL_PARTIDAS)).toHaveLength(2);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const partidas = screen.getByRole("heading", { name: "Partidas" });
+    expect(partidas).toHaveFocus();
+    // A página não se move depois de salvar (ADR 0008).
+    expect(focosEm(partidas)).toEqual([[{ preventScroll: true }]]);
   });
 
   it("o segundo clique de um clique duplo não confirma", async () => {
@@ -445,6 +451,7 @@ describe("cancelar partida", () => {
 
   it("confirmar manda um POST com o token e recarrega a página no 204", async () => {
     const tela = await abrir({ cancelar: semCorpo });
+    const focosEm = espiarFoco();
 
     await cancelar();
 
@@ -454,6 +461,9 @@ describe("cancelar partida", () => {
     expect(envio?.[1]?.headers).toMatchObject({ "X-CSRFToken": "t".repeat(64) });
     expect(envio?.[1]?.body).toBeUndefined();
     expect(tela.chamadas(URL_DETALHE)).toHaveLength(2);
+    const partidas = screen.getByRole("heading", { name: "Partidas" });
+    expect(partidas).toHaveFocus();
+    expect(focosEm(partidas)).toEqual([[{ preventScroll: true }]]);
   });
 
   it("o segundo clique de um clique duplo não confirma", async () => {

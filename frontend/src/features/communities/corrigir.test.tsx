@@ -9,6 +9,7 @@ import {
   detalhe,
   semBanidos,
 } from "../../test/comunidades";
+import { espiarFoco } from "../../test/foco";
 import { MEMBRO_1, MEMBRO_2, MEMBRO_3, UUID_COMUNIDADE, respostaJson } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 
@@ -317,6 +318,7 @@ describe("salvar", () => {
     await apertar(botoes(CORRIGIR)[1] as HTMLElement);
     digitar("13", "7", "de_dust2");
     await clicar(CONTINUAR);
+    const focosEm = espiarFoco();
 
     await clicar(CONFIRMAR);
 
@@ -331,6 +333,9 @@ describe("salvar", () => {
     });
     expect(tela.chamadas(resultadoDe(ID_NOVA))).toHaveLength(0);
     expect(tela.chamadas(URL_DETALHE)).toHaveLength(2);
+    const historico = screen.getByRole("heading", { name: "Partidas" });
+    expect(historico).toHaveFocus();
+    expect(focosEm(historico)).toEqual([[{ preventScroll: true }]]);
   });
 
   it("o segundo clique de um clique duplo não confirma", async () => {
