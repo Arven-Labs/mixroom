@@ -2,6 +2,16 @@
 
 Mais recente no topo.
 
+### 2027-01-02 — Sessão 71 (P-41: foco no campo Mapa depois da recusa, mixroom#1257)
+
+- **Pedido:** o dono pediu que a IA escolhesse a próxima tarefa segura, reversível e sem decisão de produto. Produto da vez (anchor): nada.
+- **Código:** `useFocoNaConfirmacao` ganhou `abrirEm`; `EncerrarPartida` e `CorrigirResultado` o usam para o campo Mapa (`CamposDoResultado`, `idMapa`). Sem texto novo.
+- **CI:** vermelho `81c3a72` (run `53239457875`, 3 falharam); verde `830b84e` (run `53239741153`) e `97955b1` (comentário do hook, run `53240427498`). A parte "reabrir foca Time 1" não teve rodada vermelha própria; quem a prova é a m03.
+- **Mutações:** 3 sobre `97955b1`, todas caíram nos testes previstos: m01 (#1258) 2, m02 (#1259) 1, m03 (#1260, alvo não consumido) 2.
+- **Revisão:** `adversarial-reviewer` em `830b84e`, sem defeito no código; fora do §4. Aplicado o comentário do `abrirEm`; a ligação do aviso ao campo ficou como limite no P-41.
+- **Não verificado:** leitor de tela e navegador reais (rolagem e aviso visível no celular).
+- **Próximo:** no P-41, os limites registrados e leitor de tela real; P-01 segue bloqueado no P-10 do arven.
+
 ### 2027-01-01 — Sessão 70 (P-41: teste instável do `App.test.tsx`, mixroom#1254)
 
 - **Pedido:** o dono pediu o conserto do padrão que a revisão da Sessão 69 achou. Produto da vez (anchor): nada.
