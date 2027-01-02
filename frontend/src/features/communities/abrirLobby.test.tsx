@@ -213,10 +213,13 @@ describe("abrir lobby", () => {
     expect(botao()).toBeEnabled();
   });
 
-  it.each<[string, Opcoes]>([
-    ["no token", { csrf: responde(403, { code: "not_authenticated" }) }],
-    ["no POST", { abrir: [responde(403, { code: "not_authenticated" })] }],
-  ])("sem sessão (%s) mostra a frase e tira o botão", async (_caso, opcoes) => {
+  // MEDIÇÃO, NÃO MESCLAR: 150 voltas de cada caso.
+  it.each<[string, Opcoes]>(
+    Array.from({ length: 150 }).flatMap((_, volta): [string, Opcoes][] => [
+      [`no token ${volta}`, { csrf: responde(403, { code: "not_authenticated" }) }],
+      [`no POST ${volta}`, { abrir: [responde(403, { code: "not_authenticated" })] }],
+    ]),
+  )("sem sessão (%s) mostra a frase e tira o botão", async (_caso, opcoes) => {
     await montar(opcoes);
 
     clicar();
