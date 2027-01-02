@@ -23,6 +23,8 @@ const MAPAS = [
   "de_vertigo",
 ];
 
+const idDoAvisoDoMapa = (idMapa: string) => `${idMapa}-aviso`;
+
 export interface Digitado {
   time1: string;
   time2: string;
@@ -38,6 +40,7 @@ export function CamposDoResultado({
   idFoco,
   idContinuar,
   idMapa,
+  mapaRecusado,
 }: {
   digitado: Digitado;
   aoDigitar: (campo: keyof Digitado, valor: string) => void;
@@ -50,6 +53,8 @@ export function CamposDoResultado({
   idContinuar: string;
   /** O campo Mapa: recebe o foco quando o servidor recusa o nome. */
   idMapa: string;
+  /** Há aviso de recusa à vista: o campo o tem por descrição. */
+  mapaRecusado: boolean;
 }) {
   const id = useId();
   const continuar = (evento: FormEvent) => {
@@ -82,6 +87,7 @@ export function CamposDoResultado({
         Mapa
         <input
           id={idMapa}
+          aria-describedby={mapaRecusado ? idDoAvisoDoMapa(idMapa) : undefined}
           className="formulario__campo"
           type="text"
           autoComplete="off"
@@ -116,7 +122,9 @@ export function AvisoDoEnvio({
   aviso,
   aoAtualizar,
   bloqueado,
+  idMapa,
 }: {
+  idMapa: string;
   aviso: keyof typeof AVISOS | null;
   aoAtualizar: () => void;
   bloqueado: boolean;
@@ -125,6 +133,7 @@ export function AvisoDoEnvio({
   return (
     <Aviso
       texto={AVISOS[aviso]}
+      {...(aviso === "mapa_recusado" ? { id: idDoAvisoDoMapa(idMapa) } : {})}
       {...(aviso === "falha"
         ? { aoTentarDeNovo: aoAtualizar, rotulo: "Atualizar", bloqueado }
         : {})}

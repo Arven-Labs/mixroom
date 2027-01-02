@@ -16,7 +16,10 @@ export function Aviso({
   bloqueado = false,
   rotulo = "Tentar de novo",
   focar = false,
+  id,
 }: {
+  /** Para um campo apontar para o aviso com `aria-describedby`. */
+  id?: string;
   texto: string;
   aoTentarDeNovo?: () => void;
   rotulo?: string;
@@ -33,7 +36,7 @@ export function Aviso({
 
   return (
     <>
-      <p ref={bloco} role="alert" className="aviso" tabIndex={focar ? -1 : undefined}>
+      <p ref={bloco} id={id} role="alert"className="aviso" tabIndex={focar ? -1 : undefined}>
         {texto}
       </p>
       {aoTentarDeNovo !== undefined ? (

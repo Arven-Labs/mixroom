@@ -104,6 +104,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
           idFoco={foco.idFrase}
           idContinuar={foco.idDoGatilho("resultado")}
           idMapa={idMapa}
+          mapaRecusado={aviso === "mapa_recusado"}
         />
       ) : null}
       {passo === "resultado" && placar !== null ? (
@@ -151,7 +152,12 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
           {voltar("botoes", true)}
         </div>
       ) : null}
-      <AvisoDoEnvio aviso={aviso} aoAtualizar={aoMudar} bloqueado={desabilitado} />
+      <AvisoDoEnvio
+        aviso={aviso}
+        aoAtualizar={aoMudar}
+        bloqueado={desabilitado}
+        idMapa={idMapa}
+      />
     </>
   );
 }
