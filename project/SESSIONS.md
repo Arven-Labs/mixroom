@@ -2,6 +2,16 @@
 
 Mais recente no topo.
 
+### 2027-01-02 — Sessão 74 (P-41: o aviso de "Ver mais antigas" recebe o foco, mixroom#1268)
+
+- **Pedido:** o dono mandou seguir com a próxima tarefa de código que não dependa de cadastro nem de decisão dele. Produto da vez (anchor): nada.
+- **Código:** em `Partidas.tsx`, o aviso de falha ou de sessão que troca o botão recebe o foco, só se o foco está no botão, no `body` ou em lugar nenhum. Sem texto novo nem CSS.
+- **CI:** vermelho `89dbe79` (run `53344014720`, 4 falharam); verde `c32955a` (run `53344696355`); vermelho `2898474` (run `53345346442`, 2 falharam); verde `eb7694b` (run `53345774116`, 1073).
+- **Revisão:** o `adversarial-reviewer` achou em `c32955a` que o aviso tirava o foco de quem tinha ido para outro campo; corrigido em `eb7694b`, relido, sem achado crítico ou importante. Depois só mudou o teste (`5a4ace1`, limpeza do campo de teste); fora do §4.
+- **Mutações:** sobre `5a4ace1`, cada uma derrubou os testes previstos: m01 (#1269, falha sem foco) 3, m02 (#1270, sessão sem foco) 1, m04 (#1272, sem o caso do botão) 2, m05 (#1273, sem o caso do `body`) 2, m06 (#1274, foco sempre) 2. A m03 (#1271) caiu no lint e não conta; a m06 a substitui.
+- **Não verificado:** navegador e leitor de tela reais.
+- **Pergunta ao dono:** para onde vai o foco depois de uma carga que deu certo.
+
 ### 2027-01-02 — Sessão 73 (P-41: o campo Mapa recusado é marcado como inválido, mixroom#1265)
 
 - **Pedido:** o dono pediu `aria-invalid` no campo Mapa na recusa. Produto da vez (anchor): nada.
