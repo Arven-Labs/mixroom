@@ -169,7 +169,7 @@ function ListaComMais({
 
   // Sem rolar: mesma escolha do foco depois de salvar um resultado.
   useEffect(() => {
-    if (primeiraNova !== null) itemNovo.current?.focus({ preventScroll: true });
+    if (primeiraNova !== null) itemNovo.current?.focus();
   }, [primeiraNova]);
 
   const carregarMais = () => {
