@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { espiarFoco } from "../../test/foco";
 import {
   URL_DETALHE,
   URL_LOBBIES,
@@ -501,6 +502,86 @@ describe("ver mais antigas", () => {
     const aviso = screen.getByRole("alert");
     expect(aviso).toHaveTextContent(FALHA_MAIS);
     expect(aviso).toHaveFocus();
+  });
+
+  it("na carga que dá certo, o foco vai à primeira partida recém-carregada, sem rolar", async () => {
+    await abrir([pagina1()], { mais: [lista([ABERTA, partida(ID_D), partida(ID_E)], "c2")] });
+    screen.getByRole("button", { name: MAIS }).focus();
+    const focosEm = espiarFoco();
+
+    await clicar(MAIS);
+
+    const nova = itens()[1];
+    expect(nova).toBeDefined();
+    if (nova === undefined) return;
+    expect(itens()).toHaveLength(3);
+    expect(nova).toHaveFocus();
+    expect(focosEm(nova)).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it("a cada carga, o foco vai à primeira das que acabaram de chegar", async () => {
+    await abrir([pagina1()], { mais: [pagina2("c2"), pagina3] });
+
+    screen.getByRole("button", { name: MAIS }).focus();
+    await clicar(MAIS);
+    screen.getByRole("button", { name: MAIS }).focus();
+    await clicar(MAIS);
+
+    expect(itens()).toHaveLength(3);
+    expect(itens()[2]).toHaveFocus();
+  });
+
+  it("se o acionamento não move o foco para o botão, a 2ª carga ainda leva à primeira nova", async () => {
+    await abrir([pagina1()], { mais: [pagina2("c2"), pagina3] });
+
+    await clicar(MAIS);
+    expect(itens()[1]).toHaveFocus();
+    await clicar(MAIS);
+
+    expect(itens()[2]).toHaveFocus();
+  });
+
+  it("se o acionamento não move o foco para o botão, a falha da 2ª carga foca o aviso", async () => {
+    await abrir([pagina1()], { mais: [pagina2("c2"), responde(500, {})] });
+
+    await clicar(MAIS);
+    expect(itens()[1]).toHaveFocus();
+    await clicar(MAIS);
+
+    expect(screen.getByRole("alert")).toHaveFocus();
+  });
+
+  it("depois de Tentar de novo que dá certo, o foco vai à primeira nova", async () => {
+    await abrir([pagina1()], { mais: [responde(500, {}), pagina2()] });
+
+    await clicar(MAIS);
+    screen.getByRole("button", { name: DE_NOVO }).focus();
+    await clicar(DE_NOVO);
+
+    expect(itens()).toHaveLength(2);
+    expect(itens()[1]).toHaveFocus();
+  });
+
+  it("na carga que dá certo, não tira o foco de quem foi para outro campo", async () => {
+    let responder: () => void = () => {};
+    const depois: Pedido = () =>
+      new Promise<Response>((resolver) => {
+        responder = () =>
+          resolver(respostaJson(200, { matches: [partida(ID_D)], next_cursor: null }));
+      });
+    await abrir([pagina1()], { mais: [depois] });
+    await clicar(MAIS);
+    const campo = document.body.appendChild(document.createElement("input"));
+    onTestFinished(() => campo.remove());
+    campo.focus();
+
+    await act(async () => {
+      responder();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(itens()).toHaveLength(2);
+    expect(campo).toHaveFocus();
   });
 
   it("para a responsável, as partidas novas também têm Corrigir resultado e Apagar partida", async () => {
