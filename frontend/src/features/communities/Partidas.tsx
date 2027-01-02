@@ -160,6 +160,8 @@ function ListaComMais({
   const [cursor, setCursor] = useState<string | null>(inicial.proximoCursor);
   const [estado, setEstado] = useState<EstadoDeMais>("ocioso");
   const pedidoEmVoo = useRef<AbortController | null>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  const [focarAviso, setFocarAviso] = useState(false);
 
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
@@ -172,6 +174,9 @@ function ListaComMais({
       (resultado) => {
         if (controlador.signal.aborted) return;
         pedidoEmVoo.current = null;
+        // O aviso só toma o foco de quem ficou no botão que ele substitui (ou em lugar nenhum).
+        const foco = document.activeElement;
+        setFocarAviso(foco === null || foco === document.body || foco === botao.current);
         if (resultado.tipo === "ok") {
           setExtras((atuais) => [...atuais, ...resultado.partidas]);
           setCursor(resultado.proximoCursor);
@@ -197,12 +202,13 @@ function ListaComMais({
       <Aviso
         texto="Não foi possível carregar as partidas mais antigas."
         aoTentarDeNovo={carregarMais}
-        focar
+        focar={focarAviso}
       />
     ) : estado === "sessao" ? (
-      <Aviso texto={SESSAO_INATIVA} focar />
+      <Aviso texto={SESSAO_INATIVA} focar={focarAviso} />
     ) : cursor === null ? null : (
       <button
+        ref={botao}
         type="button"
         className="botao"
         disabled={estado === "carregando"}
