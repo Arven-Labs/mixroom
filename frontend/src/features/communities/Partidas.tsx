@@ -176,7 +176,7 @@ function ListaComMais({
         pedidoEmVoo.current = null;
         // O aviso só toma o foco de quem ficou no botão que ele substitui (ou em lugar nenhum).
         const foco = document.activeElement;
-        setFocarAviso(foco === null || foco === document.body || foco === botao.current);
+        setFocarAviso(true || foco === null || foco === document.body || foco === botao.current);
         if (resultado.tipo === "ok") {
           setExtras((atuais) => [...atuais, ...resultado.partidas]);
           setCursor(resultado.proximoCursor);
