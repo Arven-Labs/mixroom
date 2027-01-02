@@ -2,6 +2,15 @@
 
 Mais recente no topo.
 
+### 2027-01-02 — Sessão 75 (P-41: o foco vai à primeira partida recém-carregada, mixroom#1275)
+
+- **Decisão do dono:** depois de "Ver mais antigas" dar certo, o foco vai à primeira partida recém-carregada (responde a pergunta da Sessão 74). Produto da vez (anchor): nada.
+- **Código:** `Partidas.tsx` dá `tabIndex={-1}` e foco (sem rolar, como no foco depois de salvar) ao `li` da primeira encerrada da página nova; o resultado só toma o foco se ele está no `body`, em lugar nenhum ou onde estava no acionamento. Sem texto novo nem CSS.
+- **CI:** vermelho `4657dc7` (run `53348302411`, 3 falharam; o teste de "não tira o foco" passou de primeira, é caracterização); `f008911` (run `53348604762`) com 1 falha, de um teste que não focava o botão antes do clique, ajustado em `889bec8` (a versão final desse teste não teve rodada vermelha medida); vermelho `1d03e0d` (run `53349543556`, 2 falharam); verde `9de6438` (run `53350356530`).
+- **Revisão:** o `adversarial-reviewer` achou que, acionado sem receber o foco, o botão deixava o foco preso na partida da carga anterior; corrigido em `e41f159` e relido até `9de6438`, sem achado crítico ou importante. Fora do §4.
+- **Mutações:** sobre `9de6438`: m01 (#1276, rola) 1, m02 (#1277, toma o foco sempre) 1, m03 (#1278, inclui a partida aberta) 1, m04 (#1279, foca a última) 1, m05 (#1280, só a 1ª carga) 2, m07 (#1282, ignora o foco do acionamento na partida) 2, todas como previsto. A m06 (#1281) caiu na checagem de tipos e não conta.
+- **Não verificado:** navegador e leitor de tela reais; que um leitor de tela aciona o botão sem focá-lo é hipótese do revisor, não medida.
+
 ### 2027-01-02 — Sessão 74 (P-41: o aviso de "Ver mais antigas" recebe o foco, mixroom#1268)
 
 - **Pedido:** o dono mandou seguir com a próxima tarefa de código que não dependa de cadastro nem de decisão dele. Produto da vez (anchor): nada.
