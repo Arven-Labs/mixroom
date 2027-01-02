@@ -51,7 +51,6 @@ export function useFocoNaConfirmacao(chave: string | null) {
       voltar.current = false;
       alvoDoFechamento.current = null;
       document.getElementById(alvoDaAbertura.current ?? idFrase)?.focus();
-      alvoDaAbertura.current = null;
     }
   }, [chave, idFrase]);
 
