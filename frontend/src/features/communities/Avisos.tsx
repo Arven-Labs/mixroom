@@ -36,7 +36,7 @@ export function Aviso({
 
   return (
     <>
-      <p ref={bloco} id={id} role="alert"className="aviso" tabIndex={focar ? -1 : undefined}>
+      <p ref={bloco} id={id} role="alert" className="aviso" tabIndex={focar ? -1 : undefined}>
         {texto}
       </p>
       {aoTentarDeNovo !== undefined ? (
