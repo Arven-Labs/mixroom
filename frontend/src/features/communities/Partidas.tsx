@@ -188,7 +188,7 @@ function ListaComMais({
         const livre = [null, document.body, focoNoPedido].includes(foco);
         setFocarAviso(livre);
         if (resultado.tipo === "ok") {
-          const nova = resultado.partidas.find((partida) => partida.placar !== null);
+          const nova = resultado.partidas.find(Boolean);
           if (livre && nova !== undefined) setPrimeiraNova(nova.id);
           setExtras((atuais) => [...atuais, ...resultado.partidas]);
           setCursor(resultado.proximoCursor);
