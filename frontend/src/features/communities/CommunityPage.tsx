@@ -154,7 +154,7 @@ function Detalhe({
   return (
     <>
       <header className="cabecalho">
-        <h1 id={idDaSecao("titulo")} tabIndex={-1}>
+        <h1 id={idDaSecao("titulo")}>
           {comunidade.name}
         </h1>
       </header>
