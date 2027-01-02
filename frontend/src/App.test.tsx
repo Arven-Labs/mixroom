@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import App from "./App";
@@ -88,11 +88,14 @@ describe("rotas", () => {
       abrirNaRota(`/communities/${UUID_COMUNIDADE.toUpperCase()}${barra}`);
 
       expect(await screen.findByRole("heading", { name: "CS de sexta" })).toBeInTheDocument();
-      expect(fetchFalso.mock.calls.map((chamada) => chamada[0])).toEqual([
-        URL_DETALHE,
-        URL_LOBBIES,
-        URL_PARTIDAS,
-      ]);
+      // As partidas são pedidas num efeito, que pode rodar depois de o título já estar na tela.
+      await waitFor(() =>
+        expect(fetchFalso.mock.calls.map((chamada) => chamada[0])).toEqual([
+          URL_DETALHE,
+          URL_LOBBIES,
+          URL_PARTIDAS,
+        ]),
+      );
     },
   );
 

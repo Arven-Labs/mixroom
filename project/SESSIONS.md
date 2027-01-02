@@ -2,6 +2,15 @@
 
 Mais recente no topo.
 
+### 2027-01-01 — Sessão 70 (P-41: teste instável do `App.test.tsx`, mixroom#1254)
+
+- **Pedido:** o dono pediu o conserto do padrão que a revisão da Sessão 69 achou. Produto da vez (anchor): nada.
+- **Causa:** o título aparece antes de o efeito que pede as partidas rodar. A lista de URLs passou a ser conferida com `waitFor`; só o teste mudou.
+- **Reprodução antes do conserto (#1253, fechado):** run `53233916801`, 3000 voltas de cada, 12 falhas sem `waitFor` (2 URLs em vez de 3) e 0 com.
+- **Mutações:** m01 (#1255, sem `toLowerCase`, run `53234547132`) derrubou 3 testes, mas os dois da comunidade no `findByRole`, antes da asserção mudada: não prova o `waitFor` (achado da revisão). m02 (#1256, partidas pedidas 2 vezes, run `53234950229`) derrubou 10, entre eles os 2 casos em `App.test.tsx:93`, na lista de URLs.
+- **Revisão:** `adversarial-reviewer` em `0d6b4e3`, sem crítico nem importante no diff; fora do §4. Limite: um pedido a mais que chegue depois de a lista bater não é pego (antes também não era garantido).
+- **Próximo:** no P-41 (`PENDING.md`), o `mapa_recusado` e leitor de tela real; P-01 segue bloqueado no P-10 do arven.
+
 ### 2027-01-01 — Sessão 69 (P-41: teste instável do `abrirLobby`, mixroom#1251)
 
 - **Pedido:** o dono pediu o conserto em PR próprio. Produto da vez (anchor): nada.
