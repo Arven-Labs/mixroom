@@ -2,6 +2,15 @@
 
 Mais recente no topo.
 
+### 2027-01-01 — Sessão 69 (P-41: teste instável do `abrirLobby`, mixroom#1251)
+
+- **Pedido:** o dono pediu o conserto em PR próprio. Produto da vez (anchor): nada.
+- **Causa:** o `Aviso` foca num `useEffect`, e o `findByRole` pode achar o aviso antes de o efeito rodar. A asserção passou a usar `waitFor`; só o teste mudou.
+- **Reprodução antes do conserto (PR descartável #1250, fechado):** run `53231410682`, 1 falha em 300; run `53231684904`, 1500 voltas de cada caso, 8 falhas em 3000 sem `waitFor` e 0 em 3000 com.
+- **Mutação:** sem o `focar` do `AbrirLobby` (#1252, fechado, run `53232284777`), os 2 casos caíram, como previsto.
+- **Revisão:** `adversarial-reviewer` em `484b855`, sem crítico nem importante; fora do §4. Achou o mesmo padrão em `App.test.tsx:90-95` (por leitura; registrado no P-41, não corrigido).
+- **Próximo:** no P-41 (`PENDING.md`), o padrão em `App.test.tsx`, o `mapa_recusado` e leitor de tela real; P-01 segue bloqueado no P-10 do arven.
+
 ### 2027-01-01 — Sessão 68 (P-41: foco depois de encerrar, cancelar, corrigir e renomear, mixroom#1243)
 
 - **Pedido:** o dono aprovou o plano de devolver o foco depois do sucesso dessas ações, sem texto novo; escolheu o título (`h1`) como destino do renomear. Produto da vez (anchor): nada.
