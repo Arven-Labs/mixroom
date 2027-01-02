@@ -205,7 +205,7 @@ function ListaComMais({
         focar={focarAviso}
       />
     ) : estado === "sessao" ? (
-      <Aviso texto={SESSAO_INATIVA} focar={focarAviso} />
+      <Aviso texto={SESSAO_INATIVA} />
     ) : cursor === null ? null : (
       <button
         ref={botao}
