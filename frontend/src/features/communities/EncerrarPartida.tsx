@@ -31,6 +31,8 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
   });
   const foco = useFocoNaConfirmacao(passo === "botoes" ? null : passo);
 
+  const idMapa = `${foco.idFrase}-mapa`;
+
   const placar = lerPlacar(digitado.time1, digitado.time2, digitado.mapa);
   const desabilitado = emVoo || bloqueado;
 
@@ -45,7 +47,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
       passo === "resultado"
         ? foco.fechar(() => ir("botoes"), "formulario")
         : foco.fechar(() => ir("botoes")),
-    aoRecusarMapa: () => setPasso("formulario"),
+    aoRecusarMapa: () => foco.abrirEm(idMapa, () => setPasso("formulario")),
   };
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
@@ -101,6 +103,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
           voltar={voltar("botoes")}
           idFoco={foco.idFrase}
           idContinuar={foco.idDoGatilho("resultado")}
+          idMapa={idMapa}
         />
       ) : null}
       {passo === "resultado" && placar !== null ? (

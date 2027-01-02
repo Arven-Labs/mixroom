@@ -37,6 +37,7 @@ export function CamposDoResultado({
   voltar,
   idFoco,
   idContinuar,
+  idMapa,
 }: {
   digitado: Digitado;
   aoDigitar: (campo: keyof Digitado, valor: string) => void;
@@ -47,6 +48,8 @@ export function CamposDoResultado({
   idFoco: string;
   /** O botão que abre a confirmação: para onde o foco volta. */
   idContinuar: string;
+  /** O campo Mapa: recebe o foco quando o servidor recusa o nome. */
+  idMapa: string;
 }) {
   const id = useId();
   const continuar = (evento: FormEvent) => {
@@ -78,6 +81,7 @@ export function CamposDoResultado({
       <label className="formulario__rotulo">
         Mapa
         <input
+          id={idMapa}
           className="formulario__campo"
           type="text"
           autoComplete="off"
