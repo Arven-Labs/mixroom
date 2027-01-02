@@ -133,7 +133,7 @@ export function AvisoDoEnvio({
   return (
     <Aviso
       texto={AVISOS[aviso]}
-      {...(aviso === "mapa_recusado" ? { id: idDoAvisoDoMapa(idMapa) } : {})}
+      {...(aviso === "mapa_recusado" ? { id: `${idMapa}-outro` } : {})}
       {...(aviso === "falha"
         ? { aoTentarDeNovo: aoAtualizar, rotulo: "Atualizar", bloqueado }
         : {})}
