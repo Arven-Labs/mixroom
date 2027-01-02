@@ -47,7 +47,7 @@ export function EncerrarPartida({ matchId, bloqueado, aoEnviar, aoMudar }: Props
       passo === "resultado"
         ? foco.fechar(() => ir("botoes"), "formulario")
         : foco.fechar(() => ir("botoes")),
-    aoRecusarMapa: () => foco.abrirEm(idMapa, () => setPasso("formulario")),
+    aoRecusarMapa: () => setPasso("formulario"),
   };
 
   if (semSessao) return <Aviso texto={SESSAO_INATIVA} focar />;
