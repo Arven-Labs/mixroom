@@ -445,12 +445,37 @@ describe("ver mais antigas", () => {
     ["sessão expirada", responde(403, { code: "not_authenticated" }), SESSAO],
   ])("%s: o aviso que troca o botão recebe o foco", async (_caso, pedido, texto) => {
     await abrir([pagina1()], { mais: [pedido] });
+    screen.getByRole("button", { name: MAIS }).focus();
 
     await clicar(MAIS);
 
     const aviso = screen.getByRole("alert");
     expect(aviso).toHaveTextContent(texto);
     expect(aviso).toHaveFocus();
+  });
+
+  it.each<[string, number, unknown, string]>([
+    ["falha", 500, {}, FALHA_MAIS],
+    ["sessão expirada", 403, { code: "not_authenticated" }, SESSAO],
+  ])("%s: não tira o foco de quem foi para outro campo", async (_caso, status, corpo, texto) => {
+    let responder: () => void = () => {};
+    const depois: Pedido = () =>
+      new Promise<Response>((resolver) => {
+        responder = () => resolver(respostaJson(status, corpo));
+      });
+    await abrir([pagina1()], { mais: [depois] });
+    await clicar(MAIS);
+    const campo = document.body.appendChild(document.createElement("input"));
+    campo.focus();
+
+    await act(async () => {
+      responder();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(texto);
+    expect(campo).toHaveFocus();
+    campo.remove();
   });
 
   it("passados 10 s sem resposta, o aviso recebe o foco", async () => {
@@ -465,10 +490,13 @@ describe("ver mais antigas", () => {
   });
 
   it("se Tentar de novo falha outra vez, o foco volta ao aviso", async () => {
-    await abrir([pagina1()], { mais: [responde(500, {})] });
+    await abrir([pagina1()], { mais: [responde(500, {}), preso] });
 
     await clicar(MAIS);
+    screen.getByRole("button", { name: DE_NOVO }).focus();
     await clicar(DE_NOVO);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await avancar(10_000);
 
     const aviso = screen.getByRole("alert");
     expect(aviso).toHaveTextContent(FALHA_MAIS);
