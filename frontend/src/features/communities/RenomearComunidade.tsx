@@ -81,7 +81,7 @@ export function RenomearComunidade({
 
     if (resultado.tipo === "ok" || resultado.tipo === "nao_encontrado") {
       setAberto(false);
-      aoMudar(resultado.tipo === "ok" ? "titulo" : undefined);
+      aoMudar("titulo");
     } else if (resultado.tipo === "sessao") {
       setSemSessao(true);
     } else {
