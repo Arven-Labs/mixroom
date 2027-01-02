@@ -197,9 +197,10 @@ function ListaComMais({
       <Aviso
         texto="Não foi possível carregar as partidas mais antigas."
         aoTentarDeNovo={carregarMais}
+        focar
       />
     ) : estado === "sessao" ? (
-      <Aviso texto={SESSAO_INATIVA} />
+      <Aviso texto={SESSAO_INATIVA} focar />
     ) : cursor === null ? null : (
       <button
         type="button"
