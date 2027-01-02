@@ -40,6 +40,7 @@ export function CorrigirResultado({
   });
   const foco = useFocoNaConfirmacao(passo === "botao" ? null : passo);
   const descricao = `${foco.idFrase} ${descritoPor}`;
+  const idMapa = `${foco.idFrase}-mapa`;
 
   const placar = lerPlacar(digitado.time1, digitado.time2, digitado.mapa);
   const mudou =
@@ -100,6 +101,7 @@ export function CorrigirResultado({
           voltar={voltar("botao", () => setDigitado(doServidor))}
           idFoco={foco.idFrase}
           idContinuar={foco.idDoGatilho("confirmacao")}
+          idMapa={idMapa}
         />
       ) : null}
       {passo === "confirmacao" && placar !== null ? (
@@ -117,7 +119,7 @@ export function CorrigirResultado({
             onClick={(evento) =>
               confirmar(evento.detail, (sinal) => registrarResultado(matchId, placar, sinal), {
                 aoComecar: () => foco.fechar(() => ir("botao"), "formulario"),
-                aoRecusarMapa: () => setPasso("formulario"),
+                aoRecusarMapa: () => foco.abrirEm(idMapa, () => setPasso("formulario")),
               })
             }
           >

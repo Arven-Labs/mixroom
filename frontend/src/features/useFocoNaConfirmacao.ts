@@ -27,6 +27,7 @@ export function useFocoNaConfirmacao(chave: string | null) {
   const anterior = useRef<string | null>(chave);
   const voltar = useRef(false);
   const alvoDoFechamento = useRef<string | null>(null);
+  const alvoDaAbertura = useRef<string | null>(null);
 
   useEffect(() => {
     const antes = anterior.current;
@@ -49,7 +50,8 @@ export function useFocoNaConfirmacao(chave: string | null) {
     if (chave !== null && chave !== antes) {
       voltar.current = false;
       alvoDoFechamento.current = null;
-      document.getElementById(idFrase)?.focus();
+      document.getElementById(alvoDaAbertura.current ?? idFrase)?.focus();
+      alvoDaAbertura.current = null;
     }
   }, [chave, idFrase]);
 
@@ -60,6 +62,11 @@ export function useFocoNaConfirmacao(chave: string | null) {
       voltar.current = true;
       alvoDoFechamento.current = chaveDoGatilho ?? null;
       aoFechar();
+    },
+    /** Abre uma etapa com o foco em `id`, só desta vez, no lugar de `idFrase`. */
+    abrirEm(id: string, aoAbrir: () => void) {
+      alvoDaAbertura.current = id;
+      aoAbrir();
     },
   };
 }
