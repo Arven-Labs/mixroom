@@ -531,6 +531,26 @@ describe("ver mais antigas", () => {
     expect(itens()[2]).toHaveFocus();
   });
 
+  it("se o acionamento não move o foco para o botão, a 2ª carga ainda leva à primeira nova", async () => {
+    await abrir([pagina1()], { mais: [pagina2("c2"), pagina3] });
+
+    await clicar(MAIS);
+    expect(itens()[1]).toHaveFocus();
+    await clicar(MAIS);
+
+    expect(itens()[2]).toHaveFocus();
+  });
+
+  it("se o acionamento não move o foco para o botão, a falha da 2ª carga foca o aviso", async () => {
+    await abrir([pagina1()], { mais: [pagina2("c2"), responde(500, {})] });
+
+    await clicar(MAIS);
+    expect(itens()[1]).toHaveFocus();
+    await clicar(MAIS);
+
+    expect(screen.getByRole("alert")).toHaveFocus();
+  });
+
   it("depois de Tentar de novo que dá certo, o foco vai à primeira nova", async () => {
     await abrir([pagina1()], { mais: [responde(500, {}), pagina2()] });
 
