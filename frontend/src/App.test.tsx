@@ -77,24 +77,32 @@ describe("rotas", () => {
     expect(fetchFalso).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["", "/"])(
-    "abre a comunidade em /communities/<uuid>%s, com o UUID em minúsculas",
-    async (barra) => {
-      const fetchFalso = prepararRotas({
-        [URL_DETALHE]: json(200, detalhe()),
-        [URL_LOBBIES]: json(200, []),
-      });
+  // MEDIÇÃO, NÃO MESCLAR: 3000 voltas, sem e com a espera.
+  describe.each([false, true])("espera=%s", (esperar) => {
+    it.each(Array.from({ length: 3000 }, (_, volta) => volta))(
+      "abre a comunidade, volta %s",
+      async () => {
+        const fetchFalso = prepararRotas({
+          [URL_DETALHE]: json(200, detalhe()),
+          [URL_LOBBIES]: json(200, []),
+        });
 
-      abrirNaRota(`/communities/${UUID_COMUNIDADE.toUpperCase()}${barra}`);
+        abrirNaRota(`/communities/${UUID_COMUNIDADE.toUpperCase()}`);
 
-      expect(await screen.findByRole("heading", { name: "CS de sexta" })).toBeInTheDocument();
-      expect(fetchFalso.mock.calls.map((chamada) => chamada[0])).toEqual([
-        URL_DETALHE,
-        URL_LOBBIES,
-        URL_PARTIDAS,
-      ]);
-    },
-  );
+        expect(await screen.findByRole("heading", { name: "CS de sexta" })).toBeInTheDocument();
+        const conferir = () =>
+          expect(fetchFalso.mock.calls.map((chamada) => chamada[0])).toEqual([
+            URL_DETALHE,
+            URL_LOBBIES,
+            URL_PARTIDAS,
+          ]);
+        if (esperar) {
+          const { waitFor } = await import("@testing-library/react");
+          await waitFor(conferir);
+        } else conferir();
+      },
+    );
+  });
 
   it("aceita barra final em /lobbies/<uuid>/", async () => {
     vi.useFakeTimers();
