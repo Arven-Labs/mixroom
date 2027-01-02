@@ -170,7 +170,8 @@ function ListaComMais({
   // Sem rolar: mesma escolha do foco depois de salvar um resultado.
   useEffect(() => {
     if (primeiraNova !== null) itemNovo.current?.focus({ preventScroll: true });
-  }, [primeiraNova]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primeiraNova === null]);
 
   const carregarMais = () => {
     if (cursor === null || pedidoEmVoo.current !== null) return;
