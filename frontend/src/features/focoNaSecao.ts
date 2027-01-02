@@ -15,5 +15,5 @@ export type AoMudar = (secao?: SecaoDaPagina, manterPosicao?: boolean) => void;
 
 /** Leva o foco ao cabeçalho da seção, se ele existir na tela. */
 export function focarSecao(secao: SecaoDaPagina, manterPosicao = false): void {
-  document.getElementById(idDaSecao(secao))?.focus({ preventScroll: manterPosicao });
+  document.getElementById(idDaSecao(secao))?.focus({ preventScroll: manterPosicao || true });
 }
