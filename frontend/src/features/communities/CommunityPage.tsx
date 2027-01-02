@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { carregarPartidas } from "../../api/matches";
-import { focarSecao, idDaSecao, type SecaoDaPagina } from "../focoNaSecao";
+import { focarSecao, idDaSecao, type AoMudar, type SecaoDaPagina } from "../focoNaSecao";
 import { ApagarPartida } from "./ApagarPartida";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { Banidos } from "./Banidos";
@@ -109,7 +109,7 @@ function Detalhe({
 }: {
   communityId: string;
   comunidade: Comunidade;
-  aoMudar: (secao?: SecaoDaPagina) => void;
+  aoMudar: AoMudar;
   aoMostrar: () => void;
   painelDaDona: (
     abrindoLobby: boolean,
@@ -283,7 +283,7 @@ function Conteudo({
 }: {
   communityId: string;
   aoTentarDeNovo: () => void;
-  aoMudar: (secao?: SecaoDaPagina) => void;
+  aoMudar: AoMudar;
   aoMostrar: () => void;
   painelDaDona: (
     abrindoLobby: boolean,
@@ -336,7 +336,7 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   // O CSS segura esta altura até a última carga chegar.
   const principal = useRef<HTMLElement>(null);
   const [altura, setAltura] = useState<number | null>(null);
-  const focoPendente = useRef<SecaoDaPagina | null>(null);
+  const focoPendente = useRef<{ secao: SecaoDaPagina; manterPosicao: boolean } | null>(null);
   const recarregar = () => {
     // Antes da troca: depois dela o conteúdo já saiu.
     setAltura(principal.current?.offsetHeight ?? null);
@@ -344,10 +344,10 @@ export function CommunityPage({ communityId }: { communityId: string }) {
     setTentativa((atual) => atual + 1);
   };
   const consumirFocoPendente = useCallback(() => {
-    const secao = focoPendente.current;
-    if (secao === null) return;
+    const alvo = focoPendente.current;
+    if (alvo === null) return;
     focoPendente.current = null;
-    focarSecao(secao);
+    focarSecao(alvo.secao, alvo.manterPosicao);
   }, []);
   const convite = useConvite(communityId, recarregar, novaBusca);
   const { descartar } = convite;
@@ -362,13 +362,13 @@ export function CommunityPage({ communityId }: { communityId: string }) {
   const moderacao = useModeracao(communityId, { aoMudar: (secao) => aoMudar(secao) });
   // Aviso que estava na tela é do estado anterior da página; o código fica. No "Tentar de novo" da
   // página em falha não se limpa: o que houver chegou com ela e ainda não apareceu.
-  const aoMudar = (secao?: SecaoDaPagina) => {
+  const aoMudar: AoMudar = (secao, manterPosicao = false) => {
     convite.limparAviso();
     saida.limparAviso();
     revogacao.limparAviso();
     moderacao.limparAviso();
     recarregar();
-    focoPendente.current = secao ?? null;
+    focoPendente.current = secao === undefined ? null : { secao, manterPosicao };
   };
 
   // O código não pode voltar com o "voltar": sai da tela antes de o navegador guardar a página
