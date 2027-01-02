@@ -87,7 +87,7 @@ export function CamposDoResultado({
         Mapa
         <input
           id={idMapa}
-          aria-describedby={mapaRecusado ? idDoAvisoDoMapa(idMapa) : undefined}
+          data-mutado={mapaRecusado ? idDoAvisoDoMapa(idMapa) : undefined}
           className="formulario__campo"
           type="text"
           autoComplete="off"
