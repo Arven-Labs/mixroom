@@ -376,6 +376,25 @@ describe("registrar resultado", () => {
     expect(tela.chamadas(URL_DETALHE)).toHaveLength(1);
   });
 
+  it("a recusa do mapa leva o foco ao campo Mapa", async () => {
+    await abrir({ resultado: responde(400, { code: "invalid_request" }) });
+
+    await salvar();
+
+    expect(campo("Mapa")).toHaveFocus();
+  });
+
+  it("depois da recusa, voltar e reabrir o formulário foca Time 1", async () => {
+    await abrir({ resultado: responde(400, { code: "invalid_request" }) });
+    await salvar();
+    expect(campo("Mapa")).toHaveFocus();
+
+    await clicar(VOLTAR);
+    await clicar(REGISTRAR);
+
+    expect(campo("Time 1")).toHaveFocus();
+  });
+
   it("o aviso de mapa some ao mudar o nome", async () => {
     await abrir({ resultado: responde(400, { code: "invalid_request" }) });
     await salvar();

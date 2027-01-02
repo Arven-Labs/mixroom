@@ -402,6 +402,19 @@ describe("salvar", () => {
     expect(screen.queryByText(MAPA_RECUSADO)).not.toBeInTheDocument();
   });
 
+  it("a recusa do mapa leva o foco ao campo Mapa, e reabrir o formulário foca Time 1", async () => {
+    await abrir({ resultado: responde(400, { code: "invalid_request" }) });
+
+    await salvar();
+
+    expect(campo("Mapa")).toHaveFocus();
+
+    await clicar(VOLTAR);
+    await clicar(CORRIGIR);
+
+    expect(campo("Time 1")).toHaveFocus();
+  });
+
   it("sem sessão, o aviso de sessão no lugar do botão", async () => {
     await abrir({ resultado: responde(403, { code: "not_authenticated" }) });
 
