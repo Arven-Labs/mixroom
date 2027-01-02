@@ -2,6 +2,18 @@
 
 Mais recente no topo.
 
+### 2027-01-01 — Sessão 68 (P-41: foco depois de encerrar, cancelar, corrigir e renomear, mixroom#1243)
+
+- **Pedido:** o dono aprovou o plano de devolver o foco depois do sucesso dessas ações, sem texto novo; escolheu o título (`h1`) como destino do renomear. Produto da vez (anchor): nada.
+- **Achado da revisão que mudou o desenho:** o plano não viu que `focus()` rola a página e desfazia a Sessão 44 ("a posição não muda", ADR 0008). O dono escolheu focar sem rolar só em registrar, cancelar e corrigir.
+- **Código:** `focoNaSecao.ts` (`AoMudar`, `"titulo"`, `preventScroll`), `useEnvioDoResultado.ts`, `CommunityPage.tsx` (`h1` focável e `focoPendente` com a posição), `RenomearComunidade.tsx`; auxiliar de teste `src/test/foco.ts`.
+- **CI:** vermelho `9d60fec` (run `53225713242`, 4 falharam); verde `7864697`; vermelho `7915c4e` (run `53226573547`, 3 falharam: registrar, cancelar e corrigir; o teste do 404 e as asserções de apagar e limpar são caracterização, verdes de primeira). `4348fb3` (run `53226991235`): 1ª tentativa com 1 falha em `abrirLobby.test.tsx`, fora do delta; 2ª verde.
+- **Medição (Chromium headless, build real, API simulada, sem Django nem banco):** registrar, cancelar e corrigir a 375, 390 e 430 px. Em `7864697` a 390 px o `scrollY` ia de 57 para 1418, de 37 para 1418 e de 2771 para 1609; em `4348fb3` ficou igual nos 9 casos, com o foco em "Partidas"; em `origin/main` ficava igual com o foco no `body`. Renomear não foi medido. Script só no scratchpad, não versionado.
+- **Revisão:** `adversarial-reviewer` em `7864697` (sem crítico, 1 importante: a rolagem) e no delta até `4348fb3` (sem crítico nem importante); fora do §4, sem `security-auditor`.
+- **Mutações:** 6 sobre `4348fb3` (#1244–#1249), todas derrubaram os testes previstos, sem sobrevivente (a previsão da m05 citava os casos pelo nome do botão, e no log eles são "apagar" e "limpar"): m01 3, m02 1, m03 1, m04 3, m05 2, m06 1.
+- **Não verificado:** leitor de tela, Safari, Firefox, contorno de foco no `h1`, rolagem do renomear.
+- **Próximo:** no P-41 (`PENDING.md`) restam o `mapa_recusado`, os limites acima e leitor de tela real; P-01 segue bloqueado no P-10 do arven.
+
 ### 2026-12-31 — Sessão 67 (P-41: foco nos avisos de sessão restantes e na falha de revogação de convites, mixroom#1238)
 
 - **Pedido:** o dono aprovou a recomendação da abertura: fechar no P-41 os ramos `sessao` que faltam (`CriarComunidade`, `RenomearComunidade`, `AbrirLobby`: `Aviso focar`) e o foco da falha sem confirmação de revogação de convites (`ConvitesAtivos`) no `Aviso` da seção, pelo mesmo mecanismo das outras telas, sem texto novo de UI; os sucessos de `EncerrarPartida`/`CorrigirResultado`/`RenomearComunidade` e o `mapa_recusado` ficam para a fatia seguinte. Produto da vez (anchor): nada.

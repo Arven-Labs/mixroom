@@ -50,6 +50,7 @@
 ## Implementação (2026-12-28, Sessão 44, mixroom#934 — 17ª fatia do P-41)
 - Ao se recarregar, a página da comunidade guarda a altura que tinha (`--altura-guardada`, lida antes da troca), e o CSS a segura enquanto houver um "Carregando" dentro de `.tela`. A posição não muda; a área visível fica vazia até os dados chegarem (decisão do dono, contra manter o conteúdo antigo na tela).
 - A altura fica num `::after` de 1 px, fora do `<main>`. Com `min-height` no `<main>`, ligar e desligar a regra desligava a ancoragem de rolagem, e a página pulava quando a lista de convites recarregava (medido no Chromium). O degradê do fundo passou a `no-repeat`, senão recomeçava no meio da área vazia. Limites no P-41.
+- Desde a Sessão 68 (2027-01-01, mixroom#1243), o sucesso de registrar, cancelar e corrigir leva o foco ao cabeçalho "Partidas" com `preventScroll`, para a posição continuar a mesma (medido no Chromium a 375, 390 e 430 px, build real com API simulada). Sem a opção, o `focus()` rolava até o cabeçalho.
 
 ## Implementação (2026-12-28, Sessão 43, mixroom#898 — 16ª fatia do P-41)
 - A dona corrige o resultado em cada partida do histórico, com o mesmo `PUT` do registro (só o 200 confirma) e confirmação "Trocar … por …?". A frase do registro passou a "só a responsável pode corrigir" (decisão do dono).
