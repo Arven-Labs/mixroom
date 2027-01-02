@@ -332,6 +332,20 @@ describe("renomear comunidade: o formulário", () => {
     semBotao(SALVAR);
   });
 
+  it("depois de um 404, o título não recebe o foco mesmo que a recarga traga a página", async () => {
+    const tela = await abrir({
+      renomear: [responde(404, { code: "not_found" })],
+      cargas: [responde(200, dona()), responde(200, dona())],
+    });
+    await clicar(RENOMEAR);
+    fireEvent.change(campo(), { target: { value: "Outra" } });
+
+    await clicar(SALVAR);
+
+    expect(tela.cargasDoDetalhe()).toBe(2);
+    expect(screen.getByRole("heading", { name: "CS de sexta" })).not.toHaveFocus();
+  });
+
   it("404 recarrega a página e mostra o aviso de não encontrada", async () => {
     const tela = await abrir({
       renomear: [responde(404, { code: "not_found" })],

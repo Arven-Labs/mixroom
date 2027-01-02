@@ -8,6 +8,7 @@ import {
   URL_PARTIDAS,
   detalhe,
 } from "../../test/comunidades";
+import { espiarFoco } from "../../test/foco";
 import { MEMBRO_1, MEMBRO_3, UUID_COMUNIDADE, respostaJson } from "../../test/lobby";
 import { CommunityPage } from "./CommunityPage";
 
@@ -443,10 +444,15 @@ describe("respostas", () => {
     [ACAO_LIMPAR, responde(200, { deleted: 1 })],
   ])("$nome: o sucesso devolve o foco ao cabeçalho de Partidas", async (acao, resposta) => {
     await abrir({ escritas: escritasPara(acao, resposta) });
+    const focosEm = espiarFoco();
 
     await comecar(acao);
 
-    expect(screen.getByRole("heading", { name: "Partidas" })).toHaveFocus();
+    const partidas = screen.getByRole("heading", { name: "Partidas" });
+    expect(partidas).toHaveFocus();
+    // Apagar e limpar seguem rolando até o cabeçalho: só salvar resultado segura a posição.
+    expect(focosEm(partidas)).toHaveLength(1);
+    expect(focosEm(partidas)).not.toContainEqual([{ preventScroll: true }]);
   });
 
   it("se a recarga falha e Tentar de novo dá certo, não herda o foco da seção", async () => {
