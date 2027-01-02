@@ -88,7 +88,7 @@ export function CamposDoResultado({
         <input
           id={idMapa}
           aria-describedby={mapaRecusado ? idDoAvisoDoMapa(idMapa) : undefined}
-          aria-invalid={mapaRecusado || undefined}
+          aria-invalid={true}
           className="formulario__campo"
           type="text"
           autoComplete="off"
