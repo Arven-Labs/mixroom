@@ -440,6 +440,41 @@ describe("ver mais antigas", () => {
     expect(screen.queryByRole("button", { name: DE_NOVO })).not.toBeInTheDocument();
   });
 
+  it.each<[string, Pedido, string]>([
+    ["falha", responde(500, {}), FALHA_MAIS],
+    ["sessão expirada", responde(403, { code: "not_authenticated" }), SESSAO],
+  ])("%s: o aviso que troca o botão recebe o foco", async (_caso, pedido, texto) => {
+    await abrir([pagina1()], { mais: [pedido] });
+
+    await clicar(MAIS);
+
+    const aviso = screen.getByRole("alert");
+    expect(aviso).toHaveTextContent(texto);
+    expect(aviso).toHaveFocus();
+  });
+
+  it("passados 10 s sem resposta, o aviso recebe o foco", async () => {
+    await abrir([pagina1()], { mais: [preso] });
+
+    await clicar(MAIS);
+    await avancar(10_000);
+
+    const aviso = screen.getByRole("alert");
+    expect(aviso).toHaveTextContent(FALHA_MAIS);
+    expect(aviso).toHaveFocus();
+  });
+
+  it("se Tentar de novo falha outra vez, o foco volta ao aviso", async () => {
+    await abrir([pagina1()], { mais: [responde(500, {})] });
+
+    await clicar(MAIS);
+    await clicar(DE_NOVO);
+
+    const aviso = screen.getByRole("alert");
+    expect(aviso).toHaveTextContent(FALHA_MAIS);
+    expect(aviso).toHaveFocus();
+  });
+
   it("para a responsável, as partidas novas também têm Corrigir resultado e Apagar partida", async () => {
     await abrir([pagina1()], { detalhes: [DONA], mais: [pagina2()] });
 
