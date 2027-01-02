@@ -168,7 +168,7 @@ function ListaComMais({
 
   useEffect(() => () => pedidoEmVoo.current?.abort(), []);
 
-  // Sem rolar: a partida nova aparece onde o botão estava.
+  // Sem rolar: mesma escolha do foco depois de salvar um resultado.
   useEffect(() => {
     if (primeiraNova !== null) itemNovo.current?.focus({ preventScroll: true });
   }, [primeiraNova]);
@@ -177,14 +177,16 @@ function ListaComMais({
     if (cursor === null || pedidoEmVoo.current !== null) return;
     const controlador = new AbortController();
     pedidoEmVoo.current = controlador;
+    // Um leitor de tela pode acionar o botão sem levar o foco até ele.
+    const focoNoPedido = document.activeElement;
     setEstado("carregando");
     void carregarMaisPartidas(communityId, cursor, controlador.signal).then(
       (resultado) => {
         if (controlador.signal.aborted) return;
         pedidoEmVoo.current = null;
-        // O resultado só toma o foco de quem ficou no botão (ou em lugar nenhum).
+        // O resultado só toma o foco de quem não o levou a outro lugar durante a carga.
         const foco = document.activeElement;
-        const livre = foco === null || foco === document.body || foco === botao.current;
+        const livre = [null, document.body, botao.current, focoNoPedido].includes(foco);
         setFocarAviso(livre);
         if (resultado.tipo === "ok") {
           const nova = resultado.partidas.find((partida) => partida.placar !== null);
