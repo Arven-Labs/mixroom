@@ -160,7 +160,6 @@ function ListaComMais({
   const [cursor, setCursor] = useState<string | null>(inicial.proximoCursor);
   const [estado, setEstado] = useState<EstadoDeMais>("ocioso");
   const pedidoEmVoo = useRef<AbortController | null>(null);
-  const botao = useRef<HTMLButtonElement>(null);
   const [focarAviso, setFocarAviso] = useState(false);
   /** A primeira partida da última carga que levou o foco. */
   const [primeiraNova, setPrimeiraNova] = useState<string | null>(null);
@@ -186,7 +185,7 @@ function ListaComMais({
         pedidoEmVoo.current = null;
         // O resultado só toma o foco de quem não o levou a outro lugar durante a carga.
         const foco = document.activeElement;
-        const livre = [null, document.body, botao.current, focoNoPedido].includes(foco);
+        const livre = [null, document.body, focoNoPedido].includes(foco);
         setFocarAviso(livre);
         if (resultado.tipo === "ok") {
           const nova = resultado.partidas.find((partida) => partida.placar !== null);
@@ -221,7 +220,6 @@ function ListaComMais({
       <Aviso texto={SESSAO_INATIVA} focar={focarAviso} />
     ) : cursor === null ? null : (
       <button
-        ref={botao}
         type="button"
         className="botao"
         disabled={estado === "carregando"}
