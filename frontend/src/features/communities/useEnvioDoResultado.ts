@@ -44,7 +44,7 @@ export function useEnvioDoResultado({
     setEmVoo(false);
     aoEnviar(false);
 
-    if (resultado.tipo === "ok") aoMudar("partidas", true);
+    if (resultado.tipo === "ok") aoMudar("partidas", false);
     else if (resultado.tipo === "sessao") setSemSessao(true);
     else {
       // O digitado fica: é só corrigir o nome.
