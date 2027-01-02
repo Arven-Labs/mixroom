@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { carregarComunidade, type Comunidade } from "../../api/communities";
 import { abrirLobby, type ResultadoDeAbertura } from "../../api/lobbyActions";
 import { carregarPartidas } from "../../api/matches";
-import { focarSecao, type SecaoDaPagina } from "../focoNaSecao";
+import { focarSecao, idDaSecao, type SecaoDaPagina } from "../focoNaSecao";
 import { ApagarPartida } from "./ApagarPartida";
 import { Aviso, Carregando, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { Banidos } from "./Banidos";
@@ -154,7 +154,9 @@ function Detalhe({
   return (
     <>
       <header className="cabecalho">
-        <h1>{comunidade.name}</h1>
+        <h1 id={idDaSecao("titulo")} tabIndex={-1}>
+          {comunidade.name}
+        </h1>
       </header>
       {souDona ? (
         <RenomearComunidade

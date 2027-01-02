@@ -6,6 +6,7 @@ import {
   renomearComunidade,
   type ResultadoDeRenomeacao,
 } from "../../api/communities";
+import type { SecaoDaPagina } from "../focoNaSecao";
 import { useFocoNaConfirmacao } from "../useFocoNaConfirmacao";
 import { Aviso, MUITAS_TENTATIVAS, SESSAO_INATIVA } from "./Avisos";
 import { MAX_NOME_DE_COMUNIDADE } from "./limites";
@@ -27,7 +28,7 @@ interface Props {
   /** Outra escrita em voo: abrir, salvar ou cancelar agora cortaria a outra (ou a esta). */
   bloqueado: boolean;
   aoEnviar: (emVoo: boolean) => void;
-  aoMudar: () => void;
+  aoMudar: (secao?: SecaoDaPagina) => void;
 }
 
 export function RenomearComunidade({
@@ -80,7 +81,7 @@ export function RenomearComunidade({
 
     if (resultado.tipo === "ok" || resultado.tipo === "nao_encontrado") {
       setAberto(false);
-      aoMudar();
+      aoMudar(resultado.tipo === "ok" ? "titulo" : undefined);
     } else if (resultado.tipo === "sessao") {
       setSemSessao(true);
     } else {

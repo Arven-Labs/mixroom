@@ -1,6 +1,6 @@
-/** Foco nos cabeçalhos das seções da página da comunidade, estáveis entre recargas. */
+/** Foco no título e nos cabeçalhos das seções da página da comunidade, estáveis entre recargas. */
 
-export type SecaoDaPagina = "membros" | "banidos" | "partidas" | "convites";
+export type SecaoDaPagina = "titulo" | "membros" | "banidos" | "partidas" | "convites";
 
 /** O `id` do cabeçalho da seção; não pode depender de `useId`, que muda ao remontar. */
 export function idDaSecao(secao: SecaoDaPagina): string {
