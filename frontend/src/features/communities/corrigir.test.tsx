@@ -331,6 +331,7 @@ describe("salvar", () => {
     });
     expect(tela.chamadas(resultadoDe(ID_NOVA))).toHaveLength(0);
     expect(tela.chamadas(URL_DETALHE)).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Partidas" })).toHaveFocus();
   });
 
   it("o segundo clique de um clique duplo não confirma", async () => {

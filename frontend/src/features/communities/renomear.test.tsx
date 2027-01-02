@@ -215,9 +215,26 @@ describe("renomear comunidade: o formulário", () => {
     expect(JSON.parse(String(init?.body))).toEqual({ name: "  Várzea São João  " });
     expect(new Headers(init?.headers).get("X-CSRFToken")).toBe(TOKEN);
     expect(tela.cargasDoDetalhe()).toBe(2);
-    expect(screen.getByRole("heading", { name: "Várzea São João" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Várzea São João" })).toHaveFocus();
     expect(screen.queryByRole("textbox", { name: CAMPO })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("se a recarga falha e Tentar de novo dá certo, o título não herda o foco", async () => {
+    const tela = await abrir({
+      renomear: [responde(200, { id: UUID_COMUNIDADE, name: "Outra" })],
+      cargas: [responde(200, dona()), responde(500, {}), responde(200, dona("Outra"))],
+    });
+    await clicar(RENOMEAR);
+    fireEvent.change(campo(), { target: { value: "Outra" } });
+    await clicar(SALVAR);
+    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível carregar a comunidade.");
+
+    await clicar("Tentar de novo");
+
+    expect(tela.cargasDoDetalhe()).toBe(3);
+    expect(screen.getByRole("heading", { name: "Outra" })).not.toHaveFocus();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("clique duplo em salvar manda um só PATCH, e o envio em voo bloqueia as outras escritas", async () => {

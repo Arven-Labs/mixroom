@@ -347,6 +347,7 @@ describe("registrar resultado", () => {
     expect(tela.chamadas(URL_DETALHE)).toHaveLength(2);
     expect(tela.chamadas(URL_PARTIDAS)).toHaveLength(2);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Partidas" })).toHaveFocus();
   });
 
   it("o segundo clique de um clique duplo não confirma", async () => {
@@ -454,6 +455,7 @@ describe("cancelar partida", () => {
     expect(envio?.[1]?.headers).toMatchObject({ "X-CSRFToken": "t".repeat(64) });
     expect(envio?.[1]?.body).toBeUndefined();
     expect(tela.chamadas(URL_DETALHE)).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Partidas" })).toHaveFocus();
   });
 
   it("o segundo clique de um clique duplo não confirma", async () => {
