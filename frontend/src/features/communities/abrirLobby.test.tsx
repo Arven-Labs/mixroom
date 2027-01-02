@@ -213,20 +213,23 @@ describe("abrir lobby", () => {
     expect(botao()).toBeEnabled();
   });
 
-  // MEDIÇÃO, NÃO MESCLAR: 150 voltas de cada caso.
-  it.each<[string, Opcoes]>(
-    Array.from({ length: 150 }).flatMap((_, volta): [string, Opcoes][] => [
-      [`no token ${volta}`, { csrf: responde(403, { code: "not_authenticated" }) }],
-      [`no POST ${volta}`, { abrir: [responde(403, { code: "not_authenticated" })] }],
-    ]),
-  )("sem sessão (%s) mostra a frase e tira o botão", async (_caso, opcoes) => {
-    await montar(opcoes);
+  // MEDIÇÃO, NÃO MESCLAR: 1500 voltas de cada caso, sem e com a espera.
+  describe.each([false, true])("espera=%s", (esperar) => {
+    it.each<[string, Opcoes]>(
+      Array.from({ length: 1500 }).flatMap((_, volta): [string, Opcoes][] => [
+        [`no token ${volta}`, { csrf: responde(403, { code: "not_authenticated" }) }],
+        [`no POST ${volta}`, { abrir: [responde(403, { code: "not_authenticated" })] }],
+      ]),
+    )("sem sessão (%s) mostra a frase e tira o botão", async (_caso, opcoes) => {
+      await montar(opcoes);
 
-    clicar();
+      clicar();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(SESSAO);
-    expect(screen.getByRole("alert")).toHaveFocus();
-    expect(screen.queryByRole("button", { name: "Abrir lobby" })).not.toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toHaveTextContent(SESSAO);
+      if (esperar) await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
+      else expect(screen.getByRole("alert")).toHaveFocus();
+      expect(screen.queryByRole("button", { name: "Abrir lobby" })).not.toBeInTheDocument();
+    });
   });
 
   it("409 lobby_already_open recarrega e mostra o link", async () => {
