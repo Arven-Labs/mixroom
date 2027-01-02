@@ -102,6 +102,7 @@ export function CorrigirResultado({
           idFoco={foco.idFrase}
           idContinuar={foco.idDoGatilho("confirmacao")}
           idMapa={idMapa}
+          mapaRecusado={aviso === "mapa_recusado"}
         />
       ) : null}
       {passo === "confirmacao" && placar !== null ? (
@@ -128,7 +129,12 @@ export function CorrigirResultado({
           {voltar("formulario", undefined, true)}
         </div>
       ) : null}
-      <AvisoDoEnvio aviso={aviso} aoAtualizar={aoMudar} bloqueado={desabilitado} />
+      <AvisoDoEnvio
+        aviso={aviso}
+        aoAtualizar={aoMudar}
+        bloqueado={desabilitado}
+        idMapa={idMapa}
+      />
     </>
   );
 }

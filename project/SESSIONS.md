@@ -2,6 +2,15 @@
 
 Mais recente no topo.
 
+### 2027-01-02 — Sessão 72 (P-41: o aviso de mapa recusado descreve o campo Mapa, mixroom#1261)
+
+- **Pedido:** o dono pediu ligar o aviso ao campo com `aria-describedby`. Produto da vez (anchor): nada.
+- **Código:** `Aviso` ganhou `id`; `CamposDoResultado` ganhou `mapaRecusado` e o campo aponta para o aviso só enquanto a recusa existe; `AvisoDoEnvio` ganhou `idMapa`. Sem texto novo.
+- **CI:** vermelho `811391d` (run `53288233760`, 2 falharam, os 2 novos); verde `e446791` (run `53288644022`). O commit `b25345e` só acrescenta um espaço entre atributos.
+- **Mutações:** 3 sobre `b25345e`, cada uma derrubou os 2 testes previstos: m01 (#1262, campo sem o atributo), m02 (#1263, atributo sempre posto), m03 (#1264, aviso com outro id).
+- **Revisão:** `adversarial-reviewer` em `e446791`, sem defeito no código; fora do §4.
+- **Limites:** nenhum teste prova que o id é único entre partidas (um id fixo sobreviveria, por leitura; o atual vem do `useId`). `aria-invalid` não foi feito. Leitor de tela real não medido.
+
 ### 2027-01-02 — Sessão 71 (P-41: foco no campo Mapa depois da recusa, mixroom#1257)
 
 - **Pedido:** o dono pediu que a IA escolhesse a próxima tarefa segura, reversível e sem decisão de produto. Produto da vez (anchor): nada.

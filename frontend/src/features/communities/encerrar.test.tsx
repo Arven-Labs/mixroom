@@ -405,6 +405,19 @@ describe("registrar resultado", () => {
     expect(screen.queryByText(MAPA_RECUSADO)).not.toBeInTheDocument();
   });
 
+  it("o aviso de mapa descreve o campo Mapa só enquanto há recusa", async () => {
+    await abrir({ resultado: responde(400, { code: "invalid_request" }) });
+
+    await salvar();
+
+    expect(campo("Mapa")).toHaveAccessibleDescription(MAPA_RECUSADO);
+    expect(campo("Time 1")).not.toHaveAttribute("aria-describedby");
+
+    fireEvent.change(campo("Mapa"), { target: { value: "de_mirage" } });
+
+    expect(campo("Mapa")).not.toHaveAttribute("aria-describedby");
+  });
+
   it("400 com outro código é falha, e o digitado fica", async () => {
     await abrir({ resultado: responde(400, { code: "bad_request" }) });
 
