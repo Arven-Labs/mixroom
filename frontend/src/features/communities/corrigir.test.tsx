@@ -408,10 +408,12 @@ describe("salvar", () => {
     await salvar();
 
     expect(campo("Mapa")).toHaveAccessibleDescription(MAPA_RECUSADO);
+    expect(campo("Mapa")).toHaveAttribute("aria-invalid", "true");
 
     fireEvent.change(campo("Mapa"), { target: { value: "de_nuke" } });
 
     expect(campo("Mapa")).not.toHaveAttribute("aria-describedby");
+    expect(campo("Mapa")).not.toHaveAttribute("aria-invalid");
   });
 
   it("a recusa do mapa leva o foco ao campo Mapa, e reabrir o formulário foca Time 1", async () => {

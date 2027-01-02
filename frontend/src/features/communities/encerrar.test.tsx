@@ -412,10 +412,13 @@ describe("registrar resultado", () => {
 
     expect(campo("Mapa")).toHaveAccessibleDescription(MAPA_RECUSADO);
     expect(campo("Time 1")).not.toHaveAttribute("aria-describedby");
+    expect(campo("Mapa")).toHaveAttribute("aria-invalid", "true");
+    expect(campo("Time 1")).not.toHaveAttribute("aria-invalid");
 
     fireEvent.change(campo("Mapa"), { target: { value: "de_mirage" } });
 
     expect(campo("Mapa")).not.toHaveAttribute("aria-describedby");
+    expect(campo("Mapa")).not.toHaveAttribute("aria-invalid");
   });
 
   it("400 com outro código é falha, e o digitado fica", async () => {
