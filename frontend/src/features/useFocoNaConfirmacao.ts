@@ -63,7 +63,10 @@ export function useFocoNaConfirmacao(chave: string | null) {
       alvoDoFechamento.current = chaveDoGatilho ?? null;
       aoFechar();
     },
-    /** Abre uma etapa com o foco em `id`, só desta vez, no lugar de `idFrase`. */
+    /**
+     * Abre uma etapa com o foco em `id`, só desta vez, no lugar de `idFrase`. O `aoAbrir`
+     * precisa mudar a `chave`, e o `id` precisa existir e ser focável na etapa aberta.
+     */
     abrirEm(id: string, aoAbrir: () => void) {
       alvoDaAbertura.current = id;
       aoAbrir();
